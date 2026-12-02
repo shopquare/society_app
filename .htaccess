@@ -15,9 +15,10 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Allow direct download of APK files and public advertisement creatives
+    # Allow direct download of APK files, public advertisement creatives, and marketplace photos
     RewriteRule ^apk/SocietyHub\.apk$ - [L]
     RewriteRule ^uploads/ads/ - [L]
+    RewriteRule ^uploads/marketplace/ - [L]
 
     # Block direct HTTP access to internal directories and sensitive files
     RewriteRule ^(config|includes|modules|docs|vendor|tests|uploads|\.github)/ - [F,L]
