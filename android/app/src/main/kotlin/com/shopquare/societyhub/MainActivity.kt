@@ -324,11 +324,46 @@ class MainActivity : ComponentActivity() {
         wv.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val uri = request?.url ?: return false
-                if (uri.scheme == "tel" || uri.scheme == "mailto") {
-                    val intent = Intent(Intent.ACTION_VIEW, uri)
-                    startActivity(intent)
+                val scheme = uri.scheme?.lowercase().orEmpty()
+                val host = uri.host?.lowercase().orEmpty()
+
+                if (scheme == "tel" || scheme == "mailto" || scheme == "sms" || scheme == "whatsapp" ||
+                    host == "api.whatsapp.com" || host == "wa.me" || host.endsWith(".whatsapp.com")
+                ) {
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(intent)
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "Required app is not installed on this device.", Toast.LENGTH_SHORT).show()
+                    }
                     return true
                 }
+
+                val isInternalHost = host == "society.infy.click" || host.endsWith(".society.infy.click") ||
+                    host == "localhost" || host == "127.0.0.1"
+
+                if ((scheme == "http" || scheme == "https") && host.isNotEmpty() && !isInternalHost) {
+                    runOnUiThread {
+                        android.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Opening External Website")
+                            .setMessage("You are leaving SecureGate to open an external link in your browser:\n\n$uri\n\nSecureGate is not responsible for external websites, their content, or privacy practices.")
+                            .setPositiveButton("Open in Browser") { _, _ ->
+                                try {
+                                    startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    })
+                                } catch (_: Exception) {
+                                    Toast.makeText(this@MainActivity, "No browser app found to open this link.", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    }
+                    return true
+                }
+
                 return false
             }
 
