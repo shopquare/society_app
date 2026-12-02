@@ -125,7 +125,9 @@ class MainActivity : ComponentActivity() {
         val notifGranted = permissions[Manifest.permission.POST_NOTIFICATIONS] ?: true
         val cameraGranted = permissions[Manifest.permission.CAMERA] ?: false
 
-        if (!notifGranted) {
+        if (notifGranted) {
+            GatePollingService.start(this)
+        } else {
             Toast.makeText(this, "Enable notifications to receive urgent gate visitor alerts.", Toast.LENGTH_LONG).show()
         }
 
@@ -157,8 +159,13 @@ class MainActivity : ComponentActivity() {
         // 2. Request runtime permissions on Android 13+
         requestAppPermissions()
 
-        // 3. Start persistent background gate monitor service
+        // 3. Start persistent background gate monitor service & request battery exemption once
         GatePollingService.start(this)
+        val prefs = getSharedPreferences("securegate_prefs", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("battery_prompted", false)) {
+            prefs.edit().putBoolean("battery_prompted", true).apply()
+            requestBatteryOptimizationExemption()
+        }
 
         // 5. Handle device Back button in WebView
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -181,6 +188,20 @@ class MainActivity : ComponentActivity() {
                 }
             )
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        try {
+            CookieManager.getInstance().flush()
+        } catch (_: Exception) {}
+    }
+
+    override fun onStop() {
+        super.onStop()
+        try {
+            CookieManager.getInstance().flush()
+        } catch (_: Exception) {}
     }
 
     override fun onDestroy() {
