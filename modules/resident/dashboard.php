@@ -3517,6 +3517,13 @@ try {
                 return;
             }
 
+            const confirmed = await showConfirm(
+                'Are you sure you want to dispatch an Emergency SOS alarm? All active security guards and society admins will be alerted immediately.',
+                'Confirm Emergency SOS',
+                { confirmText: 'Yes, Dispatch SOS', cancelText: 'Cancel', type: 'danger' }
+            );
+            if (!confirmed) return;
+
             const btn = document.getElementById('btn-submit-sos');
             btn.innerText = 'DISPATCHING ALARM...';
             btn.disabled = true;
@@ -3560,6 +3567,11 @@ try {
                     document.getElementById('emergency-form').reset();
                     showToast('🚨 SOS Dispatched! Security guards have been alerted with siren.', 'warning');
                     checkActiveEmergencyStatus();
+                    showConfirm(
+                        'Your Emergency SOS alarm has been dispatched. Security guards have been alerted with a loud siren and will respond shortly.',
+                        '🚨 SOS Alarm Dispatched',
+                        { confirmText: 'OK', cancelText: 'Close', type: 'danger' }
+                    );
                 } else {
                     showToast(result.message || 'Failed to dispatch SOS.', 'error');
                 }

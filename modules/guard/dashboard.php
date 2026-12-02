@@ -272,7 +272,7 @@ try {
 
                             <div class="relative">
                                 <label for="resident_search" class="block text-sm font-medium text-slate-700 mb-1">Destination Unit <span class="text-rose-500">*</span></label>
-                                <input type="text" id="resident_search" list="unit-list" autocomplete="off" required oninput="onResidentSearchInput()" onfocus="renderUnitAutocomplete()" class="w-full px-4 py-2.5 bg-white rounded-lg border border-slate-300 focus:ring-2 focus:border-brand-900" placeholder="Type unit number or resident name...">
+                                <input type="text" id="resident_search" autocomplete="off" required oninput="onResidentSearchInput()" onfocus="renderUnitAutocomplete()" class="w-full px-4 py-2.5 bg-white rounded-lg border border-slate-300 focus:ring-2 focus:border-brand-900" placeholder="Type unit number or resident name...">
                                 <div id="unit-autocomplete-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 max-h-52 overflow-y-auto bg-white border border-slate-300 rounded-xl shadow-xl z-40 divide-y divide-slate-100 sg-scroll-thin"></div>
                                 <datalist id="unit-list">
                                     <?php foreach ($residents as $res): ?>
@@ -598,7 +598,7 @@ try {
             if (!input || !box) return;
             const q = input.value.trim().toLowerCase();
             const opts = Array.from(document.querySelectorAll('#unit-list option'));
-            const matches = opts.filter(o => !q || o.value.toLowerCase().includes(q)).slice(0, 12);
+            const matches = opts.filter(o => !q || o.value.toLowerCase().includes(q)).slice(0, 3);
             if (!matches.length) {
                 box.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">No matching flat or resident found</div>';
                 box.classList.remove('hidden');
@@ -1505,18 +1505,22 @@ try {
                 if (!AudioCtx) return;
                 if (!emergencyAudioCtx) emergencyAudioCtx = new AudioCtx();
                 if (emergencyAudioCtx.state === 'suspended') emergencyAudioCtx.resume();
+                const t0 = emergencyAudioCtx.currentTime;
                 const osc = emergencyAudioCtx.createOscillator();
                 const gain = emergencyAudioCtx.createGain();
                 osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(800, emergencyAudioCtx.currentTime);
-                osc.frequency.linearRampToValueAtTime(1400, emergencyAudioCtx.currentTime + 0.3);
-                osc.frequency.linearRampToValueAtTime(800, emergencyAudioCtx.currentTime + 0.6);
-                gain.gain.setValueAtTime(0.3, emergencyAudioCtx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.01, emergencyAudioCtx.currentTime + 0.6);
+                osc.frequency.setValueAtTime(750, t0);
+                osc.frequency.linearRampToValueAtTime(1450, t0 + 0.35);
+                osc.frequency.linearRampToValueAtTime(750, t0 + 0.7);
+                osc.frequency.linearRampToValueAtTime(1450, t0 + 1.05);
+                osc.frequency.linearRampToValueAtTime(750, t0 + 1.4);
+                gain.gain.setValueAtTime(0.85, t0);
+                gain.gain.setValueAtTime(0.85, t0 + 1.25);
+                gain.gain.linearRampToValueAtTime(0.01, t0 + 1.45);
                 osc.connect(gain);
                 gain.connect(emergencyAudioCtx.destination);
-                osc.start();
-                osc.stop(emergencyAudioCtx.currentTime + 0.6);
+                osc.start(t0);
+                osc.stop(t0 + 1.45);
             } catch (e) {}
         }
 

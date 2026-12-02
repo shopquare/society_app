@@ -48,6 +48,7 @@ object GateAlertManager {
     private var toneGenerator: ToneGenerator? = null
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var previousAlarmVolume: Int? = null
     private val handler = Handler(Looper.getMainLooper())
     private var timeoutRunnable: Runnable? = null
     private var toneLoopRunnable: Runnable? = null
@@ -231,6 +232,20 @@ object GateAlertManager {
         var audioStarted = false
 
         try {
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            if (am != null) {
+                val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                val curVol = am.getStreamVolume(AudioManager.STREAM_ALARM)
+                if (previousAlarmVolume == null) {
+                    previousAlarmVolume = curVol
+                }
+                if (curVol < maxVol) {
+                    am.setStreamVolume(AudioManager.STREAM_ALARM, maxVol, 0)
+                }
+            }
+        } catch (_: Exception) {}
+
+        try {
             val alertUri: Uri? = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
@@ -328,6 +343,14 @@ object GateAlertManager {
         } catch (e: Exception) {
             Log.e(TAG, "Vibrator stop failed: ${e.message}")
         }
+
+        try {
+            if (context != null && previousAlarmVolume != null) {
+                val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                am?.setStreamVolume(AudioManager.STREAM_ALARM, previousAlarmVolume!!, 0)
+                previousAlarmVolume = null
+            }
+        } catch (_: Exception) {}
 
         try {
             wakeLock?.let {

@@ -285,11 +285,24 @@ class GatePollingService : Service() {
                     val id = item.optLong("id", 0L)
                     val isRead = item.optInt("is_read", 0)
                     val priority = item.optString("priority", "Normal")
+                    val category = item.optString("category", "")
                     if (id > lastAlertedNotifId && isRead == 0 && (priority == "Critical" || priority == "High")) {
                         lastAlertedNotifId = id
                         val title = item.optString("title", "SecureGate Alert")
                         val message = item.optString("message", "")
                         handler.post {
+                            if (priority == "Critical" || category == "emergency_sos") {
+                                GateAlertManager.triggerGateAlert(
+                                    context = this@GatePollingService,
+                                    visitorId = 900000L + id,
+                                    visitorName = title,
+                                    purpose = message,
+                                    unitNumber = "SOS",
+                                    photoUrl = null,
+                                    actionToken = null
+                                )
+                                return@post
+                            }
                             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                             val openIntent = Intent(this, MainActivity::class.java).apply {
                                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
