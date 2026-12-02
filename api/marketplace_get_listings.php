@@ -33,7 +33,7 @@ try {
     ];
 
     if ($myListings) {
-        $sql .= " AND m.seller_id = :seller_id AND m.status != 'Deleted'";
+        $sql .= " AND m.seller_id = :seller_id AND m.status IN ('Active', 'Sold')";
         $params[':seller_id'] = $userId;
     } else {
         $sql .= " AND m.status = 'Active'";
@@ -65,7 +65,7 @@ try {
         $item['formatted_price'] = '₹' . number_format((float)$item['price'], 2);
         $item['seller_name'] = trim($item['first_name'] . ' ' . $item['last_name']);
         if ($item['primary_image']) {
-            $item['image_url'] = appBasePath() . '/uploads/marketplace/' . htmlspecialchars($item['primary_image'], ENT_QUOTES, 'UTF-8');
+            $item['image_url'] = appBasePath() . '/uploads/marketplace/' . rawurlencode((string)$item['primary_image']);
         } else {
             $item['image_url'] = null;
         }

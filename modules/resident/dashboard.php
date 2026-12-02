@@ -2520,12 +2520,20 @@ try {
                     }
                     grid.innerHTML = items.map(item => `
                         <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs flex flex-col justify-between">
-                            <div class="p-3">
-                                <div class="flex items-center justify-between gap-2 mb-1">
-                                    <span class="text-brand-900 font-black text-sm">${escapeHtml(item.formatted_price)}</span>
-                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${item.status === 'Sold' ? 'bg-slate-200 text-slate-700' : 'bg-emerald-100 text-emerald-800'}">${escapeHtml(item.status)}</span>
+                            <div>
+                                <div class="relative bg-slate-100 aspect-video flex items-center justify-center overflow-hidden">
+                                    ${item.image_url 
+                                        ? `<img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover">`
+                                        : `<span class="text-3xl text-slate-300">📦</span>`
+                                    }
                                 </div>
-                                <h4 class="font-bold text-slate-900 text-xs line-clamp-1">${escapeHtml(item.title)}</h4>
+                                <div class="p-3">
+                                    <div class="flex items-center justify-between gap-2 mb-1">
+                                        <span class="text-brand-900 font-black text-sm">${escapeHtml(item.formatted_price)}</span>
+                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${item.status === 'Sold' ? 'bg-slate-200 text-slate-700' : 'bg-emerald-100 text-emerald-800'}">${escapeHtml(item.status || 'Active')}</span>
+                                    </div>
+                                    <h4 class="font-bold text-slate-900 text-xs line-clamp-1">${escapeHtml(item.title)}</h4>
+                                </div>
                             </div>
                             <div class="p-3 pt-0 flex gap-2">
                                 ${item.status !== 'Sold' 

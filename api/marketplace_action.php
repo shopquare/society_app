@@ -41,7 +41,7 @@ try {
         if ((int)$listing['seller_id'] !== $userId && !hasRole([1, 2])) {
             jsonError('Unauthorized to delete this listing.', 403);
         }
-        $upStmt = $conn->prepare("UPDATE sms_marketplace_listings SET status = 'Deleted' WHERE id = :id AND society_id = :sid");
+        $upStmt = $conn->prepare("UPDATE sms_marketplace_listings SET status = 'Archived' WHERE id = :id AND society_id = :sid");
         $upStmt->execute([':id' => $listingId, ':sid' => $societyId]);
         jsonSuccess(['message' => 'Listing removed successfully.']);
     } elseif ($action === 'save') {
