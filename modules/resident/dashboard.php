@@ -119,13 +119,23 @@ try {
 
 $registeredVehicles = [];
 try {
-    $vehStmt = $conn->prepare(
-        "SELECT id, vehicle_type, vehicle_number, parking_slot, created_at
-         FROM sms_vehicles
-         WHERE resident_id = :user_id AND society_id = :society_id
-         ORDER BY created_at DESC"
-    );
-    $vehStmt->execute([':user_id' => $user_id, ':society_id' => $society_id]);
+    if ($unitNumber !== '' && $unitNumber !== 'Unassigned') {
+        $vehStmt = $conn->prepare(
+            "SELECT id, vehicle_type, vehicle_number, parking_slot, created_at
+             FROM sms_vehicles
+             WHERE society_id = :society_id AND unit_number = :unit_number
+             ORDER BY created_at DESC"
+        );
+        $vehStmt->execute([':society_id' => $society_id, ':unit_number' => $unitNumber]);
+    } else {
+        $vehStmt = $conn->prepare(
+            "SELECT id, vehicle_type, vehicle_number, parking_slot, created_at
+             FROM sms_vehicles
+             WHERE resident_id = :user_id AND society_id = :society_id
+             ORDER BY created_at DESC"
+        );
+        $vehStmt->execute([':user_id' => $user_id, ':society_id' => $society_id]);
+    }
     $registeredVehicles = $vehStmt->fetchAll();
 } catch (PDOException $e) {
     error_log('Resident dashboard vehicles load error: ' . $e->getMessage());
@@ -548,7 +558,7 @@ try {
             </button>
             <button type="button" onclick="openVehiclesModal()" class="sg-kpi-card p-4 text-left hover:border-brand-300 cursor-pointer">
                 <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">My Vehicles</span>
-                <div class="text-xl sm:text-2xl font-black text-slate-900 mt-1"><?php echo count($registeredVehicles); ?></div>
+                <div id="kpi-vehicles-count" class="text-xl sm:text-2xl font-black text-slate-900 mt-1"><?php echo count($registeredVehicles); ?></div>
                 <span class="text-xs text-slate-500 font-medium">Registered slots →</span>
             </button>
         </div>
@@ -655,7 +665,7 @@ try {
                                 </button>
                                 <button type="button" onclick="openVehiclesModal()" class="flex flex-col items-center justify-center p-3 bg-blue-50 hover:bg-blue-100 text-blue-900 rounded-lg border border-blue-200 transition-colors group cursor-pointer">
                                     <span class="text-xl mb-1">🚗</span>
-                                    <span class="text-xs font-bold text-center">My Vehicles (<?php echo count($registeredVehicles); ?>)</span>
+                                    <span class="text-xs font-bold text-center">My Vehicles (<span id="quick-vehicles-count"><?php echo count($registeredVehicles); ?></span>)</span>
                                 </button>
                                 <button type="button" onclick="openOffersModal()" class="flex flex-col items-center justify-center p-3 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-lg border border-amber-200 transition-colors group cursor-pointer">
                                     <span class="text-xl mb-1">🏷️</span>
@@ -2591,6 +2601,8 @@ try {
                 if (res.ok && json.status === 'success') {
                     showToast(json.message || 'Item marked as sold.', 'success');
                     loadMyMarketplaceListings();
+                } else {
+                    showToast(json.message || 'Unable to mark item as sold.', 'error');
                 }
             } catch (e) {
                 showToast('Error marking item as sold.', 'error');
@@ -2614,6 +2626,8 @@ try {
                 if (res.ok && json.status === 'success') {
                     showToast(json.message || 'Listing removed.', 'success');
                     loadMyMarketplaceListings();
+                } else {
+                    showToast(json.message || 'Unable to delete listing.', 'error');
                 }
             } catch (e) {
                 showToast('Error removing listing.', 'error');
@@ -3265,7 +3279,7 @@ try {
 
             const payload = {
                 visitor_name: document.getElementById('visitor_name').value.trim(),
-                valid_date: document.getElementById('valid_date').value,
+                valid_date: document.getElementById('valid_date')?.value || new Date().toISOString().split('T')[0],
                 csrf_token: csrfToken
             };
 
@@ -3517,11 +3531,13 @@ try {
                 return;
             }
 
-            const confirmed = await showConfirm(
-                'Are you sure you want to dispatch an Emergency SOS alarm? All active security guards and society admins will be alerted immediately.',
-                'Confirm Emergency SOS',
-                { confirmText: 'Yes, Dispatch SOS', cancelText: 'Cancel', type: 'danger' }
-            );
+            const confirmed = await showConfirmDialog({
+                title: 'Confirm Emergency SOS',
+                message: 'Are you sure you want to dispatch an Emergency SOS alarm? All active security guards and society admins will be alerted immediately.',
+                confirmText: 'Yes, Dispatch SOS',
+                cancelText: 'Cancel',
+                danger: true
+            });
             if (!confirmed) return;
 
             const btn = document.getElementById('btn-submit-sos');
@@ -3567,11 +3583,13 @@ try {
                     document.getElementById('emergency-form').reset();
                     showToast('🚨 SOS Dispatched! Security guards have been alerted with siren.', 'warning');
                     checkActiveEmergencyStatus();
-                    showConfirm(
-                        'Your Emergency SOS alarm has been dispatched. Security guards have been alerted with a loud siren and will respond shortly.',
-                        '🚨 SOS Alarm Dispatched',
-                        { confirmText: 'OK', cancelText: 'Close', type: 'danger' }
-                    );
+                    showConfirmDialog({
+                        title: '🚨 SOS Alarm Dispatched',
+                        message: 'Your Emergency SOS alarm has been dispatched. Security guards have been alerted with a loud siren and will respond shortly.',
+                        confirmText: 'OK',
+                        cancelText: 'Close',
+                        danger: true
+                    });
                 } else {
                     showToast(result.message || 'Failed to dispatch SOS.', 'error');
                 }
@@ -3812,9 +3830,10 @@ try {
 
             try {
                 const response = await fetch(appPath('/api/resident_vehicles.php'), {
-                    method: 'DELETE',
+                    method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
+                        action: 'delete',
                         vehicle_id: vehicleId,
                         csrf_token: csrfToken
                     })
@@ -3840,6 +3859,10 @@ try {
                 const result = await response.json();
                 const container = document.getElementById('vehicles-list-container');
                 if (response.ok && result.status === 'success') {
+                    const countEl = document.getElementById('kpi-vehicles-count');
+                    const quickCountEl = document.getElementById('quick-vehicles-count');
+                    if (countEl) countEl.textContent = String(result.vehicles.length);
+                    if (quickCountEl) quickCountEl.textContent = String(result.vehicles.length);
                     if (result.vehicles.length === 0) {
                         container.innerHTML = `<div id="empty-vehicles-msg" class="p-3 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">No vehicles registered yet. Add your car or bike above.</div>`;
                         return;

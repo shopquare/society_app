@@ -55,6 +55,24 @@ if ($method === 'GET') {
 if ($method === 'POST') {
     $input = getJsonInput();
     requireValidCsrfToken($input['csrf_token'] ?? '');
+    if (($input['action'] ?? '') === 'delete') {
+        $vehicleId = (int)($input['vehicle_id'] ?? 0);
+        if ($vehicleId <= 0) {
+            jsonError('Valid vehicle_id is required.', 400);
+        }
+        if (in_array((int)$_SESSION['role_id'], [1, 2], true)) {
+            $delStmt = $conn->prepare("DELETE FROM sms_vehicles WHERE id = :id AND society_id = :sid");
+            $delStmt->execute([':id' => $vehicleId, ':sid' => $societyId]);
+        } else {
+            $delStmt = $conn->prepare("DELETE FROM sms_vehicles WHERE id = :id AND society_id = :sid AND unit_number = :unit");
+            $delStmt->execute([':id' => $vehicleId, ':sid' => $societyId, ':unit' => $residentUnit]);
+        }
+        if ($delStmt->rowCount() > 0) {
+            logAudit($conn, $societyId, $userId, 'VEHICLE_REMOVED', 'sms_vehicles', $vehicleId, ['vehicle_id' => $vehicleId]);
+            jsonSuccess(['message' => 'Vehicle removed successfully.']);
+        }
+        jsonError('Vehicle not found or unauthorized to delete.', 404);
+    }
     $vehicleType = trim($input['vehicle_type'] ?? '');
     $vehicleNumber = strtoupper(trim($input['vehicle_number'] ?? ''));
     $parkingSlot = trim($input['parking_slot'] ?? '');

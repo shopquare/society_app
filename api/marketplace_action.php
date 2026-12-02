@@ -31,14 +31,14 @@ try {
     }
 
     if ($action === 'mark_sold') {
-        if ($listing['seller_id'] !== $userId && !hasRole([1, 2])) {
+        if ((int)$listing['seller_id'] !== $userId && !hasRole([1, 2])) {
             jsonError('Only the seller or an administrator can mark an item as sold.', 403);
         }
         $upStmt = $conn->prepare("UPDATE sms_marketplace_listings SET status = 'Sold' WHERE id = :id AND society_id = :sid");
         $upStmt->execute([':id' => $listingId, ':sid' => $societyId]);
         jsonSuccess(['message' => 'Item marked as Sold!']);
     } elseif ($action === 'delete') {
-        if ($listing['seller_id'] !== $userId && !hasRole([1, 2])) {
+        if ((int)$listing['seller_id'] !== $userId && !hasRole([1, 2])) {
             jsonError('Unauthorized to delete this listing.', 403);
         }
         $upStmt = $conn->prepare("UPDATE sms_marketplace_listings SET status = 'Deleted' WHERE id = :id AND society_id = :sid");
