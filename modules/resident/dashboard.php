@@ -158,7 +158,7 @@ try {
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
     <script src="<?php echo $base; ?>/assets/js/tailwind-config.js"></script>
     <link rel="stylesheet" href="<?php echo $base; ?>/assets/css/style.css?v=20261127">
-    <script src="<?php echo $base; ?>/assets/js/app.js"></script>
+    <script src="<?php echo $base; ?>/assets/js/app.js?v=20261202"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased font-sans flex flex-col min-h-screen">
 
@@ -1065,7 +1065,7 @@ try {
 
                     <div class="flex gap-3 pt-1">
                         <button type="button" onclick="closeEmergencyModal()" class="w-1/3 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition cursor-pointer">Cancel</button>
-                        <button type="submit" id="btn-submit-sos" class="w-2/3 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold uppercase tracking-wider rounded-lg shadow-lg shadow-rose-200 transition animate-pulse cursor-pointer flex items-center justify-center gap-1.5">
+                        <button type="button" onclick="submitEmergencySos()" id="btn-submit-sos" class="w-2/3 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold uppercase tracking-wider rounded-lg shadow-lg shadow-rose-200 transition cursor-pointer flex items-center justify-center gap-1.5">
                             <span>🚨 DISPATCH SOS ALARM</span>
                         </button>
                     </div>
@@ -3531,13 +3531,22 @@ try {
                 return;
             }
 
-            const confirmed = await showConfirmDialog({
-                title: 'Confirm Emergency SOS',
-                message: 'Are you sure you want to dispatch an Emergency SOS alarm? All active security guards and society admins will be alerted immediately.',
-                confirmText: 'Yes, Dispatch SOS',
-                cancelText: 'Cancel',
-                danger: true
-            });
+            let confirmed = false;
+            try {
+                if (typeof showConfirmDialog === 'function') {
+                    confirmed = await showConfirmDialog({
+                        title: 'Confirm Emergency SOS',
+                        message: 'Are you sure you want to dispatch an Emergency SOS alarm? All active security guards and society admins will be alerted immediately.',
+                        confirmText: 'Yes, Dispatch SOS',
+                        cancelText: 'Cancel',
+                        danger: true
+                    });
+                } else {
+                    confirmed = window.confirm('Are you sure you want to dispatch an Emergency SOS alarm?');
+                }
+            } catch (err) {
+                confirmed = window.confirm('Are you sure you want to dispatch an Emergency SOS alarm?');
+            }
             if (!confirmed) return;
 
             const btn = document.getElementById('btn-submit-sos');
