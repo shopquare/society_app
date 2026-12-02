@@ -41,6 +41,7 @@ class GatePollingService : Service() {
 
     private var lastAlertedVisitorId: Long = 0L
     private var lastAlertedNotifId: Long = 0L
+    private var lastAlertedSosId: Long = 0L
 
     private fun resolveActiveBaseUrl(): String {
         val prefs = getSharedPreferences("securegate_prefs", Context.MODE_PRIVATE)
@@ -152,6 +153,7 @@ class GatePollingService : Service() {
             while (isActive) {
                 try {
                     pollPendingVisitors()
+                    pollGuardEmergencyAlerts()
                     pollCriticalNotifications()
                 } catch (e: Exception) {
                     Log.d(TAG, "Polling loop error: ${e.message}")
@@ -255,14 +257,99 @@ class GatePollingService : Service() {
         }
     }
 
-    private fun pollCriticalNotifications() {
+    private fun pollGuardEmergencyAlerts(retryAfterChallenge: Boolean = true) {
         val activeBase = resolveActiveBaseUrl()
         val cookies = try {
             CookieManager.getInstance().getCookie(activeBase).orEmpty()
         } catch (e: Exception) {
             ""
         }
-        if (cookies.isEmpty() || !cookies.contains("PHPSESSID")) return
+        if (cookies.isEmpty() || (!cookies.contains("PHPSESSID") && !cookies.contains("society_remember"))) return
+
+        val request = Request.Builder()
+            .url("$activeBase/api/guard_get_emergency_alerts.php")
+            .header("User-Agent", GateAlertManager.getUserAgent(this))
+            .header("Cookie", cookies)
+            .header("X-Requested-With", "com.shopquare.societyhub")
+            .build()
+
+        try {
+            httpClient.newCall(request).execute().use { response ->
+                val setCookies = response.headers("Set-Cookie")
+                if (setCookies.isNotEmpty()) {
+                    try {
+                        val cm = CookieManager.getInstance()
+                        for (sc in setCookies) cm.setCookie(activeBase, sc)
+                        cm.flush()
+                    } catch (_: Exception) {}
+                }
+                if (!response.isSuccessful) return
+                val body = response.body?.string().orEmpty()
+                if (body.contains("slowAES") && body.contains("toNumbers")) {
+                    val testVal = GateAlertManager.solveInfinityFreeChallenge(body)
+                    if (!testVal.isNullOrEmpty()) {
+                        try {
+                            CookieManager.getInstance().setCookie(activeBase, "__test=$testVal")
+                            CookieManager.getInstance().flush()
+                        } catch (_: Exception) {}
+                        if (retryAfterChallenge) pollGuardEmergencyAlerts(retryAfterChallenge = false)
+                    }
+                    return
+                }
+                if (!body.trimStart().startsWith("{")) return
+                val json = JSONObject(body)
+                if (json.optString("status") != "success") return
+                val alerts = json.optJSONArray("alerts")
+                    ?: json.optJSONObject("data")?.optJSONArray("alerts")
+                    ?: return
+                var activeSos: JSONObject? = null
+                for (i in 0 until alerts.length()) {
+                    val a = alerts.optJSONObject(i) ?: continue
+                    if (a.optString("status") == "Active") {
+                        activeSos = a
+                        break
+                    }
+                }
+                if (activeSos != null) {
+                    val sosId = activeSos.optLong("id", 0L)
+                    if (sosId > 0L && sosId != lastAlertedSosId) {
+                        lastAlertedSosId = sosId
+                        val alertType = activeSos.optString("alert_type", "Emergency SOS")
+                        val unit = activeSos.optString("unit_number", "SOS")
+                        val resName = (activeSos.optString("first_name", "") + " " + activeSos.optString("last_name", "")).trim().ifEmpty { "Resident" }
+                        val notes = activeSos.optString("description", activeSos.optString("notes", "")).trim()
+                        val detail = if (notes.isNotEmpty()) "$alertType ($resName): $notes" else "$alertType triggered by $resName"
+                        handler.post {
+                            GateAlertManager.triggerGateAlert(
+                                context = this@GatePollingService,
+                                visitorId = 900000L + sosId,
+                                visitorName = "🚨 $alertType — Flat $unit",
+                                purpose = detail,
+                                unitNumber = unit,
+                                photoUrl = null,
+                                actionToken = null,
+                                isSos = true
+                            )
+                        }
+                    }
+                } else if (lastAlertedSosId != 0L) {
+                    lastAlertedSosId = 0L
+                    handler.post { GateAlertManager.stopAlarm(this@GatePollingService) }
+                }
+            }
+        } catch (e: Exception) {
+            Log.d(TAG, "Guard SOS poll notice: ${e.message}")
+        }
+    }
+
+    private fun pollCriticalNotifications(retryAfterChallenge: Boolean = true) {
+        val activeBase = resolveActiveBaseUrl()
+        val cookies = try {
+            CookieManager.getInstance().getCookie(activeBase).orEmpty()
+        } catch (e: Exception) {
+            ""
+        }
+        if (cookies.isEmpty() || (!cookies.contains("PHPSESSID") && !cookies.contains("society_remember"))) return
 
         val request = Request.Builder()
             .url("$activeBase/api/notifications.php?limit=5")
@@ -273,8 +360,27 @@ class GatePollingService : Service() {
 
         try {
             httpClient.newCall(request).execute().use { response ->
+                val setCookies = response.headers("Set-Cookie")
+                if (setCookies.isNotEmpty()) {
+                    try {
+                        val cm = CookieManager.getInstance()
+                        for (sc in setCookies) cm.setCookie(activeBase, sc)
+                        cm.flush()
+                    } catch (_: Exception) {}
+                }
                 if (!response.isSuccessful) return
                 val body = response.body?.string().orEmpty()
+                if (body.contains("slowAES") && body.contains("toNumbers")) {
+                    val testVal = GateAlertManager.solveInfinityFreeChallenge(body)
+                    if (!testVal.isNullOrEmpty()) {
+                        try {
+                            CookieManager.getInstance().setCookie(activeBase, "__test=$testVal")
+                            CookieManager.getInstance().flush()
+                        } catch (_: Exception) {}
+                        if (retryAfterChallenge) pollCriticalNotifications(retryAfterChallenge = false)
+                    }
+                    return
+                }
                 if (!body.trimStart().startsWith("{")) return
                 val json = JSONObject(body)
                 if (json.optString("status") != "success") return

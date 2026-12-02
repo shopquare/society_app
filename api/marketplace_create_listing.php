@@ -65,7 +65,7 @@ try {
         ':seller_id' => $sellerId,
         ':unit_number' => $unitNumber,
         ':title' => $title,
-        ':description' => $description !== '' ? $description : null,
+        ':description' => $description,
         ':category' => $category,
         ':price' => $price,
         ':item_condition' => $conditionType,
