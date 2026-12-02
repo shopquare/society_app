@@ -53,10 +53,16 @@ $notifWidgetCsrf = generateCsrfToken();
     const widgetCsrf = <?php echo json_encode($notifWidgetCsrf); ?>;
 
     async function refreshNotifications(silent = false) {
+        const listEl = document.getElementById('notif-feed-list');
         try {
-            const res = await fetch(appPath('/api/notifications.php?limit=25'));
+            const res = await fetch(appPath('/api/notifications.php?limit=25'), { credentials: 'same-origin' });
             const json = await res.json();
-            if (!res.ok || json.status !== 'success') return;
+            if (!res.ok || json.status !== 'success') {
+                if (listEl && !silent) {
+                    listEl.innerHTML = `<div class="p-6 text-center text-xs text-rose-600">${escapeHtml(json.message || 'Unable to load notifications.')} <button type="button" onclick="refreshNotifications()" class="underline font-bold ml-1 cursor-pointer">Retry</button></div>`;
+                }
+                return;
+            }
 
             const badge = document.getElementById('notif-unread-badge');
             const count = Number(json.unread_count || 0);
@@ -65,7 +71,6 @@ $notifWidgetCsrf = generateCsrfToken();
                 badge.classList.toggle('hidden', count <= 0);
             }
 
-            const listEl = document.getElementById('notif-feed-list');
             if (!listEl) return;
             const items = json.notifications || [];
             if (items.length === 0) {
@@ -83,17 +88,23 @@ $notifWidgetCsrf = generateCsrfToken();
             listEl.innerHTML = items.map(n => {
                 const unreadCls = Number(n.is_read) === 0 ? 'font-semibold bg-slate-50/80' : 'opacity-80';
                 const pCls = prioColors[n.priority] || prioColors.Normal;
+                const timeStr = typeof formatDisplayDateTime === 'function' ? formatDisplayDateTime(n.created_at) : (n.created_at || '');
                 return `
                     <button type="button" onclick="handleNotifClick(${Number(n.id)}, '${escapeHtml(n.action_url || '')}')" class="w-full text-left p-3.5 hover:bg-slate-100 transition cursor-pointer block ${pCls} ${unreadCls}">
                         <div class="flex items-start justify-between gap-2">
                             <span class="text-xs text-slate-900 font-bold">${escapeHtml(n.title)}</span>
-                            <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(formatDisplayDateTime(n.created_at))}</span>
+                            <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(timeStr)}</span>
                         </div>
                         <p class="text-xs text-slate-600 mt-1 line-clamp-2">${escapeHtml(n.message)}</p>
                     </button>`;
             }).join('');
-        } catch (_) {}
+        } catch (err) {
+            if (listEl && !silent) {
+                listEl.innerHTML = '<div class="p-6 text-center text-xs text-rose-600">Unable to load notifications. <button type="button" onclick="refreshNotifications()" class="underline font-bold ml-1 cursor-pointer">Retry</button></div>';
+            }
+        }
     }
+    window.refreshNotifications = refreshNotifications;
 
     window.toggleNotifDrawer = function () {
         const d = document.getElementById('notif-drawer');
@@ -197,9 +208,14 @@ $notifWidgetCsrf = generateCsrfToken();
         }
     });
 
-    document.addEventListener('DOMContentLoaded', () => {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            refreshNotifications(true);
+            setInterval(() => refreshNotifications(true), 25000);
+        });
+    } else {
         refreshNotifications(true);
         setInterval(() => refreshNotifications(true), 25000);
-    });
+    }
 })();
 </script>
