@@ -126,6 +126,7 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ${{ vars.FTP_PROTOCOL || 'ftp' }}
           port: 21
+          timeout: 60000
           server-dir: ${{ vars.FTP_SERVER_DIR || '/htdocs/' }}
           local-dir: ./
           exclude: |
