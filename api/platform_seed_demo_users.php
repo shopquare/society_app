@@ -22,6 +22,12 @@ if (PHP_SAPI === 'cli') {
 }
 
 try {
+    // 0. Ensure schema & base roles exist (in case DB was truncated)
+    require_once __DIR__ . '/../includes/db_migrator.php';
+    ensureDatabaseMigrated($conn);
+    $conn->exec("INSERT IGNORE INTO sms_roles (id, role_name) VALUES (1, 'Super Admin'), (2, 'Committee'), (3, 'Resident'), (4, 'Guard')");
+    $conn->exec("INSERT IGNORE INTO sms_admin_roles (id, society_id, role_name, is_system) VALUES (1, NULL, 'Super Admin', 1), (2, NULL, 'Society Chairman', 1), (3, NULL, 'Secretary', 1), (4, NULL, 'Treasurer', 1), (5, NULL, 'Security Manager', 1), (6, NULL, 'Facility Manager', 1)");
+
     // 1. Ensure a target society exists (prefer id=10 or first active society)
     $societyId = (int)$conn->query("SELECT id FROM sms_societies WHERE status = 'Active' ORDER BY (id = 10) DESC, id ASC LIMIT 1")->fetchColumn();
     if ($societyId <= 0) {
