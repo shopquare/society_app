@@ -159,12 +159,16 @@ class MainActivity : ComponentActivity() {
         // 2. Request runtime permissions on Android 13+
         requestAppPermissions()
 
-        // 3. Start persistent background gate monitor service & request battery exemption once
+        // 3. Start persistent background gate monitor service & request battery/overlay permissions once
         GatePollingService.start(this)
         val prefs = getSharedPreferences("securegate_prefs", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("battery_prompted", false)) {
             prefs.edit().putBoolean("battery_prompted", true).apply()
             requestBatteryOptimizationExemption()
+        }
+        if (!prefs.getBoolean("overlay_prompted", false) && !hasOverlayPermission()) {
+            prefs.edit().putBoolean("overlay_prompted", true).apply()
+            checkOverlayPermission()
         }
 
         // 5. Handle device Back button in WebView

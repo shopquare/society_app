@@ -40,7 +40,7 @@ import javax.crypto.spec.SecretKeySpec
 
 object GateAlertManager {
     private const val TAG = "GateAlertManager"
-    const val CHANNEL_ID = "societyhub_gate_alerts"
+    const val CHANNEL_ID = "societyhub_gate_alerts_v2"
     const val NOTIFICATION_ID = 9001
     const val BASE_URL = "https://society.infy.click"
 
@@ -79,8 +79,8 @@ object GateAlertManager {
      */
     fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val soundUri: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            val soundUri: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
             val audioAttributes = AudioAttributes.Builder()
@@ -252,8 +252,8 @@ object GateAlertManager {
         } catch (_: Exception) {}
 
         try {
-            val alertUri: Uri? = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            val alertUri: Uri? = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
             if (alertUri != null) {
@@ -266,6 +266,7 @@ object GateAlertManager {
                             .build()
                     )
                     isLooping = true
+                    setVolume(1.0f, 1.0f)
                     prepare()
                     start()
                 }
