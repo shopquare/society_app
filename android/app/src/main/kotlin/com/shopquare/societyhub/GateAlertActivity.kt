@@ -82,6 +82,8 @@ class GateAlertActivity : ComponentActivity() {
         val unitNumber = intent.getStringExtra("UNIT_NUMBER") ?: "Your Unit"
         val photoUrl = intent.getStringExtra("PHOTO_URL")
         val actionToken = intent.getStringExtra("ACTION_TOKEN")
+        val alertMode = intent.getStringExtra("ALERT_MODE") ?: if (visitorId >= 900000L) "SOS" else "VISITOR"
+        val isSosAlert = alertMode == "SOS"
 
         setContent {
             GateAlertScreen(
@@ -89,14 +91,43 @@ class GateAlertActivity : ComponentActivity() {
                 purpose = purpose,
                 unitNumber = unitNumber,
                 photoUrl = photoUrl,
+                isSosAlert = isSosAlert,
                 onApprove = {
-                    handleDecision(visitorId, "Entered", actionToken, "Visitor Approved!")
+                    if (isSosAlert) {
+                        handleSosAction(acknowledge = true)
+                    } else {
+                        handleDecision(visitorId, "Entered", actionToken, "Visitor Approved!")
+                    }
                 },
                 onDeny = {
-                    handleDecision(visitorId, "Denied", actionToken, "Visitor Denied.")
+                    if (isSosAlert) {
+                        handleSosAction(acknowledge = false)
+                    } else {
+                        handleDecision(visitorId, "Denied", actionToken, "Visitor Denied.")
+                    }
                 }
             )
         }
+    }
+
+    private fun handleSosAction(acknowledge: Boolean) {
+        GateAlertManager.stopAlarm(this)
+        if (acknowledge) {
+            MainActivity.instance?.let { mainAct ->
+                mainAct.runOnUiThread {
+                    mainAct.webView?.evaluateJavascript(
+                        "if (typeof updateEmergencyStatus === 'function') { updateEmergencyStatus('Acknowledged'); }",
+                        null
+                    )
+                }
+            }
+            Toast.makeText(this, "SOS Alert Acknowledged", Toast.LENGTH_SHORT).show()
+        }
+        val openIntent = android.content.Intent(this, MainActivity::class.java).apply {
+            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        startActivity(openIntent)
+        finish()
     }
 
     private fun handleDecision(visitorId: Long, status: String, actionToken: String?, toastMsg: String) {
@@ -120,6 +151,7 @@ fun GateAlertScreen(
     purpose: String,
     unitNumber: String,
     photoUrl: String?,
+    isSosAlert: Boolean = false,
     onApprove: () -> Unit,
     onDeny: () -> Unit
 ) {
@@ -180,7 +212,7 @@ fun GateAlertScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Text(
-                        text = "INCOMING VISITOR AT GATE",
+                        text = if (isSosAlert) "🚨 EMERGENCY SOS ALERT" else "INCOMING VISITOR AT GATE",
                         color = Color(0xFFFCA5A5),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -247,11 +279,16 @@ fun GateAlertScreen(
                         modifier = Modifier
                             .size(150.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF1E293B))
-                            .border(4.dp, Color(0xFF4F46E5), CircleShape),
+                            .background(if (isSosAlert) Color(0xFF450A0A) else Color(0xFF1E293B))
+                            .border(4.dp, if (isSosAlert) Color(0xFFEF4444) else Color(0xFF4F46E5), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (imageRequest != null && !isImageError) {
+                        if (isSosAlert) {
+                            Text(
+                                text = "🚨",
+                                fontSize = 58.sp
+                            )
+                        } else if (imageRequest != null && !isImageError) {
                             AsyncImage(
                                 model = imageRequest,
                                 imageLoader = imageLoader,
@@ -275,7 +312,7 @@ fun GateAlertScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    if (resolvedPhotoUrl.isNullOrEmpty()) {
+                    if (!isSosAlert && resolvedPhotoUrl.isNullOrEmpty()) {
                         Text(
                             text = "No photo taken by gate guard",
                             color = Color(0xFF94A3B8),
@@ -360,11 +397,11 @@ fun GateAlertScreen(
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFDC2626)
+                                containerColor = if (isSosAlert) Color(0xFF2563EB) else Color(0xFFDC2626)
                             )
                         ) {
                             Text(
-                                text = "✕ DENY",
+                                text = if (isSosAlert) "📞 CALL / OPEN" else "✕ DENY",
                                 color = Color.White,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
@@ -373,7 +410,7 @@ fun GateAlertScreen(
                             )
                         }
 
-                        // APPROVE Button
+                        // APPROVE / ACKNOWLEDGE Button
                         Button(
                             onClick = {
                                 isSubmitting = true
@@ -389,7 +426,7 @@ fun GateAlertScreen(
                             )
                         ) {
                             Text(
-                                text = "✓ ALLOW ENTRY",
+                                text = if (isSosAlert) "✓ ACKNOWLEDGE" else "✓ ALLOW ENTRY",
                                 color = Color.White,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,

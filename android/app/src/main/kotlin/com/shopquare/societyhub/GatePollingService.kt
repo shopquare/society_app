@@ -299,7 +299,8 @@ class GatePollingService : Service() {
                                     purpose = message,
                                     unitNumber = "SOS",
                                     photoUrl = null,
-                                    actionToken = null
+                                    actionToken = null,
+                                    isSos = true
                                 )
                                 return@post
                             }

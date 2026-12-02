@@ -121,7 +121,8 @@ object GateAlertManager {
         purpose: String,
         unitNumber: String,
         photoUrl: String?,
-        actionToken: String? = null
+        actionToken: String? = null,
+        isSos: Boolean = false
     ) {
         currentVisitorId = visitorId
         currentActionToken = actionToken
@@ -153,6 +154,7 @@ object GateAlertManager {
             putExtra("UNIT_NUMBER", unitNumber)
             putExtra("PHOTO_URL", photoUrl)
             putExtra("ACTION_TOKEN", actionToken)
+            putExtra("ALERT_MODE", if (isSos) "SOS" else "VISITOR")
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
 
@@ -190,10 +192,10 @@ object GateAlertManager {
         )
 
         // 6. Build High-Priority Heads-Up / Full-Screen Notification
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notifBuilder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("🚨 VISITOR AT GATE: $visitorName")
-            .setContentText("Seeking entry for Flat $unitNumber ($purpose)")
+            .setContentTitle(if (isSos) "🚨 EMERGENCY SOS ALERT" else "🚨 VISITOR AT GATE: $visitorName")
+            .setContentText(if (isSos) "$visitorName — $purpose" else "Seeking entry for Flat $unitNumber ($purpose)")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -201,9 +203,13 @@ object GateAlertManager {
             .setOngoing(true)
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .setContentIntent(fullScreenPendingIntent)
-            .addAction(android.R.drawable.checkbox_on_background, "APPROVE", approvePendingIntent)
-            .addAction(android.R.drawable.ic_delete, "DENY", denyPendingIntent)
-            .build()
+
+        if (!isSos) {
+            notifBuilder
+                .addAction(android.R.drawable.checkbox_on_background, "APPROVE", approvePendingIntent)
+                .addAction(android.R.drawable.ic_delete, "DENY", denyPendingIntent)
+        }
+        val notification = notifBuilder.build()
 
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.notify(NOTIFICATION_ID, notification)
