@@ -50,8 +50,9 @@ try {
     }
 
     if ($search !== '') {
-        $sql .= " AND (m.title LIKE :search OR m.description LIKE :search)";
-        $params[':search'] = '%' . $search . '%';
+        $sql .= " AND (m.title LIKE :search1 OR m.description LIKE :search2)";
+        $params[':search1'] = '%' . $search . '%';
+        $params[':search2'] = '%' . $search . '%';
     }
 
     $sql .= " ORDER BY m.created_at DESC LIMIT 50";

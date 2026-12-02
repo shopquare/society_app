@@ -557,12 +557,16 @@ try {
             let pending = 0;
 
             invoices.forEach(inv => {
-                const amt = parseFloat(inv.amount) || 0;
+                const amt = (parseFloat(inv.amount) || 0) + (parseFloat(inv.penalty_amount) || 0);
+                const paidAmt = parseFloat(inv.paid_amount) || 0;
                 total += amt;
                 if (inv.status === 'Paid') {
-                    collected += amt;
-                } else {
-                    pending += amt;
+                    collected += Math.max(amt, paidAmt);
+                } else if (inv.status === 'Partially_Paid') {
+                    collected += Math.min(amt, paidAmt);
+                    pending += Math.max(0, amt - paidAmt);
+                } else if (inv.status !== 'Refunded') {
+                    pending += Math.max(0, amt - paidAmt);
                 }
             });
 

@@ -47,6 +47,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $params[':b2'] = (int)$building;
         }
 
+        $countSql = "SELECT COUNT(*)
+                     FROM sms_users u
+                     INNER JOIN sms_user_profiles p ON u.id = p.user_id
+                     LEFT JOIN sms_user_units uu ON u.id = uu.user_id AND uu.is_current_occupant = 1
+                     LEFT JOIN sms_units un ON uu.society_id = un.society_id AND uu.unit_number = un.unit_number
+                     LEFT JOIN sms_resident_privacy_settings rps ON u.id = rps.user_id
+                     WHERE {$where}";
+        $countStmt = $conn->prepare($countSql);
+        $countStmt->execute($params);
+        $total = (int)$countStmt->fetchColumn();
+        $totalPages = max(1, (int)ceil($total / $limit));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $limit;
+
         $sql = "SELECT u.id, p.first_name, p.last_name,
                        uu.unit_number, uu.occupancy_type,
                        b.building_name, un.flat_type,
@@ -71,21 +85,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $stmt->execute($params);
         $residents = $stmt->fetchAll();
 
-        $famStmt = $conn->prepare("SELECT full_name, relation FROM sms_family_members WHERE resident_id = :rid AND society_id = :sid");
-        foreach ($residents as &$res) {
-            if ((int)$res['show_family'] === 1 || $isAdmin) {
-                $famStmt->execute([':rid' => (int)$res['id'], ':sid' => $societyId]);
-                $res['family_members'] = $famStmt->fetchAll();
-            } else {
-                $res['family_members'] = [];
+        // Batched family lookup (avoids N+1 per resident row)
+        $familyResIds = [];
+        foreach ($residents as $r) {
+            if ((int)$r['show_family'] === 1 || $isAdmin) {
+                $familyResIds[] = (int)$r['id'];
             }
+        }
+        $familyByResident = [];
+        if (!empty($familyResIds)) {
+            $ph = implode(',', array_fill(0, count($familyResIds), '?'));
+            $famStmt = $conn->prepare("SELECT resident_id, full_name, relation FROM sms_family_members WHERE society_id = ? AND resident_id IN ({$ph})");
+            $famStmt->execute(array_merge([$societyId], $familyResIds));
+            foreach ($famStmt->fetchAll() as $fr) {
+                $familyByResident[(int)$fr['resident_id']][] = ['full_name' => $fr['full_name'], 'relation' => $fr['relation']];
+            }
+        }
+        foreach ($residents as &$res) {
+            $res['family_members'] = $familyByResident[(int)$res['id']] ?? [];
         }
         unset($res);
 
         $bStmt = $conn->prepare("SELECT id, building_name, building_code FROM sms_buildings WHERE society_id = :sid AND is_active = 1 ORDER BY building_code ASC");
         $bStmt->execute([':sid' => $societyId]);
 
-        jsonSuccess(['residents' => $residents, 'buildings' => $bStmt->fetchAll(), 'page' => $page]);
+        jsonSuccess([
+            'residents' => $residents,
+            'buildings' => $bStmt->fetchAll(),
+            'page' => $page,
+            'per_page' => $limit,
+            'total' => $total,
+            'total_pages' => $totalPages,
+            'has_more' => ($page * $limit) < $total
+        ]);
     } catch (Throwable $e) {
         logAndFail($e, 'Unable to load resident directory.');
     }

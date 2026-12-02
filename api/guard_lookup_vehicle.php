@@ -12,6 +12,7 @@ $guardId = (int)$_SESSION['user_id'];
 $societyId = (int)$_SESSION['society_id'];
 
 $input = getJsonInput();
+requireValidCsrfToken($input['csrf_token'] ?? '');
 $rawPlate = trim($input['plate_number'] ?? '');
 $cleanPlate = preg_replace('/[^A-Za-z0-9]/', '', strtoupper($rawPlate));
 

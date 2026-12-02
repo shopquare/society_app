@@ -16,8 +16,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $noticeId = (int)($data['notice_id'] ?? 0);
     if ($noticeId > 0) {
         try {
-            $conn->prepare("INSERT IGNORE INTO sms_notice_views (notice_id, user_id) VALUES (:nid, :uid)")
-                ->execute([':nid' => $noticeId, ':uid' => $userId]);
+            $chkNotice = $conn->prepare("SELECT id FROM sms_notices WHERE id = :nid AND society_id = :sid LIMIT 1");
+            $chkNotice->execute([':nid' => $noticeId, ':sid' => $societyId]);
+            if ($chkNotice->fetch()) {
+                $conn->prepare("INSERT IGNORE INTO sms_notice_views (notice_id, user_id) VALUES (:nid, :uid)")
+                    ->execute([':nid' => $noticeId, ':uid' => $userId]);
+            }
         } catch (Throwable $_) {}
     }
     jsonSuccess(['recorded' => true]);
@@ -35,6 +39,18 @@ try {
         $where .= " AND (n.scheduled_at IS NULL OR n.scheduled_at <= :now1) AND (n.expires_at IS NULL OR n.expires_at >= :now2)";
         $params[':now1'] = $now;
         $params[':now2'] = $now;
+
+        // Filter building-targeted notices strictly to residents assigned to that building (guards/unassigned see society-wide notices)
+        $roleId = (int)($_SESSION['role_id'] ?? 0);
+        if ($roleId === 3) {
+            $where .= " AND (n.target_building_id IS NULL OR EXISTS (
+                SELECT 1 FROM sms_user_units uu
+                INNER JOIN sms_units un ON un.society_id = uu.society_id AND un.unit_number = uu.unit_number
+                WHERE uu.user_id = :my_uid AND uu.society_id = :my_sid AND uu.is_current_occupant = 1 AND un.building_id = n.target_building_id
+            ))";
+            $params[':my_uid'] = $userId;
+            $params[':my_sid'] = $societyId;
+        }
     }
     if ($category !== '' && $category !== 'all') {
         $where .= " AND n.category = :cat";

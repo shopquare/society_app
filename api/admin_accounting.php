@@ -78,6 +78,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $vid = !empty($data['vendor_id']) ? (int)$data['vendor_id'] : null;
             if ($title === '' || $amt <= 0) jsonError('Expense description and amount required.', 400);
 
+            if ($vid !== null) {
+                $vChk = $conn->prepare("SELECT id FROM sms_vendors WHERE id = :vid AND society_id = :sid LIMIT 1");
+                $vChk->execute([':vid' => $vid, ':sid' => $societyId]);
+                if (!$vChk->fetch()) jsonError('Vendor not found in your society.', 404);
+            }
             $voucher = null;
             if (!empty($data['voucher_base64'])) {
                 $up = saveBase64Upload((string)$data['voucher_base64'], 'vouchers', ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], 8388608);
@@ -98,6 +103,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($name === '' || $phone === '') jsonError('Vendor name and phone required.', 400);
 
             if ($id > 0) {
+                $vChk = $conn->prepare("SELECT id FROM sms_vendors WHERE id = :id AND society_id = :sid LIMIT 1");
+                $vChk->execute([':id' => $id, ':sid' => $societyId]);
+                if (!$vChk->fetch()) jsonError('Vendor not found in your society.', 404);
                 $conn->prepare("UPDATE sms_vendors SET vendor_name=:vn, service_category=:sc, contact_person=:cp, phone_number=:ph, gst_or_pan=:gst WHERE id=:id AND society_id=:sid")
                     ->execute([':vn' => $name, ':sc' => $cat, ':cp' => $cp ?: null, ':ph' => $phone, ':gst' => $gst ?: null, ':id' => $id, ':sid' => $societyId]);
             } else {
@@ -114,6 +122,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pm = trim((string)($data['payment_method'] ?? 'Bank_Transfer'));
             $due = trim((string)($data['due_date'] ?? date('Y-m-d')));
             if ($vid <= 0 || $amt <= 0) jsonError('Vendor and invoice amount required.', 400);
+            $vChk = $conn->prepare("SELECT id FROM sms_vendors WHERE id = :vid AND society_id = :sid LIMIT 1");
+            $vChk->execute([':vid' => $vid, ':sid' => $societyId]);
+            if (!$vChk->fetch()) jsonError('Vendor not found in your society.', 404);
 
             $doc = null;
             if (!empty($data['document_base64'])) {

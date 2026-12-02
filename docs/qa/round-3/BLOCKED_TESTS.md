@@ -1,0 +1,7 @@
+# Blocked Tests & Environmental Limitations — Round 3
+
+| Blocked ID | Module / Scope | Exact Reason Blocked | Verification Substituted & Manual Procedure Required |
+|---|---|---|---|
+| `BLK-R3-01` | Live Android APK Execution (`android/app/`) | Local environment lacks a running Android Virtual Device (AVD) / ADB device and Gradle test build target for this local WebView container | Inspected Kotlin files (`GatePollingService.kt`, `NotificationActionReceiver.kt`) confirming `BASE_URL` and `resident_handle_visitor_approval` contract. **Manual Procedure:** Build debug APK in Android Studio, set local base URL via Preferences/USB debug (`http://10.0.2.2/society_app`), log in as Resident, verify push/polling alert and Approve/Deny actions. |
+| `BLK-R3-02` | External Push / SMTP / WhatsApp Delivery (`cron_dispatch.php`) | Local XAMPP runs without production SMTP credentials, VAPID keys, or WhatsApp Business webhook | Verified local queue writes in `sms_notifications` and `sms_notification_deliveries`. **Manual Procedure:** Configure `.env` SMTP/VAPID keys in staging and execute cron trigger to confirm external inbox & device delivery. |
+| `BLK-R3-03` | Live Payment Gateway Webhooks | Real UPI merchant callback / Razorpay webhook cannot be processed against localhost sandbox | Verified `resident_payments.php`, `resident_pay_invoice.php`, and `admin_financial_v2.php` transactional & PDF receipt logic via simulated API calls (which uncovered `R3-BUG-004`). **Manual Procedure:** Replay signed test webhook in staging after fixing `R3-BUG-004`. |

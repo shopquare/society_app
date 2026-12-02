@@ -8,12 +8,13 @@ initApi(['POST']);
 $data = getJsonInput();
 requireValidCsrfToken($data['csrf_token'] ?? '');
 
-$ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-checkRateLimit('login_' . $ip, 15, 300);
-
 $email = trim((string)($data['email'] ?? ''));
 $password = (string)($data['password'] ?? '');
 $remember = !empty($data['remember']);
+
+$ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+$throttleKey = 'login_' . sha1($ip . '|' . strtolower($email));
+checkRateLimit($throttleKey, 15, 300);
 
 if ($email === '' || $password === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
     jsonError('Please provide a valid email address and password.', 400);
@@ -69,7 +70,9 @@ try {
         $_SESSION['logged_in'] = true;
 
         loadUserPermissionContext($conn, (int)$user['id'], (int)$user['society_id'], (int)$user['role_id']);
-        issuePersistentToken($conn, (int)$user['id']);
+        if ($remember) {
+            issuePersistentToken($conn, (int)$user['id']);
+        }
 
         rotateCsrfToken();
 

@@ -93,6 +93,25 @@ function runDatabaseMigration(PDO $conn, ?string $sqlFilePath = null): array {
  * Ensures the database is migrated automatically on demand.
  */
 function ensureDatabaseMigrated(PDO $conn): bool {
+    static $verifiedInProcess = false;
+    if ($verifiedInProcess) {
+        return true;
+    }
+
+    $schemaVersion = '2026_11_27_v2_r3';
+    try {
+        if (!shouldSeedDemoData()) {
+            $vStmt = $conn->prepare("SELECT version_key FROM sms_schema_versions WHERE version_key = :v LIMIT 1");
+            $vStmt->execute([':v' => $schemaVersion]);
+            if ($vStmt->fetchColumn() === $schemaVersion) {
+                $verifiedInProcess = true;
+                return true;
+            }
+        }
+    } catch (Throwable $_) {
+        // Fresh or legacy DB without sms_schema_versions; proceed with full verification/upgrade below
+    }
+
     if (!isDatabaseInitialized($conn)) {
         $result = runDatabaseMigration($conn);
         if (empty($result['success'])) {
@@ -102,6 +121,21 @@ function ensureDatabaseMigrated(PDO $conn): bool {
 
     ensureRegisteredResidentsSeeded($conn);
     ensureSchemaUpgrades($conn);
+
+    try {
+        $conn->exec(
+            "CREATE TABLE IF NOT EXISTS sms_schema_versions (
+                version_key VARCHAR(64) PRIMARY KEY,
+                applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+        $insStmt = $conn->prepare("INSERT IGNORE INTO sms_schema_versions (version_key) VALUES (:v)");
+        $insStmt->execute([':v' => $schemaVersion]);
+    } catch (Throwable $_) {
+        // Non-fatal
+    }
+
+    $verifiedInProcess = true;
     return true;
 }
 

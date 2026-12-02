@@ -21,12 +21,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $rStmt = $conn->prepare(
             "SELECT ar.*,
                     (SELECT COUNT(*) FROM sms_role_permissions rp WHERE rp.admin_role_id = ar.id) AS perm_count,
-                    (SELECT COUNT(*) FROM sms_user_admin_roles uar WHERE uar.admin_role_id = ar.id AND uar.society_id = :sid_cnt) AS user_count
+                    CASE
+                        WHEN ar.role_slug = 'super_admin' THEN (
+                            SELECT COUNT(*) FROM sms_users su
+                            WHERE su.society_id = :sid_su AND su.role_id = 1 AND COALESCE(su.is_platform_admin, 0) = 0 AND su.status = 'active'
+                        )
+                        ELSE (
+                            SELECT COUNT(*) FROM sms_user_admin_roles uar
+                            INNER JOIN sms_users u2 ON u2.id = uar.user_id AND COALESCE(u2.is_platform_admin, 0) = 0
+                            WHERE uar.admin_role_id = ar.id AND uar.society_id = :sid_cnt
+                        )
+                    END AS user_count
              FROM sms_admin_roles ar
              WHERE ar.society_id = :sid OR ar.society_id IS NULL
              ORDER BY ar.is_system DESC, ar.id ASC"
         );
-        $rStmt->execute([':sid' => $societyId, ':sid_cnt' => $societyId]);
+        $rStmt->execute([':sid' => $societyId, ':sid_su' => $societyId, ':sid_cnt' => $societyId]);
         $roles = $rStmt->fetchAll();
 
         // Attach permission keys per role
@@ -44,7 +54,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         }
         unset($r);
 
-        // 3. Society admin & committee accounts
+        // 3. Society admin & committee accounts (never expose platform owner accounts to tenant role tables)
+        $isPlatform = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdmin();
+        $platformFilter = $isPlatform ? '' : ' AND COALESCE(u.is_platform_admin, 0) = 0';
         $aStmt = $conn->prepare(
             "SELECT u.id, u.email, u.role_id, u.status, u.last_login,
                     p.first_name, p.last_name, p.phone_number,
@@ -53,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
              INNER JOIN sms_user_profiles p ON u.id = p.user_id
              LEFT JOIN sms_user_admin_roles uar ON u.id = uar.user_id AND uar.society_id = u.society_id
              LEFT JOIN sms_admin_roles ar ON uar.admin_role_id = ar.id
-             WHERE u.society_id = :sid AND u.role_id IN (1, 2)
+             WHERE u.society_id = :sid AND u.role_id IN (1, 2){$platformFilter}
              ORDER BY u.role_id ASC, u.id ASC"
         );
         $aStmt->execute([':sid' => $societyId]);
@@ -166,13 +178,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 jsonError('User and role are required.', 400);
             }
             // Verify target belongs to actor society & is not role_id=1 unless platform admin
-            $uChk = $conn->prepare("SELECT id, role_id FROM sms_users WHERE id = :uid AND society_id = :sid LIMIT 1");
+            $uChk = $conn->prepare("SELECT id, role_id, COALESCE(is_platform_admin, 0) AS is_platform_admin FROM sms_users WHERE id = :uid AND society_id = :sid LIMIT 1");
             $uChk->execute([':uid' => $targetUserId, ':sid' => $societyId]);
             $targetUser = $uChk->fetch();
             if (!$targetUser) {
                 jsonError('Target admin user not found in this society.', 404);
             }
-            if ((int)$targetUser['role_id'] === 1 && !isPlatformSuperAdmin()) {
+            if (((int)$targetUser['role_id'] === 1 || (int)$targetUser['is_platform_admin'] === 1) && !isPlatformSuperAdmin()) {
                 jsonError('Cannot reassign Super Admin privileges.', 403);
             }
 

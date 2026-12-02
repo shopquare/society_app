@@ -56,7 +56,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 jsonError('Building name and code are required.', 400);
             }
 
+            // Duplicate building_code check within same society
+            $dupBld = $conn->prepare("SELECT id FROM sms_buildings WHERE society_id = :sid AND building_code = :code AND id != :id LIMIT 1");
+            $dupBld->execute([':sid' => $societyId, ':code' => $code, ':id' => $id]);
+            if ($dupBld->fetch()) {
+                jsonError("Building code '{$code}' already exists in your society.", 409);
+            }
+
             if ($id > 0) {
+                $existsBld = $conn->prepare("SELECT id FROM sms_buildings WHERE id = :id AND society_id = :sid LIMIT 1");
+                $existsBld->execute([':id' => $id, ':sid' => $societyId]);
+                if (!$existsBld->fetch()) {
+                    jsonError('Building not found in your society.', 404);
+                }
+
                 $stmt = $conn->prepare(
                     "UPDATE sms_buildings SET building_name = :name, building_code = :code, total_floors = :floors, is_active = :active
                      WHERE id = :id AND society_id = :sid"
@@ -87,13 +100,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 jsonError('Invalid flat / unit parameters.', 400);
             }
 
-            $bChk = $conn->prepare("SELECT id FROM sms_buildings WHERE id = :bid AND society_id = :sid LIMIT 1");
+            $bChk = $conn->prepare("SELECT id, total_floors, is_active FROM sms_buildings WHERE id = :bid AND society_id = :sid LIMIT 1");
             $bChk->execute([':bid' => $buildingId, ':sid' => $societyId]);
-            if (!$bChk->fetch()) {
+            $bldRow = $bChk->fetch();
+            if (!$bldRow) {
                 jsonError('Building not found in your society.', 404);
+            }
+            if ((int)$bldRow['is_active'] !== 1) {
+                jsonError('Cannot add or assign flats under an inactive building.', 400);
+            }
+            $maxFloors = max(1, (int)$bldRow['total_floors']);
+            if ($floorNumber > $maxFloors) {
+                jsonError("Floor number ({$floorNumber}) exceeds building capacity of {$maxFloors} floor(s).", 400);
+            }
+
+            // Duplicate unit_number check within society
+            $dupUnit = $conn->prepare("SELECT id FROM sms_units WHERE society_id = :sid AND unit_number = :num AND id != :id LIMIT 1");
+            $dupUnit->execute([':sid' => $societyId, ':num' => $unitNumber, ':id' => $id]);
+            if ($dupUnit->fetch()) {
+                jsonError("Unit / Flat '{$unitNumber}' already exists in your society.", 409);
             }
 
             if ($id > 0) {
+                $existsUnit = $conn->prepare("SELECT id FROM sms_units WHERE id = :id AND society_id = :sid LIMIT 1");
+                $existsUnit->execute([':id' => $id, ':sid' => $societyId]);
+                if (!$existsUnit->fetch()) {
+                    jsonError('Flat / Unit not found in your society.', 404);
+                }
+
                 $stmt = $conn->prepare(
                     "UPDATE sms_units SET building_id = :bid, unit_number = :num, floor_number = :flr, flat_type = :ft, area_sqft = :area, status = :st
                      WHERE id = :id AND society_id = :sid"

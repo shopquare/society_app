@@ -124,7 +124,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         $conn->beginTransaction();
-        $unitNum = (string)($conn->query("SELECT unit_number FROM sms_user_units WHERE user_id = {$userId} AND is_current_occupant = 1 LIMIT 1")->fetchColumn() ?: 'N/A');
+        $uStmt = $conn->prepare("SELECT unit_number FROM sms_user_units WHERE user_id = :uid AND society_id = :sid AND is_current_occupant = 1 LIMIT 1");
+        $uStmt->execute([':uid' => $userId, ':sid' => $societyId]);
+        $unitNum = (string)($uStmt->fetchColumn() ?: 'N/A');
         $rcpt = 'RCPT-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
 
         if ($invoiceId !== null) {
@@ -135,8 +137,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conn->rollBack();
                 jsonError('Invoice not found or already paid.', 400);
             }
-            $totalDue = (float)$inv['amount'] + (float)$inv['penalty_amount'];
-            $newPaid = min($totalDue, (float)$inv['paid_amount'] + $amount);
+            $totalDue = (float)$inv['amount'] + (float)($inv['penalty_amount'] ?? 0);
+            $alreadyPaid = (float)($inv['paid_amount'] ?? 0);
+            $remainingBal = max(0.0, round($totalDue - $alreadyPaid, 2));
+            if ($amount > $remainingBal + 0.01) {
+                $conn->rollBack();
+                jsonError('Payment amount exceeds remaining invoice balance of Rs. ' . number_format($remainingBal, 2) . '.', 400);
+            }
+            $newPaid = min($totalDue, $alreadyPaid + $amount);
             $newBal = max(0, round($totalDue - $newPaid, 2));
             $newSt = ($newBal <= 0.01) ? 'Paid' : 'Partially_Paid';
 

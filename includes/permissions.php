@@ -8,15 +8,15 @@ require_once __DIR__ . '/auth_middleware.php';
  * Loads granular permission keys for a given user from DB (cached safely in session).
  */
 function loadUserPermissionContext(PDO $conn, int $userId, int $societyId, int $roleId): array {
-    // Super Admin always holds platform/society wildcard
+    // Super Admin always holds society wildcard; Platform Super Admin requires explicit DB flag
     if ($roleId === 1) {
-        $isPlatform = ($userId === 1);
+        $isPlatform = false;
         try {
             $uChk = $conn->query("SHOW COLUMNS FROM sms_users LIKE 'is_platform_admin'")->fetch();
             if ($uChk) {
                 $st = $conn->prepare("SELECT is_platform_admin FROM sms_users WHERE id = :uid LIMIT 1");
                 $st->execute([':uid' => $userId]);
-                $isPlatform = ((int)$st->fetchColumn() === 1) || ($userId === 1);
+                $isPlatform = ((int)$st->fetchColumn() === 1);
             }
         } catch (Throwable $_) {}
 
@@ -150,7 +150,7 @@ function isPlatformSuperAdmin(): bool {
     if (isset($_SESSION['is_platform_admin'])) {
         return (bool)$_SESSION['is_platform_admin'];
     }
-    return (int)($_SESSION['user_id'] ?? 0) === 1;
+    return false;
 }
 
 /**

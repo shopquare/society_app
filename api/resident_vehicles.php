@@ -54,6 +54,7 @@ if ($method === 'GET') {
 
 if ($method === 'POST') {
     $input = getJsonInput();
+    requireValidCsrfToken($input['csrf_token'] ?? '');
     $vehicleType = trim($input['vehicle_type'] ?? '');
     $vehicleNumber = strtoupper(trim($input['vehicle_number'] ?? ''));
     $parkingSlot = trim($input['parking_slot'] ?? '');
@@ -110,6 +111,7 @@ if ($method === 'POST') {
 
 if ($method === 'DELETE') {
     $input = getJsonInput();
+    requireValidCsrfToken($input['csrf_token'] ?? '');
     $vehicleId = (int)($input['vehicle_id'] ?? $_GET['vehicle_id'] ?? 0);
     if ($vehicleId <= 0) {
         jsonError('Valid vehicle_id is required.', 400);

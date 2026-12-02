@@ -4,7 +4,7 @@
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 
 initApi(['GET']);
-requireApiAuth([1, 2]);
+requireApiPermission('community.moderate');
 
 try {
     $query = "SELECT c.id, c.category, c.description, c.status, c.created_at,

@@ -143,6 +143,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $tType = ($data['target_type'] ?? 'discussion') === 'comment' ? 'comment' : 'discussion';
             $tId = (int)($data['target_id'] ?? 0);
             $reason = trim((string)($data['reason'] ?? 'Inappropriate content'));
+            if ($tId <= 0) jsonError('Target ID required.', 400);
+            $targetTable = $tType === 'comment' ? 'sms_discussion_comments' : 'sms_discussions';
+            $tChk = $conn->prepare("SELECT id FROM {$targetTable} WHERE id = :id AND society_id = :sid LIMIT 1");
+            $tChk->execute([':id' => $tId, ':sid' => $societyId]);
+            if (!$tChk->fetch()) {
+                jsonError('Target content not found in your society.', 404);
+            }
             $conn->prepare("INSERT INTO sms_discussion_reports (society_id, target_type, target_id, reporter_id, reason) VALUES (:sid, :tt, :tid, :rid, :rsn)")
                 ->execute([':sid' => $societyId, ':tt' => $tType, ':tid' => $tId, ':rid' => $userId, ':rsn' => $reason]);
             jsonSuccess(['message' => 'Content reported to moderators.']);
@@ -150,18 +157,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             requireApiPermission('community.moderate');
             $modAction = trim((string)($data['mod_action'] ?? ''));
             $targetId = (int)($data['target_id'] ?? 0);
-            if ($modAction === 'pin_post') {
-                $conn->prepare("UPDATE sms_discussions SET is_pinned = 1 - is_pinned WHERE id = :id AND society_id = :sid")->execute([':id' => $targetId, ':sid' => $societyId]);
-            } elseif ($modAction === 'remove_post') {
-                $conn->prepare("UPDATE sms_discussions SET status = 'Removed' WHERE id = :id AND society_id = :sid")->execute([':id' => $targetId, ':sid' => $societyId]);
-                $conn->prepare("UPDATE sms_discussion_reports SET status = 'Action_Taken', reviewed_by = :by WHERE target_type = 'discussion' AND target_id = :id AND society_id = :sid")->execute([':by' => $userId, ':id' => $targetId, ':sid' => $societyId]);
+            if ($modAction === 'pin_post' || $modAction === 'remove_post') {
+                if ($targetId <= 0) jsonError('Discussion ID required.', 400);
+                $dChk = $conn->prepare("SELECT id FROM sms_discussions WHERE id = :id AND society_id = :sid LIMIT 1");
+                $dChk->execute([':id' => $targetId, ':sid' => $societyId]);
+                if (!$dChk->fetch()) jsonError('Discussion post not found in your society.', 404);
+                if ($modAction === 'pin_post') {
+                    $conn->prepare("UPDATE sms_discussions SET is_pinned = 1 - is_pinned WHERE id = :id AND society_id = :sid")->execute([':id' => $targetId, ':sid' => $societyId]);
+                } else {
+                    $conn->prepare("UPDATE sms_discussions SET status = 'Removed' WHERE id = :id AND society_id = :sid")->execute([':id' => $targetId, ':sid' => $societyId]);
+                    $conn->prepare("UPDATE sms_discussion_reports SET status = 'Action_Taken', reviewed_by = :by WHERE target_type = 'discussion' AND target_id = :id AND society_id = :sid")->execute([':by' => $userId, ':id' => $targetId, ':sid' => $societyId]);
+                }
             } elseif ($modAction === 'dismiss_report') {
+                if ($targetId <= 0) jsonError('Report ID required.', 400);
+                $rChk = $conn->prepare("SELECT id FROM sms_discussion_reports WHERE id = :id AND society_id = :sid LIMIT 1");
+                $rChk->execute([':id' => $targetId, ':sid' => $societyId]);
+                if (!$rChk->fetch()) jsonError('Discussion report not found in your society.', 404);
                 $conn->prepare("UPDATE sms_discussion_reports SET status = 'Dismissed', reviewed_by = :by WHERE id = :id AND society_id = :sid")->execute([':by' => $userId, ':id' => $targetId, ':sid' => $societyId]);
             } elseif ($modAction === 'restrict_user') {
                 $banUid = (int)($data['user_id'] ?? 0);
+                if ($banUid <= 0) jsonError('User ID required.', 400);
+                $uChk = $conn->prepare("SELECT id FROM sms_users WHERE id = :uid AND society_id = :sid LIMIT 1");
+                $uChk->execute([':uid' => $banUid, ':sid' => $societyId]);
+                if (!$uChk->fetch()) jsonError('User not found in your society.', 404);
                 $reason = trim((string)($data['reason'] ?? 'Violation of community guidelines'));
                 $conn->prepare("INSERT INTO sms_discussion_restrictions (society_id, user_id, reason, created_by) VALUES (:sid, :uid, :rsn, :by) ON DUPLICATE KEY UPDATE reason = VALUES(reason)")
                     ->execute([':sid' => $societyId, ':uid' => $banUid, ':rsn' => $reason, ':by' => $userId]);
+            } else {
+                jsonError('Invalid moderation action.', 400);
             }
             logAudit($conn, $societyId, $userId, 'MODERATE_FORUM', 'discussion', $targetId, ['mod_action' => $modAction]);
             jsonSuccess(['message' => 'Moderation action completed.']);

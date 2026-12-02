@@ -26,8 +26,11 @@ if (!in_array($eventType, ['impression', 'click'], true)) {
 }
 
 try {
-    // 1. Fetch advertisement
-    $stmt = $conn->prepare("SELECT id, society_id, target_url FROM sms_advertisements WHERE id = :id LIMIT 1");
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    checkRateLimit("ad_event_{$ip}_{$adId}_{$eventType}", 30, 300);
+
+    // 1. Fetch active advertisement
+    $stmt = $conn->prepare("SELECT id, society_id, target_url, status FROM sms_advertisements WHERE id = :id AND status = 'Active' LIMIT 1");
     $stmt->execute([':id' => $adId]);
     $ad = $stmt->fetch();
 
@@ -36,12 +39,23 @@ try {
             header('Location: ' . appBasePath() . '/resident/dashboard');
             exit;
         }
-        jsonError('Advertisement not found.', 404);
+        jsonError('Advertisement not found or inactive.', 404);
+    }
+
+    // Enforce society isolation when requester is authenticated
+    if (isset($_SESSION['logged_in'], $_SESSION['society_id']) && $_SESSION['logged_in']) {
+        $sessionSocId = (int)$_SESSION['society_id'];
+        if ($ad['society_id'] !== null && (int)$ad['society_id'] !== $sessionSocId) {
+            if ($doRedirect) {
+                header('Location: ' . appBasePath() . '/resident/dashboard');
+                exit;
+            }
+            jsonError('Advertisement does not belong to your society.', 403);
+        }
     }
 
     $societyId = (int)($ad['society_id'] ?? ($_SESSION['society_id'] ?? 1));
     $userId = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null;
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
     $ua = substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255);
 
     // 2. Increment counter on sms_advertisements

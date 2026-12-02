@@ -128,6 +128,18 @@ function verifyVisitorActionToken(string $token, int $expectedVisitorId): ?int {
 }
 
 /**
+ * Returns a deterministic HMAC key for private document streaming using APP_KEY/APP_SECRET.
+ */
+function getDocumentHmacSecret(): string {
+    $secret = (string)(envValue('APP_KEY', '') ?: envValue('APP_SECRET', ''));
+    if ($secret !== '') {
+        return $secret;
+    }
+    $salt = (defined('DB_NAME') ? DB_NAME : 'sg') . '|' . (defined('DB_USER') ? DB_USER : 'u');
+    return hash('sha256', $salt . '|document_stream_v2');
+}
+
+/**
  * Generates an HMAC signed token specifically authorizing access to a visitor photo.
  */
 function signVisitorPhotoToken(string $fileName, int $ttlSeconds = 86400): string {

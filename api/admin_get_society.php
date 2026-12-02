@@ -5,6 +5,7 @@ require_once __DIR__ . '/../includes/api_bootstrap.php';
 
 initApi(['GET']);
 requireApiAuth([1, 2]);
+requireApiPermission('admins.manage');
 
 try {
     $stmt = $conn->prepare(

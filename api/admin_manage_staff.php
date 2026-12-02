@@ -70,6 +70,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'toggle_staff_status') {
             $id = (int)($data['staff_id'] ?? 0);
             if ($id <= 0) jsonError('Staff ID required.', 400);
+            $sChk = $conn->prepare("SELECT id FROM sms_daily_staff WHERE id = :id AND society_id = :sid LIMIT 1");
+            $sChk->execute([':id' => $id, ':sid' => $societyId]);
+            if (!$sChk->fetch()) jsonError('Staff pass not found in your society.', 404);
             $conn->prepare("UPDATE sms_daily_staff SET status = IF(status='Active','Inactive','Active') WHERE id = :id AND society_id = :sid")
                 ->execute([':id' => $id, ':sid' => $societyId]);
             jsonSuccess(['message' => 'Staff pass status updated.']);
@@ -83,6 +86,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($mode === 'check_out' && !empty($data['attendance_id'])) {
                 $aid = (int)$data['attendance_id'];
+                $aChk = $conn->prepare("SELECT id FROM sms_staff_attendance WHERE id = :id AND society_id = :sid LIMIT 1");
+                $aChk->execute([':id' => $aid, ':sid' => $societyId]);
+                if (!$aChk->fetch()) jsonError('Attendance record not found in your society.', 404);
                 $conn->prepare("UPDATE sms_staff_attendance SET status = 'Checked_Out', check_out_at = NOW() WHERE id = :id AND society_id = :sid")
                     ->execute([':id' => $aid, ':sid' => $societyId]);
                 jsonSuccess(['message' => 'Staff shift check-out logged.']);

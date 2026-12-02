@@ -186,7 +186,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             <p class="text-xs text-slate-500 mt-1" id="upi-modal-title">Society Maintenance Charges</p>
 
             <div class="my-5 p-4 bg-slate-50 rounded-xl border border-slate-200 inline-block">
-                <img id="upi-qr-image" src="" alt="UPI Payment QR Code" class="w-48 h-48 mx-auto rounded-lg shadow-xs bg-white p-2">
+                <img id="upi-qr-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="UPI Payment QR Code" class="w-48 h-48 mx-auto rounded-lg shadow-xs bg-white p-2">
                 <div class="text-xs font-mono text-slate-500 mt-2 font-medium">societyhub@upi</div>
             </div>
 
@@ -336,8 +336,9 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                             const penalty = parseFloat(inv.penalty_amount || 0);
                             const baseAmt = parseFloat(inv.amount || 0);
                             const paidAmt = parseFloat(inv.paid_amount || 0);
-                            const balance = inv.balance_amount !== undefined ? parseFloat(inv.balance_amount) : (inv.status === 'Paid' ? 0 : baseAmt + penalty - paidAmt);
                             const st = inv.computed_status || inv.status;
+                            const hasExplicitBalance = inv.balance_amount !== undefined && inv.balance_amount !== null && inv.balance_amount !== '';
+                            const balance = hasExplicitBalance ? parseFloat(inv.balance_amount) : (st === 'Paid' ? 0 : Math.max(0, baseAmt + penalty - paidAmt));
                             let statusBadge = '';
                             let actionBtn = '';
 

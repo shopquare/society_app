@@ -39,23 +39,25 @@ try {
 
     $bannerFileName = null;
     if ($bannerBase64 !== '') {
-        if (preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/s', $bannerBase64, $matches)) {
-            $binary = base64_decode($matches[2], true);
-            if ($binary && strlen($binary) <= 10 * 1024 * 1024) {
-                $uploadDir = dirname(__DIR__) . '/uploads/ads/';
-                if (!is_dir($uploadDir)) {
-                    mkdir($uploadDir, 0755, true);
-                }
-                $ext = 'jpg';
-                $imgInfo = @getimagesizefromstring($binary);
-                if ($imgInfo) {
-                    $extMap = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp'];
-                    $ext = $extMap[$imgInfo[2]] ?? 'jpg';
-                }
-                $bannerFileName = 'ad_' . time() . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
-                file_put_contents($uploadDir . $bannerFileName, $binary);
-            }
+        if (!preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/s', $bannerBase64, $matches)) {
+            jsonError('Invalid banner image format. Please upload a PNG, JPG, or WEBP image.', 400);
         }
+        $binary = base64_decode($matches[2], true);
+        if ($binary === false || strlen($binary) === 0 || strlen($binary) > 10 * 1024 * 1024) {
+            jsonError('Invalid or oversized banner image (max 10MB).', 400);
+        }
+        $imgInfo = @getimagesizefromstring($binary);
+        $extMap = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp'];
+        if (!$imgInfo || !isset($extMap[$imgInfo[2]])) {
+            jsonError('Uploaded banner must be a valid PNG, JPG, or WEBP image.', 400);
+        }
+        $uploadDir = dirname(__DIR__) . '/uploads/ads/';
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+        $ext = $extMap[$imgInfo[2]];
+        $bannerFileName = 'ad_' . time() . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
+        file_put_contents($uploadDir . $bannerFileName, $binary);
     }
 
     $startDate = date('Y-m-d');

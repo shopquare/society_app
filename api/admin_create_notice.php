@@ -43,6 +43,14 @@ try {
         $category = 'General';
     }
 
+    if ($targetBuildingId !== null) {
+        $bChk = $conn->prepare("SELECT id FROM sms_buildings WHERE id = :bid AND society_id = :sid LIMIT 1");
+        $bChk->execute([':bid' => $targetBuildingId, ':sid' => $societyId]);
+        if (!$bChk->fetch()) {
+            jsonError('Target building not found in your society.', 404);
+        }
+    }
+
     $attachPath = null;
     $attachType = null;
     if (!empty($data['attachment_base64'])) {
@@ -77,9 +85,8 @@ try {
     $noticeId = (int)$conn->lastInsertId();
 
     $isEmergency = ($category === 'Emergency');
-    dispatchNotification($conn, [
+    $notifPayload = [
         'society_id' => $societyId,
-        'role_ids' => [3, 4],
         'category' => $isEmergency ? 'emergency_broadcast' : 'society_notice',
         'priority' => $isEmergency ? 'Critical' : ($isImportant ? 'High' : 'Normal'),
         'title' => ($isEmergency ? '🚨 ' : '') . "[{$category}] {$title}",
@@ -89,7 +96,25 @@ try {
         'reference_id' => $noticeId,
         'channels' => ['in_app', 'web_push'],
         'scheduled_at' => $scheduledAt
-    ]);
+    ];
+    if ($targetBuildingId !== null) {
+        $bUsersStmt = $conn->prepare(
+            "SELECT DISTINCT u.id
+             FROM sms_users u
+             INNER JOIN sms_user_units uu ON uu.user_id = u.id AND uu.society_id = u.society_id AND uu.is_current_occupant = 1
+             INNER JOIN sms_units un ON un.society_id = uu.society_id AND un.unit_number = uu.unit_number
+             WHERE u.society_id = :sid AND u.status = 'active' AND u.role_id = 3 AND un.building_id = :bid"
+        );
+        $bUsersStmt->execute([':sid' => $societyId, ':bid' => $targetBuildingId]);
+        $targetUserIds = array_map('intval', $bUsersStmt->fetchAll(PDO::FETCH_COLUMN));
+        if (!empty($targetUserIds)) {
+            $notifPayload['user_ids'] = $targetUserIds;
+            dispatchNotification($conn, $notifPayload);
+        }
+    } else {
+        $notifPayload['role_ids'] = [3, 4];
+        dispatchNotification($conn, $notifPayload);
+    }
 
     logAudit($conn, $societyId, $userId, 'CREATE_NOTICE', 'notice', $noticeId, ['category' => $category, 'important' => $isImportant]);
     jsonSuccess(['message' => 'Announcement published successfully.', 'notice_id' => $noticeId], 201);

@@ -5,7 +5,7 @@
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 
 initApi(['GET']);
-requireApiAuth([1, 2]); // Super Admin, Committee
+requireApiPermission('audit.view');
 
 $societyId = (int)$_SESSION['society_id'];
 $limit = min(max((int)($_GET['limit'] ?? 50), 10), 200);

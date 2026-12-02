@@ -12,7 +12,7 @@ if (!isset($_SESSION['logged_in']) || !hasRole(4)) {
 $csrfToken = generateCsrfToken();
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 $authorizedGates = getGuardAuthorizedGates($conn, (int)($_SESSION['society_id'] ?? 1), (int)($_SESSION['user_id'] ?? 0));
-$defaultGateId = !empty($authorizedGates) ? (int)$authorizedGates[0]['id'] : 1;
+$defaultGateId = !empty($authorizedGates) ? (int)$authorizedGates[0]['id'] : 0;
 
 $residents = [];
 try {
@@ -33,6 +33,7 @@ try {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/svg+xml" href="<?php echo $base; ?>/favicon.ico">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="app-base" content="<?php echo $base; ?>">
@@ -100,7 +101,7 @@ try {
                     <div class="flex flex-wrap items-center gap-2 mt-1">
                         <select id="guard_active_gate_id" aria-label="Select assigned gate" onchange="onGuardGateChanged()" class="bg-slate-800 border border-slate-700 text-white text-sm font-bold px-3 py-1.5 rounded-lg focus:outline-none">
                             <?php if (empty($authorizedGates)): ?>
-                                <option value="1">Main Gate (Default)</option>
+                                <option value="0">All Authorized Gates</option>
                             <?php else: ?>
                                 <?php foreach ($authorizedGates as $ag): ?>
                                     <option value="<?php echo (int)$ag['id']; ?>" data-shift="<?php echo htmlspecialchars((string)$ag['shift_name'], ENT_QUOTES, 'UTF-8'); ?>">
@@ -140,23 +141,23 @@ try {
                     <p class="text-sm text-rose-100 font-medium" id="emergency-details-desc">Medical Emergency • Resident John • Phone: 9876543212</p>
                     <p class="text-xs text-rose-200 mt-0.5 italic" id="emergency-notes-text"></p>
                     <div class="flex items-center gap-2 mt-2">
-                        <a id="emergency-phone-link" href="#" class="hidden inline-flex items-center gap-1 px-2.5 py-1 bg-white/20 hover:bg-white/30 text-white text-xs font-semibold rounded-lg transition">
+                        <a id="emergency-phone-link" href="#" class="hidden inline-flex items-center gap-1 px-3 py-1.5 bg-slate-950 hover:bg-slate-900 text-white border border-white/40 text-xs font-bold rounded-lg shadow-sm transition">
                             📞 Call Resident
                         </a>
-                        <a id="emergency-map-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden inline-flex items-center gap-1 px-2.5 py-1 bg-white/20 hover:bg-white/30 text-white text-xs font-semibold rounded-lg transition">
+                        <a id="emergency-map-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden inline-flex items-center gap-1 px-3 py-1.5 bg-slate-950 hover:bg-slate-900 text-white border border-white/40 text-xs font-bold rounded-lg shadow-sm transition">
                             📍 View Map Location
                         </a>
                     </div>
                 </div>
             </div>
             <div class="flex items-center gap-2">
-                <button type="button" onclick="updateEmergencyStatus('Acknowledged')" id="btn-ack-emergency" class="px-5 py-2.5 bg-white hover:bg-rose-50 text-rose-700 font-black text-xs rounded-xl shadow-lg transition cursor-pointer uppercase tracking-wider">
+                <button type="button" onclick="updateEmergencyStatus('Acknowledged')" id="btn-ack-emergency" class="px-5 py-2.5 bg-white hover:bg-slate-100 text-rose-900 font-black text-xs rounded-xl shadow-lg transition cursor-pointer uppercase tracking-wider">
                     ✓ Acknowledge & Dispatch
                 </button>
-                <button type="button" onclick="updateEmergencyStatus('Responding')" id="btn-responding-emergency" class="hidden px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-900 font-black text-xs rounded-xl shadow-lg transition cursor-pointer uppercase tracking-wider">
+                <button type="button" onclick="updateEmergencyStatus('Responding')" id="btn-responding-emergency" class="hidden px-5 py-2.5 bg-amber-300 hover:bg-amber-200 text-slate-950 border border-amber-500 font-black text-xs rounded-xl shadow-lg transition cursor-pointer uppercase tracking-wider">
                     🏃 Mark Responding
                 </button>
-                <button type="button" onclick="updateEmergencyStatus('Resolved')" id="btn-resolve-emergency" class="hidden px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-white font-black text-xs rounded-xl shadow-lg transition cursor-pointer uppercase tracking-wider">
+                <button type="button" onclick="updateEmergencyStatus('Resolved')" id="btn-resolve-emergency" class="hidden px-5 py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white border border-emerald-200 font-black text-xs rounded-xl shadow-lg transition cursor-pointer uppercase tracking-wider">
                     ✅ Resolve Incident
                 </button>
             </div>
@@ -236,7 +237,7 @@ try {
                                 </div>
                                 <div class="relative bg-slate-100 rounded-lg overflow-hidden border border-slate-300 aspect-video flex flex-col items-center justify-center">
                                     <video id="camera-stream" autoplay playsinline class="absolute inset-0 w-full h-full object-cover hidden"></video>
-                                    <img id="photo-preview" alt="Captured visitor photo" class="absolute inset-0 w-full h-full object-cover hidden" />
+                                    <img id="photo-preview" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Captured visitor photo" class="absolute inset-0 w-full h-full object-cover hidden" />
 
                                     <div id="camera-prompt-container" class="z-10 flex flex-col items-center gap-2 p-3 text-center">
                                         <button type="button" id="start-cam-btn" onclick="startCamera()" class="bg-brand-900 hover:bg-brand-800 text-white px-5 py-2.5 rounded-lg shadow text-xs font-bold transition-all flex items-center gap-2 cursor-pointer">
@@ -1592,7 +1593,16 @@ try {
         // --- GUARD TABS, MULTI-GATE, HANDOVERS & INCIDENTS ---
         function getActiveGateId() {
             const sel = document.getElementById('guard_active_gate_id');
-            return sel ? Number(sel.value || 1) : 1;
+            if (!sel) return 0;
+            const validIds = Array.from(sel.options).map(o => Number(o.value));
+            const curVal = Number(sel.value || 0);
+            if (!validIds.includes(curVal)) {
+                const fallback = validIds.find(v => v > 0) ?? 0;
+                sel.value = String(fallback);
+                try { localStorage.removeItem('sg_guard_active_gate_id'); } catch (_) {}
+                return fallback;
+            }
+            return curVal;
         }
 
         function onGuardGateChanged() {
@@ -1603,6 +1613,7 @@ try {
                 const sh = opt.getAttribute('data-shift') || 'Morning';
                 shiftBadge.textContent = sh + ' Shift';
             }
+            try { localStorage.setItem('sg_guard_active_gate_id', String(getActiveGateId())); } catch (_) {}
             isFirstVisitorFetch = true;
             fetchVisitors();
             fetchGuardHandovers();

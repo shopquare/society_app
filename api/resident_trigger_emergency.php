@@ -40,11 +40,11 @@ if (!in_array($alertType, $allowedTypes, true)) {
 }
 
 try {
-    // Retrieve resident unit
+    // Retrieve resident unit cleanly without impersonating flat 101
     $unitStmt = $conn->prepare("SELECT unit_number FROM sms_user_units WHERE user_id = :user_id AND society_id = :society_id AND is_current_occupant = 1 LIMIT 1");
     $unitStmt->execute([':user_id' => $residentId, ':society_id' => $societyId]);
     $unitRow = $unitStmt->fetch();
-    $unitNumber = $unitRow ? $unitRow['unit_number'] : '101';
+    $unitNumber = ($unitRow && !empty($unitRow['unit_number'])) ? (string)$unitRow['unit_number'] : 'Unassigned';
 
     $nowIst = (new DateTime('now'))->format('Y-m-d H:i:s');
 

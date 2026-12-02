@@ -942,6 +942,9 @@ function migratePhase4Financials(PDO $conn): void {
         v2SafeAlter($conn, "UPDATE sms_invoices SET balance_amount = GREATEST(0, amount + penalty_amount - paid_amount) WHERE balance_amount IS NULL");
         v2SafeAlter($conn, "UPDATE sms_invoices SET invoice_number = CONCAT('INV-', LPAD(id, 6, '0')) WHERE invoice_number IS NULL");
     }
+    if (v2TableExists($conn, 'sms_invoices')) {
+        v2SafeAlter($conn, "ALTER TABLE sms_invoices ADD INDEX idx_invoices_soc_due (society_id, due_date)");
+    }
 
     if (v2ShouldSeedDemo()) {
         // Seed default maintenance rule, budget, vendor & transparency sample data cleanly

@@ -4,7 +4,7 @@
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 
 initApi(['POST']);
-requireApiAuth([1, 2]);
+requireApiPermission('community.moderate');
 
 $data = getJsonInput();
 requireValidCsrfToken($data['csrf_token'] ?? '');

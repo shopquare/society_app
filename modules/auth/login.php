@@ -17,6 +17,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
     <meta name="app-base" content="<?php echo $base; ?>">
     <meta name="description" content="Sign in to the SecureGate portal for residents, committee admins, and security staff.">
     <link rel="manifest" href="<?php echo $base; ?>/manifest.json">
+    <link rel="icon" type="image/svg+xml" href="<?php echo $base; ?>/favicon.ico">
     <title>SecureGate — Society Access Portal</title>
 
     <script src="https://cdn.tailwindcss.com"></script>

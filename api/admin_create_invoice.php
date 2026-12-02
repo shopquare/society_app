@@ -4,7 +4,7 @@
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 
 initApi(['POST']);
-requireApiAuth([1, 2]);
+requireApiPermission('finance.manage');
 
 $data = getJsonInput();
 requireValidCsrfToken($data['csrf_token'] ?? '');
@@ -46,16 +46,21 @@ try {
         }
 
         $insertStmt = $conn->prepare(
-            "INSERT INTO sms_invoices (society_id, resident_id, title, amount, due_date, status, created_at)
-             VALUES (:society_id, :resident_id, :title, :amount, :due_date, 'Unpaid', NOW())"
+            "INSERT INTO sms_invoices (society_id, resident_id, unit_number, title, amount, base_amount, balance_amount, due_date, status, created_at)
+             VALUES (:society_id, :resident_id, (SELECT unit_number FROM sms_user_units WHERE user_id = :rid2 AND society_id = :sid2 AND is_current_occupant = 1 LIMIT 1), :title, :amount, :base_amt, :bal_amt, :due_date, 'Unpaid', NOW())"
         );
 
         foreach ($users as $user) {
+            $uid = (int)$user['id'];
             $insertStmt->execute([
                 ':society_id' => $societyId,
-                ':resident_id' => (int)$user['id'],
+                ':resident_id' => $uid,
+                ':rid2' => $uid,
+                ':sid2' => $societyId,
                 ':title' => $title,
                 ':amount' => $amount,
+                ':base_amt' => $amount,
+                ':bal_amt' => $amount,
                 ':due_date' => $dueDate,
             ]);
         }
@@ -78,14 +83,18 @@ try {
     }
 
     $stmt = $conn->prepare(
-        "INSERT INTO sms_invoices (society_id, resident_id, title, amount, due_date, status, created_at)
-         VALUES (:society_id, :resident_id, :title, :amount, :due_date, 'Unpaid', NOW())"
+        "INSERT INTO sms_invoices (society_id, resident_id, unit_number, title, amount, base_amount, balance_amount, due_date, status, created_at)
+         VALUES (:society_id, :resident_id, (SELECT unit_number FROM sms_user_units WHERE user_id = :rid2 AND society_id = :sid2 AND is_current_occupant = 1 LIMIT 1), :title, :amount, :base_amt, :bal_amt, :due_date, 'Unpaid', NOW())"
     );
     $stmt->execute([
         ':society_id' => $societyId,
         ':resident_id' => $residentId,
+        ':rid2' => $residentId,
+        ':sid2' => $societyId,
         ':title' => $title,
         ':amount' => $amount,
+        ':base_amt' => $amount,
+        ':bal_amt' => $amount,
         ':due_date' => $dueDate,
     ]);
 

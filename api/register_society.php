@@ -17,9 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireValidCsrfToken($data['csrf_token'] ?? '');
 
     $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-    if (!checkRateLimit("register_society_{$ip}", 5, 3600)) {
-        jsonError('Too many society onboarding attempts. Please try again later.', 429);
-    }
+    checkRateLimit("register_society_{$ip}", 5, 3600);
 
     $societyName = trim((string)($data['society_name'] ?? ''));
     $societyCode = strtoupper(preg_replace('/[^A-Z0-9_-]/i', '', trim((string)($data['society_code'] ?? ''))));
@@ -89,11 +87,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         )->execute([':sid' => $newSocId, ':pid' => $planId, ':exp' => $trialEnd, ':exp2' => $trialEnd]);
 
         $conn->prepare(
-            "INSERT INTO sms_gates (society_id, gate_name, gate_code, gate_type, operating_hours, is_active)
-             VALUES (:sid, 'Main Entrance Gate', 'MAIN', 'Main_Gate', '24x7', 1)"
+            "INSERT INTO sms_gates (society_id, gate_name, gate_type, open_time, close_time, is_active)
+             VALUES (:sid, 'Main Entrance Gate', 'Main', '00:00:00', '23:59:59', 1)"
         )->execute([':sid' => $newSocId]);
 
-        $conn->prepare("INSERT INTO sms_buildings (society_id, building_name, block_code, total_floors) VALUES (:sid, 'Tower A', 'A', 10)")
+        $conn->prepare("INSERT INTO sms_buildings (society_id, building_name, building_code, total_floors) VALUES (:sid, 'Tower A', 'A', 10)")
             ->execute([':sid' => $newSocId]);
 
         $conn->commit();

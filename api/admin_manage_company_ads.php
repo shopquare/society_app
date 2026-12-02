@@ -5,6 +5,7 @@ require_once __DIR__ . '/../includes/api_bootstrap.php';
 
 initApi(['GET', 'POST']);
 requireApiAuth([1, 2]);
+requireApiPermission('ads.manage');
 
 $societyId = (int)$_SESSION['society_id'];
 
@@ -282,7 +283,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $newId = (int)$conn->lastInsertId();
 
             if (function_exists('logAudit')) {
-                logAudit($conn, (int)$_SESSION['user_id'], 'CREATE_COMPANY_AD', "Created advertisement #{$newId} for '{$companyName}'");
+                logAudit($conn, $societyId, (int)$_SESSION['user_id'], 'CREATE_COMPANY_AD', 'advertisement', $newId, "Created advertisement #{$newId} for '{$companyName}'");
             }
 
             jsonSuccess([
@@ -295,8 +296,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 jsonError('Invalid advertisement ID.', 400);
             }
 
-            // Check existence and tenancy
-            $chk = $conn->prepare("SELECT * FROM sms_advertisements WHERE id = :id AND (society_id = :sid OR society_id IS NULL)");
+            // Check existence and strict tenancy (Platform Admins may edit global null-society ads)
+            $isPlatform = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdmin();
+            $chkSql = $isPlatform
+                ? "SELECT * FROM sms_advertisements WHERE id = :id AND (society_id = :sid OR society_id IS NULL)"
+                : "SELECT * FROM sms_advertisements WHERE id = :id AND society_id = :sid";
+            $chk = $conn->prepare($chkSql);
             $chk->execute([':id' => $adId, ':sid' => $societyId]);
             $existing = $chk->fetch();
             if (!$existing) {
@@ -306,6 +311,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $finalLogo = $logoPath ?? $existing['company_logo_path'];
             $finalBanner = $bannerPath ?? $existing['banner_image_path'];
 
+            $upWhere = $isPlatform ? "WHERE id = :id AND (society_id = :sid OR society_id IS NULL)" : "WHERE id = :id AND society_id = :sid";
             $upStmt = $conn->prepare(
                 "UPDATE sms_advertisements SET
                     advertiser_name = :adv_name,
@@ -325,7 +331,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     start_date = :start_date,
                     end_date = :end_date,
                     status = :status
-                 WHERE id = :id AND (society_id = :sid OR society_id IS NULL)"
+                 {$upWhere}"
             );
             $upStmt->execute([
                 ':adv_name' => $companyName,
@@ -350,7 +356,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
 
             if (function_exists('logAudit')) {
-                logAudit($conn, (int)$_SESSION['user_id'], 'UPDATE_COMPANY_AD', "Updated advertisement #{$adId} for '{$companyName}'");
+                logAudit($conn, $societyId, (int)$_SESSION['user_id'], 'UPDATE_COMPANY_AD', 'advertisement', $adId, "Updated advertisement #{$adId} for '{$companyName}'");
             }
 
             jsonSuccess(['message' => "Advertisement #{$adId} updated successfully!"]);
@@ -359,15 +365,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $adId = (int)($postData['ad_id'] ?? 0);
         $newStatus = trim((string)($postData['new_status'] ?? 'Active'));
 
-        if (!in_array($newStatus, ['Active', 'Paused', 'Draft'], true)) {
-            jsonError('Invalid status specified.', 400);
+        if ($adId <= 0 || !in_array($newStatus, ['Active', 'Paused', 'Draft'], true)) {
+            jsonError('Invalid advertisement ID or status specified.', 400);
         }
 
-        $stmt = $conn->prepare("UPDATE sms_advertisements SET status = :st WHERE id = :id AND (society_id = :sid OR society_id IS NULL)");
+        $isPlatform = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdmin();
+        $chkSql = $isPlatform
+            ? "SELECT id FROM sms_advertisements WHERE id = :id AND (society_id = :sid OR society_id IS NULL) LIMIT 1"
+            : "SELECT id FROM sms_advertisements WHERE id = :id AND society_id = :sid LIMIT 1";
+        $chk = $conn->prepare($chkSql);
+        $chk->execute([':id' => $adId, ':sid' => $societyId]);
+        if (!$chk->fetch()) {
+            jsonError('Advertisement not found in your society.', 404);
+        }
+
+        $upSql = $isPlatform
+            ? "UPDATE sms_advertisements SET status = :st WHERE id = :id AND (society_id = :sid OR society_id IS NULL)"
+            : "UPDATE sms_advertisements SET status = :st WHERE id = :id AND society_id = :sid";
+        $stmt = $conn->prepare($upSql);
         $stmt->execute([':st' => $newStatus, ':id' => $adId, ':sid' => $societyId]);
 
         if (function_exists('logAudit')) {
-            logAudit($conn, (int)$_SESSION['user_id'], 'TOGGLE_AD_STATUS', "Changed ad #{$adId} status to {$newStatus}");
+            logAudit($conn, $societyId, (int)$_SESSION['user_id'], 'TOGGLE_AD_STATUS', 'advertisement', $adId, "Changed ad #{$adId} status to {$newStatus}");
         }
 
         jsonSuccess(['message' => "Campaign status updated to {$newStatus}."]);
@@ -377,15 +396,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             jsonError('Invalid advertisement ID.', 400);
         }
 
-        $stmt = $conn->prepare("DELETE FROM sms_advertisements WHERE id = :id AND (society_id = :sid OR society_id IS NULL)");
+        $isPlatform = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdmin();
+        $delSql = $isPlatform
+            ? "DELETE FROM sms_advertisements WHERE id = :id AND (society_id = :sid OR society_id IS NULL)"
+            : "DELETE FROM sms_advertisements WHERE id = :id AND society_id = :sid";
+        $stmt = $conn->prepare($delSql);
         $stmt->execute([':id' => $adId, ':sid' => $societyId]);
+        if ($stmt->rowCount() === 0) {
+            jsonError('Advertisement not found in your society.', 404);
+        }
 
         if (function_exists('logAudit')) {
-            logAudit($conn, (int)$_SESSION['user_id'], 'DELETE_COMPANY_AD', "Deleted ad #{$adId}");
+            logAudit($conn, $societyId, (int)$_SESSION['user_id'], 'DELETE_COMPANY_AD', 'advertisement', $adId, "Deleted ad #{$adId}");
         }
 
         jsonSuccess(['message' => 'Advertisement removed successfully.']);
     } elseif ($action === 'save_package') {
+        if (!function_exists('isPlatformSuperAdmin') || !isPlatformSuperAdmin()) {
+            jsonError('Only Platform Super Administrators can modify advertising packages.', 403);
+        }
         $pkgId = (int)($postData['package_id'] ?? 0);
         $name = trim((string)($postData['package_name'] ?? ''));
         $days = (int)($postData['duration_days'] ?? 7);

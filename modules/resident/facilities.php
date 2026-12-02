@@ -55,9 +55,19 @@ document.addEventListener('DOMContentLoaded', loadInitial);
 async function loadInitial() {
     const j = await (await fetch(appPath('/api/resident_facility_booking.php'))).json();
     facs = j.facilities || [];
-    document.getElementById('res_fac_select').innerHTML = facs.map(f=>`<option value="${Number(f.id)}">${escapeHtml(f.facility_name)} (${Number(f.booking_cost_per_slot)>0 ? '₹'+Number(f.booking_cost_per_slot) : 'Free'})</option>`).join('');
+    const sel = document.getElementById('res_fac_select');
+    sel.innerHTML = facs.length
+        ? facs.map(f=>`<option value="${Number(f.id)}">${escapeHtml(f.facility_name)} (${Number(f.booking_cost_per_slot)>0 ? '₹'+Number(f.booking_cost_per_slot) : 'Free'})</option>`).join('')
+        : '<option value="">No amenities configured yet</option>';
+    sel.disabled = facs.length === 0;
     renderBookings(j.my_bookings || []);
-    if (facs.length) loadSlots();
+    if (facs.length) {
+        loadSlots();
+    } else {
+        document.getElementById('fac-info-banner').innerHTML = '<span class="text-slate-500">No amenities are active for your society yet. Contact your committee administrator to enable facilities.</span>';
+        document.getElementById('slots-grid').innerHTML = '';
+        document.getElementById('res_pay_ref').classList.add('hidden');
+    }
 }
 async function loadSlots() {
     const fid = document.getElementById('res_fac_select').value;

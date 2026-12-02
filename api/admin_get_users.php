@@ -4,7 +4,9 @@
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 
 initApi(['GET']);
-requireApiAuth([1, 2]);
+if (!hasAnyPermission(['residents.manage', 'finance.view', 'finance.manage'])) {
+    requireApiPermission('residents.manage');
+}
 
 try {
     $query = "SELECT u.id, u.email, u.status, u.created_at,

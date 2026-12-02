@@ -42,6 +42,7 @@ if ($method === 'GET') {
 if ($method === 'POST') {
     // Log new parcel arriving at gate
     $input = getJsonInput();
+    requireValidCsrfToken($input['csrf_token'] ?? '');
     $unitNumber = trim($input['unit_number'] ?? '');
     $courier = trim($input['courier_company'] ?? '');
     $recipient = trim($input['recipient_name'] ?? '');
@@ -115,6 +116,7 @@ if ($method === 'POST') {
 if ($method === 'PUT') {
     // Mark parcel as collected by resident
     $input = getJsonInput();
+    requireValidCsrfToken($input['csrf_token'] ?? '');
     $parcelId = (int)($input['parcel_id'] ?? 0);
     if ($parcelId <= 0) {
         jsonError('Valid parcel_id is required.', 422);

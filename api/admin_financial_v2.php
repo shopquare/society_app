@@ -38,13 +38,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         }
 
         if ($export === 'income_expense_pdf') {
-            $socName = (string)($conn->query("SELECT society_name FROM sms_societies WHERE id = {$societyId}")->fetchColumn() ?: 'SecureGate Society');
-            $incTotal = (float)$conn->query("SELECT COALESCE(SUM(amount),0) FROM sms_society_income WHERE society_id = {$societyId}")->fetchColumn();
-            $collTotal = (float)$conn->query("SELECT COALESCE(SUM(paid_amount),0) FROM sms_invoices WHERE society_id = {$societyId}")->fetchColumn();
-            $expTotal = (float)$conn->query("SELECT COALESCE(SUM(amount),0) FROM sms_society_expenses WHERE society_id = {$societyId}")->fetchColumn();
-            $duesTotal = (float)$conn->query("SELECT COALESCE(SUM(balance_amount),0) FROM sms_invoices WHERE society_id = {$societyId} AND status IN ('Unpaid','Partially_Paid','Overdue')")->fetchColumn();
+            $socSt = $conn->prepare("SELECT society_name FROM sms_societies WHERE id = :sid LIMIT 1");
+            $socSt->execute([':sid' => $societyId]);
+            $socName = (string)($socSt->fetchColumn() ?: 'SecureGate Society');
 
-            $expRows = $conn->query("SELECT category, SUM(amount) AS total FROM sms_society_expenses WHERE society_id = {$societyId} GROUP BY category ORDER BY total DESC")->fetchAll();
+            $incSt = $conn->prepare("SELECT COALESCE(SUM(amount),0) FROM sms_society_income WHERE society_id = :sid");
+            $incSt->execute([':sid' => $societyId]);
+            $incTotal = (float)$incSt->fetchColumn();
+
+            $collSt = $conn->prepare("SELECT COALESCE(SUM(paid_amount),0) FROM sms_invoices WHERE society_id = :sid");
+            $collSt->execute([':sid' => $societyId]);
+            $collTotal = (float)$collSt->fetchColumn();
+
+            $expSt = $conn->prepare("SELECT COALESCE(SUM(amount),0) FROM sms_society_expenses WHERE society_id = :sid");
+            $expSt->execute([':sid' => $societyId]);
+            $expTotal = (float)$expSt->fetchColumn();
+
+            $duesSt = $conn->prepare("SELECT COALESCE(SUM(balance_amount),0) FROM sms_invoices WHERE society_id = :sid AND status IN ('Unpaid','Partially_Paid','Overdue')");
+            $duesSt->execute([':sid' => $societyId]);
+            $duesTotal = (float)$duesSt->fetchColumn();
+
+            $expRowsSt = $conn->prepare("SELECT category, SUM(amount) AS total FROM sms_society_expenses WHERE society_id = :sid GROUP BY category ORDER BY total DESC");
+            $expRowsSt->execute([':sid' => $societyId]);
+            $expRows = $expRowsSt->fetchAll();
             $lines = [
                 "Society: {$socName}",
                 "Report Period: Fiscal Year " . date('Y'),
@@ -248,7 +264,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($residentId <= 0 || $amount <= 0) jsonError('Resident and positive amount are required.', 400);
 
             $conn->beginTransaction();
-            $unitNum = (string)($conn->query("SELECT unit_number FROM sms_user_units WHERE user_id = {$residentId} AND is_current_occupant = 1 LIMIT 1")->fetchColumn() ?: 'N/A');
+
+            // Verify resident belongs to the caller's society (tenant isolation)
+            $resCheckStmt = $conn->prepare("SELECT id FROM sms_users WHERE id = :rid AND society_id = :sid LIMIT 1");
+            $resCheckStmt->execute([':rid' => $residentId, ':sid' => $societyId]);
+            if (!$resCheckStmt->fetch()) {
+                $conn->rollBack();
+                jsonError('Resident not found in your society.', 404);
+            }
+
+            $uStmt = $conn->prepare("SELECT unit_number FROM sms_user_units WHERE user_id = :rid AND society_id = :sid AND is_current_occupant = 1 LIMIT 1");
+            $uStmt->execute([':rid' => $residentId, ':sid' => $societyId]);
+            $unitNum = (string)($uStmt->fetchColumn() ?: 'N/A');
+
+            $inv = null;
+            if ($invoiceId !== null) {
+                $iStmt = $conn->prepare("SELECT * FROM sms_invoices WHERE id = :id AND society_id = :sid FOR UPDATE");
+                $iStmt->execute([':id' => $invoiceId, ':sid' => $societyId]);
+                $inv = $iStmt->fetch();
+                if (!$inv) {
+                    $conn->rollBack();
+                    jsonError('Invoice not found in your society.', 404);
+                }
+                if ((int)$inv['resident_id'] !== $residentId) {
+                    $conn->rollBack();
+                    jsonError('Invoice does not belong to the selected resident.', 400);
+                }
+
+                $curPaid = (float)($inv['paid_amount'] ?? 0);
+                $totalDue = (float)$inv['amount'] + (float)($inv['penalty_amount'] ?? 0);
+                $curBal = $inv['balance_amount'] !== null ? (float)$inv['balance_amount'] : max(0.0, round($totalDue - $curPaid, 2));
+
+                if (!$isRefund && !$isAdvance) {
+                    if ($inv['status'] === 'Paid' || $curBal <= 0.01) {
+                        $conn->rollBack();
+                        jsonError('Invoice is already paid in full.', 409);
+                    }
+                    if ($amount > $curBal + 0.01) {
+                        $conn->rollBack();
+                        jsonError('Payment amount exceeds remaining invoice balance of Rs. ' . number_format($curBal, 2) . '.', 400);
+                    }
+                } elseif ($isRefund && $amount > $curPaid + 0.01) {
+                    $conn->rollBack();
+                    jsonError('Refund amount exceeds previously paid amount.', 400);
+                }
+            }
+
             $receiptNo = 'RCPT-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
 
             $conn->prepare(
@@ -261,17 +322,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':rec_by' => $actorId, ':notes' => $notes ?: null
             ]);
 
-            if ($invoiceId !== null) {
-                $iStmt = $conn->prepare("SELECT * FROM sms_invoices WHERE id = :id AND society_id = :sid FOR UPDATE");
-                $iStmt->execute([':id' => $invoiceId, ':sid' => $societyId]);
-                if ($inv = $iStmt->fetch()) {
-                    $newPaid = $isRefund ? max(0, (float)$inv['paid_amount'] - $amount) : ((float)$inv['paid_amount'] + $amount);
-                    $totalDue = (float)$inv['amount'] + (float)$inv['penalty_amount'];
-                    $newBal = max(0, round($totalDue - $newPaid, 2));
-                    $newStatus = $isRefund ? 'Refunded' : ($newBal <= 0.01 ? 'Paid' : 'Partially_Paid');
-                    $conn->prepare("UPDATE sms_invoices SET paid_amount = :pa, balance_amount = :bal, status = :st, updated_at = NOW() WHERE id = :id")
-                        ->execute([':pa' => $newPaid, ':bal' => $newBal, ':st' => $newStatus, ':id' => $invoiceId]);
-                }
+            if ($inv !== null) {
+                $newPaid = $isRefund ? max(0, (float)$inv['paid_amount'] - $amount) : ((float)$inv['paid_amount'] + $amount);
+                $totalDue = (float)$inv['amount'] + (float)($inv['penalty_amount'] ?? 0);
+                $newBal = max(0, round($totalDue - $newPaid, 2));
+                $newStatus = $isRefund ? 'Refunded' : ($newBal <= 0.01 ? 'Paid' : 'Partially_Paid');
+                $conn->prepare("UPDATE sms_invoices SET paid_amount = :pa, balance_amount = :bal, status = :st, updated_at = NOW() WHERE id = :id AND society_id = :sid")
+                    ->execute([':pa' => $newPaid, ':bal' => $newBal, ':st' => $newStatus, ':id' => $invoiceId, ':sid' => $societyId]);
             }
             $conn->commit();
 

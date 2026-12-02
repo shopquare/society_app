@@ -22,7 +22,7 @@ if ($exp < time()) {
     jsonError('Document access link expired. Refresh page to issue a new token.', 403);
 }
 
-$secret = envValue('APP_SECRET', 'securegate_v2_doc_hmac_key');
+$secret = getDocumentHmacSecret();
 $expectedSig = hash_hmac('sha256', "doc|{$docId}|{$userId}|{$exp}", $secret);
 if (!hash_equals($expectedSig, $sig)) {
     jsonError('Invalid document access signature.', 403);

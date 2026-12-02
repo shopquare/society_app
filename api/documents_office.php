@@ -17,7 +17,7 @@ $isDocAdmin = hasPermission('documents.manage');
 
 function buildDocStreamUrl(int $docId, int $userId): string {
     $exp = time() + 1800; // 30-min signed token
-    $secret = envValue('APP_SECRET', 'securegate_v2_doc_hmac_key');
+    $secret = getDocumentHmacSecret();
     $sig = hash_hmac('sha256', "doc|{$docId}|{$userId}|{$exp}", $secret);
     return appBasePath() . "/api/stream_document.php?id={$docId}&exp={$exp}&sig={$sig}";
 }

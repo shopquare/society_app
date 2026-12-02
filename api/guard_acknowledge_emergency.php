@@ -69,6 +69,14 @@ try {
 
     $stmt->execute($params);
 
+    if ($stmt->rowCount() === 0) {
+        $chkStmt = $conn->prepare("SELECT id FROM sms_emergency_alerts WHERE id = :id AND society_id = :sid LIMIT 1");
+        $chkStmt->execute([':id' => $alertId, ':sid' => $societyId]);
+        if (!$chkStmt->fetch()) {
+            jsonError('Emergency alert not found in your society.', 404);
+        }
+    }
+
     if (function_exists('logAudit')) {
         logAudit(
             $conn,

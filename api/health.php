@@ -5,6 +5,9 @@
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-cache, no-store, must-revalidate');
 
+require_once dirname(__DIR__) . '/config/env.php';
+date_default_timezone_set((string)envValue('APP_TIMEZONE', 'Asia/Kolkata'));
+
 $startTime = microtime(true);
 $checks = [];
 $isHealthy = true;

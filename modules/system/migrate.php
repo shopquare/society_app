@@ -1,30 +1,27 @@
 <?php
 // modules/system/migrate.php
-// Visual Database Migration & Diagnostic Console
+// Visual Database Migration & Diagnostic Console (Platform Super Admin Only)
 
 require_once __DIR__ . '/../../config/env.php';
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../includes/auth_middleware.php';
+require_once __DIR__ . '/../../includes/permissions.php';
 require_once __DIR__ . '/../../includes/db_migrator.php';
+
+requirePermission('saas.platform');
 
 $migrationResult = runDatabaseMigration($conn);
 $tables = [];
-$users = [];
-$societies = [];
+$societiesCount = 0;
+$usersCount = 0;
 
 try {
     $tables = $conn->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
-    $users = $conn->query("SELECT u.id, u.email, u.role_id, u.status, p.first_name, p.last_name FROM sms_users u LEFT JOIN sms_user_profiles p ON u.id = p.user_id ORDER BY u.role_id ASC")->fetchAll(PDO::FETCH_ASSOC);
-    $societies = $conn->query("SELECT id, society_name, society_code, city FROM sms_societies")->fetchAll(PDO::FETCH_ASSOC);
+    $societiesCount = (int)$conn->query("SELECT COUNT(*) FROM sms_societies")->fetchColumn();
+    $usersCount = (int)$conn->query("SELECT COUNT(*) FROM sms_users")->fetchColumn();
 } catch (Throwable $e) {
     $error = $e->getMessage();
 }
-
-$rolesMap = [
-    1 => 'Super Admin',
-    2 => 'Committee',
-    3 => 'Resident',
-    4 => 'Security Guard'
-];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -65,23 +62,17 @@ $rolesMap = [
             </div>
 
             <!-- Society Banner -->
-            <?php if (!empty($societies)): ?>
             <div class="mt-6 bg-indigo-50/60 rounded-xl p-4 border border-indigo-100 flex flex-wrap items-center justify-between gap-4">
                 <div>
-                    <span class="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Active Society</span>
-                    <h3 class="text-base font-bold text-slate-900"><?= htmlspecialchars($societies[0]['society_name']) ?></h3>
-                    <p class="text-xs text-slate-500"><?= htmlspecialchars($societies[0]['city']) ?></p>
-                </div>
-                <div class="bg-white px-4 py-2 rounded-lg border border-indigo-200 text-center">
-                    <span class="text-xs text-slate-500 block">Registration Code</span>
-                    <span class="font-mono font-bold text-indigo-700 text-sm tracking-widest"><?= htmlspecialchars($societies[0]['society_code']) ?></span>
+                    <span class="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Platform Overview</span>
+                    <h3 class="text-base font-bold text-slate-900"><?= $societiesCount ?> Active Societies Registered</h3>
+                    <p class="text-xs text-slate-500">Total Users: <?= $usersCount ?></p>
                 </div>
             </div>
-            <?php endif; ?>
         </div>
 
-        <!-- Tables & Demo Users Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Tables Grid -->
+        <div class="grid grid-cols-1 gap-6">
             <!-- Tables Section -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
                 <div class="flex items-center justify-between mb-4">
@@ -95,32 +86,6 @@ $rolesMap = [
                     <div class="flex items-center justify-between py-2 px-3 bg-slate-50 rounded-lg text-sm border border-slate-100">
                         <span class="font-mono text-xs text-slate-700"><?= htmlspecialchars($t) ?></span>
                         <i class="fa-solid fa-check text-emerald-500 text-xs"></i>
-                    </div>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-
-            <!-- Demo Users Section -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-                <div class="flex items-center justify-between mb-4">
-                    <h3 class="text-base font-bold text-slate-900 flex items-center">
-                        <i class="fa-solid fa-users text-indigo-600 mr-2"></i> Demo Accounts
-                    </h3>
-                    <span class="text-xs font-medium text-slate-500">Password for all: <code class="bg-slate-100 px-1 py-0.5 rounded font-mono font-bold text-slate-800">password</code></span>
-                </div>
-                <div class="space-y-3 max-h-80 overflow-y-auto pr-1">
-                    <?php foreach ($users as $u): ?>
-                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                        <div class="flex items-center justify-between mb-1">
-                            <span class="text-xs font-bold text-slate-900"><?= htmlspecialchars(trim(($u['first_name'] ?? '') . ' ' . ($u['last_name'] ?? '')) ?: 'User') ?></span>
-                            <span class="text-xs font-semibold px-2 py-0.5 rounded-full <?= $u['role_id'] == 1 ? 'bg-purple-100 text-purple-700' : ($u['role_id'] == 2 ? 'bg-blue-100 text-blue-700' : ($u['role_id'] == 4 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700')) ?>">
-                                <?= htmlspecialchars($rolesMap[$u['role_id']] ?? 'Role ' . $u['role_id']) ?>
-                            </span>
-                        </div>
-                        <div class="flex items-center justify-between text-xs text-slate-500">
-                            <span class="font-mono"><?= htmlspecialchars($u['email']) ?></span>
-                            <span class="text-emerald-600 font-medium capitalize"><?= htmlspecialchars($u['status']) ?></span>
-                        </div>
                     </div>
                     <?php endforeach; ?>
                 </div>

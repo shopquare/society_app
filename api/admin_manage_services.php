@@ -66,6 +66,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($catId <= 0 || $name === '' || $phone === '') jsonError('Category, name, and valid phone required.', 400);
 
             if ($id > 0) {
+                $pChk = $conn->prepare("SELECT id FROM sms_service_providers WHERE id = :id AND society_id = :sid LIMIT 1");
+                $pChk->execute([':id' => $id, ':sid' => $societyId]);
+                if (!$pChk->fetch()) jsonError('Service provider not found in your society.', 404);
                 $conn->prepare(
                     "UPDATE sms_service_providers SET category_id=:cid, business_name=:bn, contact_person=:cp, phone_number=:ph, whatsapp_number=:wa, service_area=:sa, description=:ds, timing_hours=:th, is_emergency_service=:em, is_verified=:ver, is_featured=:ft, approval_status=:st WHERE id=:id AND society_id=:sid"
                 )->execute([':cid' => $catId, ':bn' => $name, ':cp' => $cp ?: null, ':ph' => $phone, ':wa' => $wa ?: $phone, ':sa' => $area ?: null, ':ds' => $desc ?: null, ':th' => $hours, ':em' => $emerg, ':ver' => $ver, ':ft' => $feat, ':st' => $st, ':id' => $id, ':sid' => $societyId]);
@@ -81,6 +84,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $id = (int)($data['id'] ?? 0);
             $op = trim((string)($data['operation'] ?? ''));
             if ($id <= 0) jsonError('Provider ID required.', 400);
+
+            $pChk = $conn->prepare("SELECT id FROM sms_service_providers WHERE id = :id AND society_id = :sid LIMIT 1");
+            $pChk->execute([':id' => $id, ':sid' => $societyId]);
+            if (!$pChk->fetch()) jsonError('Service provider not found in your society.', 404);
 
             if ($op === 'approve') {
                 $conn->prepare("UPDATE sms_service_providers SET approval_status='Approved', is_active=1 WHERE id=:id AND society_id=:sid")->execute([':id' => $id, ':sid' => $societyId]);
@@ -103,6 +110,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $notes = trim((string)($data['resolution_notes'] ?? ''));
             $deactivate = !empty($data['deactivate_provider']);
             if ($rid <= 0 || !in_array($st, ['Reviewed', 'Resolved', 'Dismissed'], true)) jsonError('Invalid report payload.', 400);
+
+            $rChk = $conn->prepare("SELECT id FROM sms_service_reports WHERE id = :id AND society_id = :sid LIMIT 1");
+            $rChk->execute([':id' => $rid, ':sid' => $societyId]);
+            if (!$rChk->fetch()) jsonError('Service report not found in your society.', 404);
 
             $conn->prepare("UPDATE sms_service_reports SET status=:st, reviewed_by=:by, resolution_notes=:rn WHERE id=:id AND society_id=:sid")
                 ->execute([':st' => $st, ':by' => $actorId, ':rn' => $notes ?: null, ':id' => $rid, ':sid' => $societyId]);

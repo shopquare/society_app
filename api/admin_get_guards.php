@@ -4,7 +4,7 @@
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 
 initApi(['GET']);
-requireApiAuth([1, 2]);
+requireApiPermission('guards.manage');
 
 try {
     $query = "SELECT u.id, u.email, u.status, u.created_at,

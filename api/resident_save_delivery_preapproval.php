@@ -28,11 +28,14 @@ try {
     $societyId = (int)$_SESSION['society_id'];
     $residentId = (int)$_SESSION['user_id'];
 
-    // Retrieve resident unit
+    // Retrieve resident unit (do not fall back to another resident's flat)
     $unitStmt = $conn->prepare("SELECT unit_number FROM sms_user_units WHERE user_id = :user_id AND society_id = :society_id AND is_current_occupant = 1 LIMIT 1");
     $unitStmt->execute([':user_id' => $residentId, ':society_id' => $societyId]);
     $unitRow = $unitStmt->fetch();
-    $unitNumber = $unitRow ? $unitRow['unit_number'] : '101';
+    if (!$unitRow || empty($unitRow['unit_number'])) {
+        jsonError('No active flat assigned to your account. Contact your society administrator to assign a unit first.', 400);
+    }
+    $unitNumber = (string)$unitRow['unit_number'];
 
     $validUntil = (new DateTime("+{$durationHours} hours"))->format('Y-m-d H:i:s');
 

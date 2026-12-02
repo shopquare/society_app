@@ -34,15 +34,15 @@ try {
         if ($listing['seller_id'] !== $userId && !hasRole([1, 2])) {
             jsonError('Only the seller or an administrator can mark an item as sold.', 403);
         }
-        $upStmt = $conn->prepare("UPDATE sms_marketplace_listings SET status = 'Sold' WHERE id = :id");
-        $upStmt->execute([':id' => $listingId]);
+        $upStmt = $conn->prepare("UPDATE sms_marketplace_listings SET status = 'Sold' WHERE id = :id AND society_id = :sid");
+        $upStmt->execute([':id' => $listingId, ':sid' => $societyId]);
         jsonSuccess(['message' => 'Item marked as Sold!']);
     } elseif ($action === 'delete') {
         if ($listing['seller_id'] !== $userId && !hasRole([1, 2])) {
             jsonError('Unauthorized to delete this listing.', 403);
         }
-        $upStmt = $conn->prepare("UPDATE sms_marketplace_listings SET status = 'Deleted' WHERE id = :id");
-        $upStmt->execute([':id' => $listingId]);
+        $upStmt = $conn->prepare("UPDATE sms_marketplace_listings SET status = 'Deleted' WHERE id = :id AND society_id = :sid");
+        $upStmt->execute([':id' => $listingId, ':sid' => $societyId]);
         jsonSuccess(['message' => 'Listing removed successfully.']);
     } elseif ($action === 'save') {
         // Toggle saved/favorite
@@ -62,10 +62,11 @@ try {
     } elseif ($action === 'report') {
         $reason = trim((string)($data['reason'] ?? 'Inappropriate Content'));
         $repStmt = $conn->prepare(
-            "INSERT INTO sms_marketplace_reports (listing_id, reported_by, reason)
-             VALUES (:lid, :uid, :reason)"
+            "INSERT INTO sms_marketplace_reports (society_id, listing_id, reporter_id, reason)
+             VALUES (:sid, :lid, :uid, :reason)"
         );
         $repStmt->execute([
+            ':sid' => $societyId,
             ':lid' => $listingId,
             ':uid' => $userId,
             ':reason' => $reason

@@ -98,7 +98,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 const r = await res.json();
                 if (res.ok && r.status === 'success') {
                     const plans = r.plans || (r.data && r.data.plans) || [];
-                    document.getElementById('rs-plan').innerHTML = plans.map(p => `<option value="${p.id}">${escapeHtml(p.plan_name)} — ₹${parseFloat(p.monthly_price).toFixed(0)}/mo (Up to ${p.max_flats} flats, ${p.max_gates} gates)</option>`).join('');
+                    document.getElementById('rs-plan').innerHTML = plans.map(p => {
+                        const fl = Number(p.max_flats);
+                        const gt = Number(p.max_gates);
+                        return `<option value="${p.id}">${escapeHtml(p.plan_name)} — ₹${parseFloat(p.monthly_price).toFixed(0)}/mo (Up to ${fl} ${fl === 1 ? 'flat' : 'flats'}, ${gt} ${gt === 1 ? 'gate' : 'gates'})</option>`;
+                    }).join('');
                 }
             } catch (_) {
                 showToast('Unable to load subscription tiers.', 'error');

@@ -16,9 +16,9 @@ $title = trim((string)($data['title'] ?? ''));
 $description = trim((string)($data['description'] ?? ''));
 $category = trim((string)($data['category'] ?? 'Other'));
 $price = (float)($data['price'] ?? 0);
-$conditionType = trim((string)($data['condition_type'] ?? 'Good'));
+$conditionType = trim((string)($data['item_condition'] ?? ($data['condition_type'] ?? 'Good')));
 $contactPreference = trim((string)($data['contact_preference'] ?? 'Phone'));
-$contactPhone = trim((string)($data['contact_phone'] ?? ''));
+$contactPhone = trim((string)($data['contact_number'] ?? ($data['contact_phone'] ?? '')));
 $photos = is_array($data['photos'] ?? null) ? $data['photos'] : [];
 
 $allowedCategories = ['Furniture', 'Electronics', 'Vehicles', 'Books', 'Home Appliances', 'Sports & Fitness', 'Kids & Toys', 'Fashion', 'Other'];
@@ -52,20 +52,25 @@ if ($contactPhone !== '') {
 try {
     $conn->beginTransaction();
 
+    $unitStmt = $conn->prepare("SELECT unit_number FROM sms_user_units WHERE user_id = :uid AND society_id = :sid AND is_current_occupant = 1 LIMIT 1");
+    $unitStmt->execute([':uid' => $sellerId, ':sid' => $societyId]);
+    $unitNumber = (string)($unitStmt->fetchColumn() ?: 'Unassigned');
+
     $stmt = $conn->prepare(
-        "INSERT INTO sms_marketplace_listings (society_id, seller_id, title, description, category, price, condition_type, contact_preference, contact_phone, status)
-         VALUES (:society_id, :seller_id, :title, :description, :category, :price, :condition_type, :contact_pref, :contact_phone, 'Active')"
+        "INSERT INTO sms_marketplace_listings (society_id, seller_id, unit_number, title, description, category, price, item_condition, contact_preference, contact_number, status)
+         VALUES (:society_id, :seller_id, :unit_number, :title, :description, :category, :price, :item_condition, :contact_pref, :contact_number, 'Active')"
     );
     $stmt->execute([
         ':society_id' => $societyId,
         ':seller_id' => $sellerId,
+        ':unit_number' => $unitNumber,
         ':title' => $title,
         ':description' => $description !== '' ? $description : null,
         ':category' => $category,
         ':price' => $price,
-        ':condition_type' => $conditionType,
+        ':item_condition' => $conditionType,
         ':contact_pref' => $contactPreference,
-        ':contact_phone' => $contactPhone !== '' ? $contactPhone : null
+        ':contact_number' => $contactPhone !== '' ? $contactPhone : null
     ]);
 
     $listingId = (int)$conn->lastInsertId();

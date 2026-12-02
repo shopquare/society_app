@@ -29,23 +29,63 @@ if ($authorizedResidentId === null) {
 }
 
 try {
-    $stmt = $conn->prepare(
-        "UPDATE sms_visitors
-         SET status = :status
-         WHERE id = :id AND resident_id = :resident_id AND status = 'Pending'"
-    );
+    $conn->beginTransaction();
+
+    $vStmt = $conn->prepare("SELECT id, society_id, resident_id, status FROM sms_visitors WHERE id = :id FOR UPDATE");
+    $vStmt->execute([':id' => $visitorId]);
+    $vis = $vStmt->fetch();
+
+    if (!$vis) {
+        $conn->rollBack();
+        jsonError('Visitor entry not found or already processed.', 404);
+    }
+
+    $isAuthorized = ((int)$vis['resident_id'] === $authorizedResidentId);
+    if (!$isAuthorized) {
+        $coStmt = $conn->prepare(
+            "SELECT 1
+             FROM sms_user_units myu
+             INNER JOIN sms_user_units targetu
+                 ON targetu.society_id = myu.society_id
+                AND targetu.unit_number = myu.unit_number
+                AND targetu.is_current_occupant = 1
+             WHERE myu.user_id = :uid
+               AND myu.society_id = :sid
+               AND myu.is_current_occupant = 1
+               AND targetu.user_id = :target_uid
+             LIMIT 1"
+        );
+        $coStmt->execute([
+            ':uid' => $authorizedResidentId,
+            ':sid' => (int)$vis['society_id'],
+            ':target_uid' => (int)$vis['resident_id']
+        ]);
+        $isAuthorized = (bool)$coStmt->fetch();
+    }
+
+    if (!$isAuthorized) {
+        $conn->rollBack();
+        jsonError('Visitor entry not found or unauthorized.', 404);
+    }
+
+    if ($vis['status'] !== 'Pending') {
+        $conn->rollBack();
+        jsonError('Visitor entry already processed (' . strtolower((string)$vis['status']) . ').', 409);
+    }
+
+    $stmt = $conn->prepare("UPDATE sms_visitors SET status = :status WHERE id = :id AND society_id = :sid AND status = 'Pending'");
     $stmt->execute([
         ':status' => $normalizedStatus,
         ':id' => $visitorId,
-        ':resident_id' => $authorizedResidentId,
+        ':sid' => (int)$vis['society_id'],
     ]);
-
-    if ($stmt->rowCount() === 0) {
-        jsonError('Visitor entry not found or already processed.', 404);
-    }
+    $conn->commit();
 
     echo json_encode(['status' => 'success', 'success' => true, 'visitor_status' => $normalizedStatus]);
     exit();
 } catch (Throwable $e) {
+    if ($conn->inTransaction()) {
+        $conn->rollBack();
+    }
     logAndFail($e, 'Unable to update visitor status.');
 }

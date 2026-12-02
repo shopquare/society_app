@@ -135,6 +135,7 @@ try {
 <html lang="en">
 <head>
     <link rel="manifest" href="<?php echo $base; ?>/manifest.json">
+    <link rel="icon" type="image/svg+xml" href="<?php echo $base; ?>/favicon.ico">
     <meta name="theme-color" content="#1E3A8A">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -1160,7 +1161,7 @@ try {
                 </button>
             </div>
             <div class="relative max-h-80 sm:max-h-96 flex items-center justify-center bg-slate-950 rounded-xl overflow-hidden border border-slate-800 p-2">
-                <img id="lightbox-img" src="" alt="Visitor Photo" class="max-h-72 sm:max-h-96 w-auto max-w-full object-contain rounded-lg shadow-lg">
+                <img id="lightbox-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Visitor Photo" class="hidden max-h-72 sm:max-h-96 w-auto max-w-full object-contain rounded-lg shadow-lg">
             </div>
             <div class="mt-4 flex justify-end gap-2">
                 <button type="button" onclick="closePhotoLightbox()" class="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg transition cursor-pointer">Done</button>
@@ -1795,6 +1796,7 @@ try {
             const metaEl = document.getElementById('lightbox-photo-meta');
             if (!modal || !img) return;
             img.src = url;
+            img.classList.remove('hidden');
             if (nameEl) nameEl.textContent = name || 'Visitor Photo';
             if (metaEl) metaEl.textContent = meta ? `📸 ${meta}` : '📸 Captured at Gate Terminal';
             modal.classList.remove('hidden');
@@ -1804,7 +1806,10 @@ try {
             const modal = document.getElementById('visitor-photo-lightbox-modal');
             const img = document.getElementById('lightbox-img');
             if (modal) modal.classList.add('hidden');
-            if (img) img.src = '';
+            if (img) {
+                img.classList.add('hidden');
+                img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+            }
         }
 
         // --- RESPONSIVE SIDEBAR NAVIGATION ---

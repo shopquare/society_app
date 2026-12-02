@@ -42,6 +42,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             <select id="dir_bldg" onchange="loadDirectory(1)" class="px-3 py-2 border border-slate-300 rounded-lg bg-white"><option value="all">All Towers</option></select>
         </div>
         <div id="dir-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">Loading directory...</div>
+        <div id="dir-pagination" class="hidden flex items-center justify-between bg-white px-4 py-3 rounded-xl border border-slate-200 text-xs"></div>
     </div>
     </div>
 </main>
@@ -92,6 +93,21 @@ async function loadDirectory(page) {
             ${(r.family_members&&r.family_members.length) ? `<div class="pt-1 text-[11px] text-slate-500">Family: ${r.family_members.map(f=>escapeHtml(f.full_name)+' ('+escapeHtml(f.relation)+')').join(', ')}</div>` : ''}
         </div>
     `).join('') : '<div class="col-span-2 bg-white p-8 rounded-xl border text-center text-slate-400">No visible residents found.</div>';
+
+    const pg = document.getElementById('dir-pagination');
+    const total = Number(j.total || 0);
+    const curPage = Number(j.page || page || 1);
+    const totalPages = Math.max(1, Number(j.total_pages || 1));
+    if (pg) {
+        if (total > 0) {
+            pg.classList.remove('hidden');
+            const prevDisabled = curPage <= 1 ? 'disabled class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-300 cursor-not-allowed"' : `onclick="loadDirectory(${curPage - 1})" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-bold text-slate-700 cursor-pointer"`;
+            const nextDisabled = curPage >= totalPages ? 'disabled class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-300 cursor-not-allowed"' : `onclick="loadDirectory(${curPage + 1})" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-bold text-slate-700 cursor-pointer"`;
+            pg.innerHTML = `<span class="text-slate-500">Total <strong class="text-slate-900">${total}</strong> resident(s) • Page <strong>${curPage}</strong> of <strong>${totalPages}</strong></span><div class="flex gap-2"><button type="button" ${prevDisabled}>← Previous</button><button type="button" ${nextDisabled}>Next →</button></div>`;
+        } else {
+            pg.classList.add('hidden');
+        }
+    }
 }
 </script>
 </body></html>

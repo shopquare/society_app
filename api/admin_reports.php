@@ -30,10 +30,14 @@ try {
         $title = "Security & Gate Activity ({$from} to {$to})";
         $headers = ['Visitor', 'Category', 'Unit', 'Gate ID', 'Status', 'Entry Time'];
         $stmt = $conn->prepare(
-            "SELECT visitor_name, visitor_type, unit_number, COALESCE(CAST(gate_id AS CHAR), 'Main'), status, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i')
-             FROM sms_visitors
-             WHERE society_id = :sid AND DATE(created_at) BETWEEN :f AND :t
-             ORDER BY created_at DESC LIMIT 200"
+            "SELECT v.visitor_name, COALESCE(v.visitor_tag, v.purpose, 'Visitor'),
+                    COALESCE(uu.unit_number, 'N/A'),
+                    COALESCE(CAST(v.gate_id AS CHAR), 'Main'), v.status,
+                    DATE_FORMAT(v.entry_time, '%Y-%m-%d %H:%i')
+             FROM sms_visitors v
+             LEFT JOIN sms_user_units uu ON v.resident_id = uu.user_id AND uu.society_id = v.society_id AND uu.is_current_occupant = 1
+             WHERE v.society_id = :sid AND DATE(v.entry_time) BETWEEN :f AND :t
+             ORDER BY v.entry_time DESC LIMIT 200"
         );
         $stmt->execute([':sid' => $societyId, ':f' => $from, ':t' => $to]);
         $rows = $stmt->fetchAll(PDO::FETCH_NUM);
@@ -42,12 +46,12 @@ try {
         $headers = ['Gate ID', 'Shift', 'Outgoing Guard', 'Incoming Guard', 'Status', 'Emergency?', 'Handed Over At'];
         $stmt = $conn->prepare(
             "SELECT h.gate_id, h.shift_name, CONCAT(po.first_name,' ',po.last_name), COALESCE(CONCAT(pi.first_name,' ',pi.last_name), 'Pending'),
-                    h.status, IF(h.is_emergency_handover=1,'YES','NO'), DATE_FORMAT(h.created_at, '%Y-%m-%d %H:%i')
+                    h.status, IF(h.handover_type = 'Emergency', 'YES', 'NO'), DATE_FORMAT(h.started_at, '%Y-%m-%d %H:%i')
              FROM sms_gate_handovers h
              LEFT JOIN sms_user_profiles po ON h.outgoing_guard_id = po.user_id
              LEFT JOIN sms_user_profiles pi ON h.incoming_guard_id = pi.user_id
-             WHERE h.society_id = :sid AND DATE(h.created_at) BETWEEN :f AND :t
-             ORDER BY h.created_at DESC LIMIT 150"
+             WHERE h.society_id = :sid AND DATE(h.started_at) BETWEEN :f AND :t
+             ORDER BY h.started_at DESC LIMIT 150"
         );
         $stmt->execute([':sid' => $societyId, ':f' => $from, ':t' => $to]);
         $rows = $stmt->fetchAll(PDO::FETCH_NUM);

@@ -109,6 +109,18 @@ try {
 
     $formattedUnit = $block . '-' . $unitNumber;
 
+    // Validate against official flat registry when the society has configured sms_units (R2-BUG-011)
+    $unitCfgCount = $conn->prepare('SELECT COUNT(*) FROM sms_units WHERE society_id = :sid');
+    $unitCfgCount->execute([':sid' => $societyId]);
+    if ((int)$unitCfgCount->fetchColumn() > 0) {
+        $uRegStmt = $conn->prepare('SELECT id FROM sms_units WHERE society_id = :sid AND (unit_number = :u1 OR unit_number = :u2) LIMIT 1');
+        $uRegStmt->execute([':sid' => $societyId, ':u1' => $formattedUnit, ':u2' => $unitNumber]);
+        if (!$uRegStmt->fetch()) {
+            $conn->rollBack();
+            jsonError("Flat / Unit '{$formattedUnit}' is not registered in this society's unit registry.", 400);
+        }
+    }
+
     $stmtUnit = $conn->prepare(
         'INSERT INTO sms_user_units (society_id, user_id, unit_number, occupancy_type, move_in_date, move_out_date)
          VALUES (:society_id, :user_id, :unit_number, :occupancy_type, CURDATE(), :move_out_date)'

@@ -4,7 +4,7 @@
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 
 initApi(['GET', 'POST']);
-requireApiAuth([1, 2]);
+requireApiPermission('ads.manage');
 
 $societyId = (int)$_SESSION['society_id'];
 
@@ -89,12 +89,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $conn->beginTransaction();
         try {
+            $adCheck = $conn->prepare("SELECT id FROM sms_advertisements WHERE id = :id AND society_id = :sid LIMIT 1");
+            $adCheck->execute([':id' => $adId, ':sid' => $societyId]);
+            if (!$adCheck->fetch()) {
+                $conn->rollBack();
+                jsonError('Advertisement not found in your society.', 404);
+            }
+
             $adStatus = ($decision === 'Approved') ? 'Active' : 'Rejected';
-            $upAd = $conn->prepare("UPDATE sms_advertisements SET status = :st WHERE id = :id AND (society_id = :sid OR society_id IS NULL)");
+            $upAd = $conn->prepare("UPDATE sms_advertisements SET status = :st WHERE id = :id AND society_id = :sid");
             $upAd->execute([':st' => $adStatus, ':id' => $adId, ':sid' => $societyId]);
 
-            $upPay = $conn->prepare("UPDATE sms_advertisement_payments SET payment_status = :st, approved_by = :uid, approved_at = NOW() WHERE ad_id = :id");
-            $upPay->execute([':st' => $decision, ':uid' => (int)$_SESSION['user_id'], ':id' => $adId]);
+            $upPay = $conn->prepare("UPDATE sms_advertisement_payments SET payment_status = :st, approved_by = :uid, approved_at = NOW() WHERE ad_id = :id AND society_id = :sid");
+            $upPay->execute([':st' => $decision, ':uid' => (int)$_SESSION['user_id'], ':id' => $adId, ':sid' => $societyId]);
 
             $conn->commit();
             jsonSuccess(['message' => "Advertisement {$decision} successfully!"]);

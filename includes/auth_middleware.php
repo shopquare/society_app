@@ -134,7 +134,7 @@ function attemptPersistentLogin(string $rawToken): bool {
             $_SESSION['role_id'] = (int)$user['role_id'];
             $_SESSION['first_name'] = $user['first_name'] ?? 'Resident';
             $_SESSION['last_name'] = $user['last_name'] ?? '';
-            $_SESSION['unit_number'] = $user['unit_number'] ?? '101';
+            $_SESSION['unit_number'] = $user['unit_number'] ?? null;
             $_SESSION['created_at'] = time();
 
             // Refresh token expiry for another 30 days

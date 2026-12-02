@@ -27,12 +27,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $mktReports->execute([':sid' => $societyId]);
 
         $discReports = $conn->prepare(
-            "SELECT dr.id, dr.discussion_id, dr.reason, dr.status, dr.created_at,
-                    d.title AS discussion_title, d.status AS discussion_status,
+            "SELECT dr.id, dr.target_type, dr.target_id, dr.reason, dr.status, dr.created_at,
+                    COALESCE(d.title, CONCAT('Reported ', dr.target_type, ' #', dr.target_id)) AS discussion_title,
+                    COALESCE(d.status, 'Open') AS discussion_status,
                     CONCAT(p.first_name, ' ', p.last_name) AS reporter_name
              FROM sms_discussion_reports dr
-             INNER JOIN sms_discussions d ON dr.discussion_id = d.id
-             LEFT JOIN sms_user_profiles p ON dr.reported_by = p.user_id
+             LEFT JOIN sms_discussions d ON dr.target_id = d.id AND dr.target_type IN ('discussion', 'post')
+             LEFT JOIN sms_user_profiles p ON dr.reporter_id = p.user_id
              WHERE dr.society_id = :sid
              ORDER BY FIELD(dr.status, 'Open', 'Reviewed', 'Dismissed'), dr.created_at DESC LIMIT 60"
         );
@@ -84,6 +85,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $op = trim((string)($data['operation'] ?? 'dismiss'));
             if ($rid <= 0) jsonError('Report ID required.', 400);
 
+            $chk = $conn->prepare("SELECT id FROM sms_marketplace_reports WHERE id = :rid AND society_id = :sid LIMIT 1");
+            $chk->execute([':rid' => $rid, ':sid' => $societyId]);
+            if (!$chk->fetch()) jsonError('Marketplace report not found in your society.', 404);
+
             if ($op === 'archive_listing') {
                 $conn->prepare(
                     "UPDATE sms_marketplace_listings l
@@ -102,16 +107,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $op = trim((string)($data['operation'] ?? 'dismiss'));
             if ($rid <= 0) jsonError('Report ID required.', 400);
 
+            $chk = $conn->prepare("SELECT id FROM sms_discussion_reports WHERE id = :rid AND society_id = :sid LIMIT 1");
+            $chk->execute([':rid' => $rid, ':sid' => $societyId]);
+            if (!$chk->fetch()) jsonError('Discussion report not found in your society.', 404);
+
             if ($op === 'remove_post') {
-                $conn->prepare(
+                $upd = $conn->prepare(
                     "UPDATE sms_discussions d
-                     INNER JOIN sms_discussion_reports r ON d.id = r.discussion_id
+                     INNER JOIN sms_discussion_reports r ON d.id = r.target_id AND r.target_type IN ('discussion', 'post')
                      SET d.status = 'Removed', r.status = 'Reviewed', r.reviewed_by = :by
-                     WHERE r.id = :rid AND r.society_id = :sid"
-                )->execute([':by' => $actorId, ':rid' => $rid, ':sid' => $societyId]);
+                     WHERE r.id = :rid AND r.society_id = :sid AND d.society_id = :dsid"
+                );
+                $upd->execute([':by' => $actorId, ':rid' => $rid, ':sid' => $societyId, ':dsid' => $societyId]);
             } else {
-                $conn->prepare("UPDATE sms_discussion_reports SET status = 'Dismissed', reviewed_by = :by WHERE id = :rid AND society_id = :sid")
-                    ->execute([':by' => $actorId, ':rid' => $rid, ':sid' => $societyId]);
+                $upd = $conn->prepare("UPDATE sms_discussion_reports SET status = 'Dismissed', reviewed_by = :by WHERE id = :rid AND society_id = :sid");
+                $upd->execute([':by' => $actorId, ':rid' => $rid, ':sid' => $societyId]);
             }
             logAudit($conn, $societyId, $actorId, 'MODERATE_DISCUSSION', 'discussion_report', $rid, ['op' => $op]);
             jsonSuccess(['message' => 'Discussion report handled.']);
@@ -119,6 +129,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $rid = (int)($data['report_id'] ?? 0);
             $op = trim((string)($data['operation'] ?? 'resolve'));
             if ($rid <= 0) jsonError('Report ID required.', 400);
+
+            $chk = $conn->prepare("SELECT id FROM sms_service_reports WHERE id = :rid AND society_id = :sid LIMIT 1");
+            $chk->execute([':rid' => $rid, ':sid' => $societyId]);
+            if (!$chk->fetch()) jsonError('Service report not found in your society.', 404);
 
             if ($op === 'disable_provider') {
                 $conn->prepare(
@@ -136,13 +150,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'update_tenancy_verification') {
             requireApiPermission('residents.manage');
             $unitLinkId = (int)($data['unit_link_id'] ?? 0);
-            $verStatus = trim((string)($data['verification_status'] ?? 'Verified'));
+            $verStatus = trim((string)($data['verification_status'] ?? ''));
             $leaseEnd = trim((string)($data['lease_end_date'] ?? ''));
             $moveOut = trim((string)($data['move_out_date'] ?? ''));
             $notes = trim((string)($data['kyc_notes'] ?? ''));
             if ($unitLinkId <= 0 || !in_array($verStatus, ['Pending', 'Verified', 'Expired', 'Moved_Out'], true)) {
                 jsonError('Invalid unit occupancy verification payload.', 400);
             }
+
+            $chk = $conn->prepare("SELECT id FROM sms_user_units WHERE id = :id AND society_id = :sid LIMIT 1");
+            $chk->execute([':id' => $unitLinkId, ':sid' => $societyId]);
+            if (!$chk->fetch()) jsonError('Occupancy record not found in your society.', 404);
 
             $isCurrent = ($verStatus === 'Moved_Out') ? 0 : 1;
             $conn->prepare(
