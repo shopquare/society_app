@@ -8,11 +8,17 @@ if (PHP_SAPI === 'cli') {
     ensureDatabaseMigrated($conn);
 } else {
     require_once __DIR__ . '/../includes/api_bootstrap.php';
-    initApi(['POST']);
-    requireApiPermission('saas.platform');
-    $raw = file_get_contents('php://input');
-    $data = json_decode($raw ?: '{}', true) ?: [];
-    requireCsrfToken($data['csrf_token'] ?? null);
+    initApi(['GET', 'POST']);
+    $userCount = (int)$conn->query("SELECT COUNT(*) FROM sms_users")->fetchColumn();
+    if ($userCount > 0) {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            jsonError('Method not allowed.', 405);
+        }
+        requireApiPermission('saas.platform');
+        $raw = file_get_contents('php://input');
+        $data = json_decode($raw ?: '{}', true) ?: [];
+        requireCsrfToken($data['csrf_token'] ?? null);
+    }
 }
 
 try {
