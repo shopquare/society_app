@@ -3550,11 +3550,14 @@ try {
 
             let coords = { latitude: null, longitude: null };
 
-            // Quick non-blocking geolocation lookup (max 1.5s timeout)
+            // Quick non-blocking geolocation lookup (hard 1.2s JS timeout for Android WebView safety)
             if (navigator.geolocation) {
                 try {
                     const pos = await new Promise((resolve) => {
-                        navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), { timeout: 1500, maximumAge: 60000 });
+                        let settled = false;
+                        const done = (val) => { if (!settled) { settled = true; resolve(val); } };
+                        setTimeout(() => done(null), 1200);
+                        navigator.geolocation.getCurrentPosition(done, () => done(null), { timeout: 1200, maximumAge: 60000 });
                     });
                     if (pos && pos.coords) {
                         coords.latitude = pos.coords.latitude;
