@@ -2,6 +2,7 @@
 // api/platform_seed_demo_users.php
 // Idempotent Platform-Admin-only (or CLI) seeder for @demo.com role profiles.
 
+$isBootstrap = false;
 if (PHP_SAPI === 'cli') {
     require_once __DIR__ . '/../config/db.php';
     require_once __DIR__ . '/../includes/db_migrator.php';
@@ -9,8 +10,13 @@ if (PHP_SAPI === 'cli') {
 } else {
     require_once __DIR__ . '/../includes/api_bootstrap.php';
     initApi(['GET', 'POST']);
-    $userCount = (int)$conn->query("SELECT COUNT(*) FROM sms_users")->fetchColumn();
-    if ($userCount > 0) {
+    try {
+        $userCount = (int)$conn->query("SELECT COUNT(*) FROM sms_users")->fetchColumn();
+    } catch (Throwable $_) {
+        $userCount = 0;
+    }
+    $isBootstrap = ($userCount === 0);
+    if (!$isBootstrap) {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             jsonError('Method not allowed.', 405);
         }
@@ -22,9 +28,19 @@ if (PHP_SAPI === 'cli') {
 }
 
 try {
-    // 0. Ensure schema & base roles exist (in case DB was truncated)
+    // 0. Drop & recreate all tables when ?reset=1 is passed during empty-DB bootstrap
     require_once __DIR__ . '/../includes/db_migrator.php';
-    ensureDatabaseMigrated($conn);
+    if ($isBootstrap && !empty($_GET['reset'])) {
+        $conn->exec('SET FOREIGN_KEY_CHECKS = 0');
+        $tables = $conn->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($tables as $t) {
+            $conn->exec("DROP TABLE IF EXISTS `{$t}`");
+        }
+        $conn->exec('SET FOREIGN_KEY_CHECKS = 1');
+        runDatabaseMigration($conn);
+    } else {
+        ensureDatabaseMigrated($conn);
+    }
     $conn->exec("INSERT IGNORE INTO sms_roles (id, role_name) VALUES (1, 'Super Admin'), (2, 'Committee'), (3, 'Resident'), (4, 'Guard')");
     $conn->exec("INSERT IGNORE INTO sms_admin_roles (id, society_id, role_name, is_system) VALUES (1, NULL, 'Super Admin', 1), (2, NULL, 'Society Chairman', 1), (3, NULL, 'Secretary', 1), (4, NULL, 'Treasurer', 1), (5, NULL, 'Security Manager', 1), (6, NULL, 'Facility Manager', 1)");
 
@@ -128,6 +144,9 @@ try {
     if (PHP_SAPI === 'cli') {
         fwrite(STDERR, 'Error: ' . $e->getMessage() . "\n");
         exit(1);
+    }
+    if ($isBootstrap) {
+        jsonError('Bootstrap seed error: ' . $e->getMessage(), 500);
     }
     logAndFail($e, 'Unable to seed demo role profiles.');
 }
