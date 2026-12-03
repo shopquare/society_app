@@ -213,12 +213,16 @@ try {
         $now = date('Y-m-d H:i:s');
         $preStmt = $conn->prepare(
             "SELECT id, company, instruction FROM sms_delivery_preapprovals
-             WHERE society_id = :society_id AND resident_id = :resident_id AND status = 'Active' AND valid_until > :now
+             WHERE society_id = :society_id
+               AND (resident_id = :resident_id OR (:unit_check != '' AND unit_number = :unit_number))
+               AND status = 'Active' AND valid_until > :now
              ORDER BY created_at DESC LIMIT 1"
         );
         $preStmt->execute([
             ':society_id' => $societyId,
             ':resident_id' => $residentId,
+            ':unit_check' => $targetUnitNumber,
+            ':unit_number' => $targetUnitNumber,
             ':now' => $now
         ]);
         $preRow = $preStmt->fetch();
