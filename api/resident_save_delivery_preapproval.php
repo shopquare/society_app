@@ -11,7 +11,7 @@ $data = getJsonInput();
 requireValidCsrfToken($data['csrf_token'] ?? '');
 
 $company = trim((string)($data['company'] ?? ''));
-$instruction = trim((string)($data['instruction'] ?? 'Leave at Gate / Guard'));
+$instruction = trim((string)($data['instruction'] ?? 'Allow Entry'));
 $durationHours = max(1, min(24, (int)($data['duration_hours'] ?? 4)));
 
 $allowedCompanies = ['Swiggy', 'Zomato', 'Amazon', 'Blinkit', 'Zepto', 'Flipkart', 'Uber', 'Other Delivery'];

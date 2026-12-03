@@ -1131,8 +1131,8 @@ try {
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Gate Instruction for Guard</label>
                         <select id="del_instruction" class="w-full px-3 py-2.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-900 font-semibold text-slate-800">
+                            <option value="Allow Entry" selected>Allow Direct Entry to Doorstep</option>
                             <option value="Leave at Gate / Guard">Leave Package with Security Guard (Do Not Ring)</option>
-                            <option value="Allow Entry">Allow Direct Entry to Doorstep</option>
                             <option value="Leave at Doorstep">Leave at Doorstep (Contactless)</option>
                         </select>
                     </div>
