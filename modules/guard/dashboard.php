@@ -17,11 +17,15 @@ $defaultGateId = !empty($authorizedGates) ? (int)$authorizedGates[0]['id'] : 0;
 $residents = [];
 try {
     $resStmt = $conn->prepare(
-        "SELECT u.id, uu.unit_number, p.first_name, p.last_name
+        "SELECT MIN(u.id) AS id,
+                uu.unit_number,
+                SUBSTRING_INDEX(GROUP_CONCAT(p.first_name ORDER BY (uu.occupancy_type = 'Owner') DESC, u.id ASC SEPARATOR '||'), '||', 1) AS first_name,
+                SUBSTRING_INDEX(GROUP_CONCAT(p.last_name ORDER BY (uu.occupancy_type = 'Owner') DESC, u.id ASC SEPARATOR '||'), '||', 1) AS last_name
          FROM sms_users u
          INNER JOIN sms_user_profiles p ON u.id = p.user_id
-         LEFT JOIN sms_user_units uu ON u.id = uu.user_id AND uu.is_current_occupant = 1
+         INNER JOIN sms_user_units uu ON u.id = uu.user_id AND uu.is_current_occupant = 1 AND uu.unit_number IS NOT NULL AND uu.unit_number != ''
          WHERE u.society_id = :society_id AND u.role_id = 3 AND u.status = 'active'
+         GROUP BY uu.unit_number
          ORDER BY uu.unit_number ASC"
     );
     $resStmt->execute([':society_id' => (int)$_SESSION['society_id']]);
