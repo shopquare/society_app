@@ -158,7 +158,7 @@ class GatePollingService : Service() {
                 } catch (e: Exception) {
                     Log.d(TAG, "Polling loop error: ${e.message}")
                 }
-                delay(3500)
+                delay(30000)
             }
         }
     }

@@ -374,6 +374,14 @@ class MainActivity : ComponentActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 CookieManager.getInstance().flush()
+                try {
+                    com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                        .addOnSuccessListener { fcmToken ->
+                            if (!fcmToken.isNullOrBlank()) {
+                                SecureGateMessagingService.syncTokenToServer(this@MainActivity, fcmToken)
+                            }
+                        }
+                } catch (_: Exception) {}
             }
         }
 

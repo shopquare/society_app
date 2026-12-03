@@ -96,6 +96,9 @@ jobs:
           VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          FCM_PROJECT_ID: ${{ secrets.FCM_PROJECT_ID }}
+          FCM_CLIENT_EMAIL: ${{ secrets.FCM_CLIENT_EMAIL }}
+          FCM_PRIVATE_KEY: ${{ secrets.FCM_PRIVATE_KEY }}
         run: |
           if [ -z "$DB_HOST" ] || [ -z "$DB_NAME" ] || [ -z "$DB_USER" ] || [ -z "$APP_KEY" ]; then
             echo "ERROR: Missing required production secrets (APP_KEY, DB_HOST, DB_NAME, DB_USER)."
@@ -116,7 +119,11 @@ jobs:
             "" \
             "VAPID_SUBJECT=${VAPID_SUBJECT}" \
             "VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY}" \
-            "VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY}" > .env
+            "VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY}" \
+            "" \
+            "FCM_PROJECT_ID=${FCM_PROJECT_ID}" \
+            "FCM_CLIENT_EMAIL=${FCM_CLIENT_EMAIL}" \
+            "FCM_PRIVATE_KEY=${FCM_PRIVATE_KEY}" > .env
 
       - name: Sync files to InfinityFree via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5

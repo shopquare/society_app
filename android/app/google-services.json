@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "813612530880",
+    "project_id": "gate-60cc4",
+    "storage_bucket": "gate-60cc4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:813612530880:android:58d86f8ba76a68e9d64125",
+        "android_client_info": {
+          "package_name": "com.nexaquare.societyhub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDeEiRwACmU2rBpdFCP57Xy46HrFE34g0Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

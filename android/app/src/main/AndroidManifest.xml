@@ -70,11 +70,20 @@
             </intent-filter>
         </receiver>
 
-        <!-- Background Gate Polling Service (Urgent Call Alerts even if App Closed) -->
+        <!-- Background Gate Polling Service (Fallback Monitor) -->
         <service
             android:name=".GatePollingService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Firebase Cloud Messaging Service (Instant Wake-Up Push Alerts) -->
+        <service
+            android:name=".SecureGateMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <!-- FileProvider for Direct Camera Photo Capture (No Gallery Fallback) -->
         <provider

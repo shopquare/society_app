@@ -269,6 +269,30 @@ try {
             'idempotency_key' => 'visitor_arrival_' . $visitorId,
             'channels' => ['in_app'],
         ]);
+
+        if ($isPending) {
+            require_once __DIR__ . '/../includes/fcm_helper.php';
+            $targetUserIds = [$residentId];
+            if ($targetUnitNumber !== '') {
+                $coStmt = $conn->prepare("SELECT user_id FROM sms_user_units WHERE society_id = :sid AND unit_number = :unit AND is_current_occupant = 1");
+                $coStmt->execute([':sid' => $societyId, ':unit' => $targetUnitNumber]);
+                foreach ($coStmt->fetchAll(PDO::FETCH_COLUMN) as $cu) {
+                    $targetUserIds[] = (int)$cu;
+                }
+            }
+            $photoUrlFcm = resolveVisitorPhotoUrl($photoPathDb, true);
+            foreach (array_values(array_unique($targetUserIds)) as $tUid) {
+                sendFcmPushToUsers($conn, [$tUid], [
+                    'type' => 'visitor_arrival',
+                    'visitor_id' => (string)$visitorId,
+                    'visitor_name' => $visitorName,
+                    'purpose' => $purpose,
+                    'unit_number' => $targetUnitNumber !== '' ? $targetUnitNumber : 'Your Unit',
+                    'photo_url' => (string)($photoUrlFcm ?? ''),
+                    'action_token' => signVisitorActionToken($visitorId, $tUid),
+                ]);
+            }
+        }
     } catch (Throwable $notifEx) {
         error_log('Visitor arrival notification dispatch notice: ' . $notifEx->getMessage());
     }

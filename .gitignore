@@ -67,3 +67,5 @@ Desktop.ini
 **/android/local.properties
 **/android/.idea/
 **/android/**/.cxx/
+
+*firebase-adminsdk*.json

@@ -2,6 +2,7 @@
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+  alias(libs.plugins.google.services)
 }
 
 android {
@@ -55,6 +56,8 @@ dependencies {
   implementation(libs.androidx.webkit)
   implementation(libs.okhttp)
   implementation(libs.coil.compose)
+  implementation(libs.firebase.messaging)
+  implementation("androidx.fragment:fragment-ktx:1.8.6")
 
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)

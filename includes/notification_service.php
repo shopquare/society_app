@@ -175,6 +175,23 @@ function dispatchNotification(PDO $conn, array $payload): array {
         }
     }
 
+    // Immediate high-priority FCM push for Critical / SOS alerts
+    if (!$isScheduledFuture && ($priority === 'Critical' || $category === 'emergency_sos')) {
+        try {
+            require_once __DIR__ . '/fcm_helper.php';
+            sendFcmPushToUsers($conn, $userIds, [
+                'type' => $category,
+                'priority' => $priority,
+                'title' => $title,
+                'message' => $message,
+                'reference_id' => (string)($refId ?? 0),
+                'action_url' => (string)($actionUrl ?? '/guard/dashboard'),
+            ]);
+        } catch (Throwable $fcmEx) {
+            error_log('FCM dispatch notice: ' . $fcmEx->getMessage());
+        }
+    }
+
     return ['dispatched' => $dispatched, 'skipped' => $skipped];
 }
 

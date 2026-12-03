@@ -64,5 +64,5 @@ if ($conn instanceof PDO) {
 // 4. UI, Route & Android Notification Polling checks
 assertTrue(file_exists(__DIR__ . '/../../modules/admin/notifications.php'), "modules/admin/notifications.php exists");
 assertTrue(strpos(file_get_contents(__DIR__ . '/../../routes.php'), "'/admin/notifications'") !== false, "/admin/notifications route registered");
-$ktSrc = file_get_contents(__DIR__ . '/../../android/app/src/main/kotlin/com/shopquare/societyhub/GatePollingService.kt');
+$ktSrc = file_get_contents(__DIR__ . '/../../android/app/src/main/kotlin/com/nexaquare/societyhub/GatePollingService.kt');
 assertTrue(strpos($ktSrc, 'pollCriticalNotifications') !== false, "Android GatePollingService polls critical society notifications");
