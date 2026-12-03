@@ -1,4 +1,4 @@
-package com.shopquare.societyhub
+﻿package com.nexaquare.societyhub
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -276,7 +276,7 @@ class MainActivity : ComponentActivity() {
             val photoFile = java.io.File(cacheDir, "visitor_${System.currentTimeMillis()}.jpg")
             val uri = androidx.core.content.FileProvider.getUriForFile(
                 this,
-                "com.shopquare.societyhub.fileprovider",
+                "com.nexaquare.societyhub.fileprovider",
                 photoFile
             )
             pendingCameraUri = uri
@@ -416,7 +416,7 @@ class MainActivity : ComponentActivity() {
                     val photoFile = java.io.File(cacheDir, "visitor_pick_${System.currentTimeMillis()}.jpg")
                     cameraUri = androidx.core.content.FileProvider.getUriForFile(
                         this@MainActivity,
-                        "com.shopquare.societyhub.fileprovider",
+                        "com.nexaquare.societyhub.fileprovider",
                         photoFile
                     )
                     cameraPhotoUri = cameraUri

@@ -1,4 +1,4 @@
-package com.shopquare.societyhub
+﻿package com.nexaquare.societyhub
 
 import android.app.AlarmManager
 import android.app.Notification
@@ -181,7 +181,7 @@ class GatePollingService : Service() {
             .url("$activeBase/api/resident_get_pending_visitors.php")
             .header("User-Agent", userAgent)
             .header("Cookie", cookies)
-            .header("X-Requested-With", "com.shopquare.societyhub")
+            .header("X-Requested-With", "com.nexaquare.societyhub")
             .build()
 
         try {
@@ -270,7 +270,7 @@ class GatePollingService : Service() {
             .url("$activeBase/api/guard_get_emergency_alerts.php")
             .header("User-Agent", GateAlertManager.getUserAgent(this))
             .header("Cookie", cookies)
-            .header("X-Requested-With", "com.shopquare.societyhub")
+            .header("X-Requested-With", "com.nexaquare.societyhub")
             .build()
 
         try {
@@ -355,7 +355,7 @@ class GatePollingService : Service() {
             .url("$activeBase/api/notifications.php?limit=5")
             .header("User-Agent", GateAlertManager.getUserAgent(this))
             .header("Cookie", cookies)
-            .header("X-Requested-With", "com.shopquare.societyhub")
+            .header("X-Requested-With", "com.nexaquare.societyhub")
             .build()
 
         try {

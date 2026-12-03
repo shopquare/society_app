@@ -1,14 +1,14 @@
-plugins {
+﻿plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
 }
 
 android {
-  namespace = "com.shopquare.societyhub"
+  namespace = "com.nexaquare.societyhub"
   compileSdk = 36
   defaultConfig {
-    applicationId = "com.shopquare.societyhub"
+    applicationId = "com.nexaquare.societyhub"
     minSdk = 24
     targetSdk = 36
     versionCode = 20

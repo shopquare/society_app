@@ -1,4 +1,4 @@
-package com.shopquare.societyhub
+﻿package com.nexaquare.societyhub
 
 import android.content.BroadcastReceiver
 import android.content.Context

@@ -1,4 +1,4 @@
-package com.shopquare.societyhub
+﻿package com.nexaquare.societyhub
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -167,7 +167,7 @@ object GateAlertManager {
 
         // 4. Notification Action: APPROVE
         val approveIntent = Intent(context, NotificationActionReceiver::class.java).apply {
-            action = "com.shopquare.societyhub.ACTION_APPROVE_VISITOR"
+            action = "com.nexaquare.societyhub.ACTION_APPROVE_VISITOR"
             putExtra("VISITOR_ID", visitorId)
             putExtra("ACTION_TOKEN", actionToken)
         }
@@ -180,7 +180,7 @@ object GateAlertManager {
 
         // 5. Notification Action: DENY
         val denyIntent = Intent(context, NotificationActionReceiver::class.java).apply {
-            action = "com.shopquare.societyhub.ACTION_DENY_VISITOR"
+            action = "com.nexaquare.societyhub.ACTION_DENY_VISITOR"
             putExtra("VISITOR_ID", visitorId)
             putExtra("ACTION_TOKEN", actionToken)
         }
@@ -476,7 +476,7 @@ object GateAlertManager {
                 .post(jsonPayload.toRequestBody(mediaType))
                 .header("Content-Type", "application/json")
                 .header("User-Agent", userAgent)
-                .header("X-Requested-With", "com.shopquare.societyhub")
+                .header("X-Requested-With", "com.nexaquare.societyhub")
 
             if (cookiesToSend.isNotEmpty()) {
                 requestBuilder.header("Cookie", cookiesToSend)
