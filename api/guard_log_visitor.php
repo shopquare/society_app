@@ -260,9 +260,19 @@ try {
     try {
         $unitLabel = ($targetUnitNumber !== '') ? ('Flat ' . $targetUnitNumber) : 'your unit';
         $isPending = ($visitorStatus === 'Pending');
+        $targetUserIds = [$residentId];
+        if ($targetUnitNumber !== '') {
+            $coStmt = $conn->prepare("SELECT user_id FROM sms_user_units WHERE society_id = :sid AND unit_number = :unit AND is_current_occupant = 1");
+            $coStmt->execute([':sid' => $societyId, ':unit' => $targetUnitNumber]);
+            foreach ($coStmt->fetchAll(PDO::FETCH_COLUMN) as $cu) {
+                $targetUserIds[] = (int)$cu;
+            }
+        }
+        $targetUserIds = array_values(array_unique($targetUserIds));
+
         dispatchNotification($conn, [
             'society_id' => $societyId,
-            'user_ids' => [$residentId],
+            'user_ids' => $targetUserIds,
             'category' => 'visitor_arrival',
             'priority' => $isPending ? 'High' : 'Normal',
             'title' => $isPending ? 'Visitor Awaiting Approval' : 'Pre-Approved Visitor Entered',
@@ -276,16 +286,8 @@ try {
 
         if ($isPending) {
             require_once __DIR__ . '/../includes/fcm_helper.php';
-            $targetUserIds = [$residentId];
-            if ($targetUnitNumber !== '') {
-                $coStmt = $conn->prepare("SELECT user_id FROM sms_user_units WHERE society_id = :sid AND unit_number = :unit AND is_current_occupant = 1");
-                $coStmt->execute([':sid' => $societyId, ':unit' => $targetUnitNumber]);
-                foreach ($coStmt->fetchAll(PDO::FETCH_COLUMN) as $cu) {
-                    $targetUserIds[] = (int)$cu;
-                }
-            }
             $photoUrlFcm = resolveVisitorPhotoUrl($photoPathDb, true);
-            foreach (array_values(array_unique($targetUserIds)) as $tUid) {
+            foreach ($targetUserIds as $tUid) {
                 sendFcmPushToUsers($conn, [$tUid], [
                     'type' => 'visitor_arrival',
                     'visitor_id' => (string)$visitorId,

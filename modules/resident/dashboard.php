@@ -76,13 +76,33 @@ try {
 
 $recentVisitors = [];
 try {
-    $visStmt = $conn->prepare(
-        "SELECT id, visitor_name, phone_number, vehicle_number, purpose, photo_path, status, entry_time, exit_time
-         FROM sms_visitors
-         WHERE resident_id = :user_id AND society_id = :society_id
-         ORDER BY entry_time DESC LIMIT 5"
-    );
-    $visStmt->execute([':user_id' => $user_id, ':society_id' => $society_id]);
+    if ($unitNumber !== '' && $unitNumber !== 'Unassigned') {
+        $visStmt = $conn->prepare(
+            "SELECT v.id, v.visitor_name, v.phone_number, v.vehicle_number, v.purpose, v.photo_path, v.status, v.entry_time, v.exit_time
+             FROM sms_visitors v
+             WHERE v.society_id = :society_id
+               AND (
+                   v.resident_id = :user_id
+                   OR EXISTS (
+                       SELECT 1 FROM sms_user_units uu
+                       WHERE uu.user_id = v.resident_id
+                         AND uu.society_id = v.society_id
+                         AND uu.unit_number = :unit_number
+                         AND uu.is_current_occupant = 1
+                   )
+               )
+             ORDER BY v.entry_time DESC LIMIT 5"
+        );
+        $visStmt->execute([':user_id' => $user_id, ':society_id' => $society_id, ':unit_number' => $unitNumber]);
+    } else {
+        $visStmt = $conn->prepare(
+            "SELECT id, visitor_name, phone_number, vehicle_number, purpose, photo_path, status, entry_time, exit_time
+             FROM sms_visitors
+             WHERE resident_id = :user_id AND society_id = :society_id
+             ORDER BY entry_time DESC LIMIT 5"
+        );
+        $visStmt->execute([':user_id' => $user_id, ':society_id' => $society_id]);
+    }
     $recentVisitors = $visStmt->fetchAll();
 } catch (PDOException $e) {
     error_log('Resident dashboard visitors load error: ' . $e->getMessage());
@@ -94,10 +114,13 @@ try {
     $preStmt = $conn->prepare(
         "SELECT id, company, instruction, valid_until, created_at
          FROM sms_delivery_preapprovals
-         WHERE resident_id = :user_id AND society_id = :society_id AND status = 'Active' AND valid_until > :now
+         WHERE society_id = :society_id
+           AND (resident_id = :user_id OR (:unit_check != '' AND unit_number = :unit_number))
+           AND status = 'Active' AND valid_until > :now
          ORDER BY created_at DESC LIMIT 6"
     );
-    $preStmt->execute([':user_id' => $user_id, ':society_id' => $society_id, ':now' => $now]);
+    $unitFilter = ($unitNumber !== '' && $unitNumber !== 'Unassigned') ? $unitNumber : '';
+    $preStmt->execute([':user_id' => $user_id, ':society_id' => $society_id, ':unit_check' => $unitFilter, ':unit_number' => $unitFilter, ':now' => $now]);
     $activePreapprovals = $preStmt->fetchAll();
 } catch (PDOException $e) {
     error_log('Resident dashboard preapprovals load error: ' . $e->getMessage());

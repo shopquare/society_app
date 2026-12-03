@@ -280,7 +280,7 @@ try {
                                 <div id="unit-autocomplete-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 max-h-52 overflow-y-auto bg-white border border-slate-300 rounded-xl shadow-xl z-40 divide-y divide-slate-100 sg-scroll-thin"></div>
                                 <datalist id="unit-list">
                                     <?php foreach ($residents as $res): ?>
-                                        <option data-id="<?php echo (int)$res['id']; ?>" value="Unit <?php echo htmlspecialchars((string)($res['unit_number'] ?? 'N/A'), ENT_QUOTES, 'UTF-8'); ?> - <?php echo htmlspecialchars(trim($res['first_name'] . ' ' . $res['last_name']), ENT_QUOTES, 'UTF-8'); ?>">
+                                        <option data-id="<?php echo (int)$res['id']; ?>" value="Unit <?php echo htmlspecialchars((string)($res['unit_number'] ?? 'N/A'), ENT_QUOTES, 'UTF-8'); ?>">
                                     <?php endforeach; ?>
                                 </datalist>
                             </div>
@@ -658,7 +658,7 @@ try {
                     const data = result.data;
                     document.getElementById('visitor_name').value = data.visitor_name || '';
                     document.getElementById('purpose').value = 'Guest';
-                    document.getElementById('resident_search').value = `Unit ${data.unit_number || 'N/A'} - ${data.first_name || ''} ${data.last_name || ''}`.trim();
+                    document.getElementById('resident_search').value = `Unit ${data.unit_number || 'N/A'}`;
                     document.getElementById('verified_pin_code').value = data.pin_code || pinCode;
                     document.getElementById('verified_resident_id').value = data.resident_id;
                     document.getElementById('pin-verified-text').textContent = `Pre-approved PIN ${pinCode} for Unit ${data.unit_number || 'N/A'} — will auto-enter on submit.`;
