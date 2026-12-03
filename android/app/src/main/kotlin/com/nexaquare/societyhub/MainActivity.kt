@@ -125,9 +125,7 @@ class MainActivity : ComponentActivity() {
         val notifGranted = permissions[Manifest.permission.POST_NOTIFICATIONS] ?: true
         val cameraGranted = permissions[Manifest.permission.CAMERA] ?: false
 
-        if (notifGranted) {
-            GatePollingService.start(this)
-        } else {
+        if (!notifGranted) {
             Toast.makeText(this, "Enable notifications to receive urgent gate visitor alerts.", Toast.LENGTH_LONG).show()
         }
 
@@ -159,8 +157,7 @@ class MainActivity : ComponentActivity() {
         // 2. Request runtime permissions on Android 13+
         requestAppPermissions()
 
-        // 3. Start persistent background gate monitor service & request battery/overlay permissions once
-        GatePollingService.start(this)
+        // 3. Request battery/overlay permissions once (alerts delivered via FCM Push)
         val prefs = getSharedPreferences("securegate_prefs", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("battery_prompted", false)) {
             prefs.edit().putBoolean("battery_prompted", true).apply()

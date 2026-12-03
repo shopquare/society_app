@@ -12,8 +12,7 @@ class BootReceiver : BroadcastReceiver() {
             action == Intent.ACTION_MY_PACKAGE_REPLACED ||
             action == "android.intent.action.QUICKBOOT_POWERON"
         ) {
-            Log.d("BootReceiver", "Device boot/restart detected, relaunching GatePollingService...")
-            GatePollingService.start(context)
+            Log.d("BootReceiver", "Device boot/restart detected; FCM push handles background alerts.")
         }
     }
 }
