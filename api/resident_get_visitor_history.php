@@ -14,20 +14,45 @@ try {
     $societyId = (int)$_SESSION['society_id'];
     $residentId = (int)$_SESSION['user_id'];
 
-    $sql = "SELECT id, visitor_name, visitor_tag, phone_number, vehicle_number, purpose, photo_path, status, entry_time, exit_time
-            FROM sms_visitors
-            WHERE society_id = :society_id AND resident_id = :resident_id";
-    $params = [
-        ':society_id' => $societyId,
-        ':resident_id' => $residentId,
-    ];
+    $unitStmt = $conn->prepare("SELECT unit_number FROM sms_user_units WHERE user_id = :uid AND society_id = :sid AND is_current_occupant = 1 LIMIT 1");
+    $unitStmt->execute([':uid' => $residentId, ':sid' => $societyId]);
+    $unitNumber = trim((string)($unitStmt->fetchColumn() ?: ''));
+
+    if ($unitNumber !== '' && $unitNumber !== 'Unassigned') {
+        $sql = "SELECT v.id, v.visitor_name, v.visitor_tag, v.phone_number, v.vehicle_number, v.purpose, v.photo_path, v.status, v.entry_time, v.exit_time
+                FROM sms_visitors v
+                WHERE v.society_id = :society_id
+                  AND (
+                      v.resident_id = :resident_id
+                      OR EXISTS (
+                          SELECT 1 FROM sms_user_units uu
+                          WHERE uu.user_id = v.resident_id
+                            AND uu.society_id = v.society_id
+                            AND uu.unit_number = :unit_number
+                            AND uu.is_current_occupant = 1
+                      )
+                  )";
+        $params = [
+            ':society_id' => $societyId,
+            ':resident_id' => $residentId,
+            ':unit_number' => $unitNumber,
+        ];
+    } else {
+        $sql = "SELECT v.id, v.visitor_name, v.visitor_tag, v.phone_number, v.vehicle_number, v.purpose, v.photo_path, v.status, v.entry_time, v.exit_time
+                FROM sms_visitors v
+                WHERE v.society_id = :society_id AND v.resident_id = :resident_id";
+        $params = [
+            ':society_id' => $societyId,
+            ':resident_id' => $residentId,
+        ];
+    }
 
     if ($search !== '') {
-        $sql .= " AND (visitor_name LIKE :search OR purpose LIKE :search OR vehicle_number LIKE :search)";
+        $sql .= " AND (v.visitor_name LIKE :search OR v.purpose LIKE :search OR v.vehicle_number LIKE :search)";
         $params[':search'] = '%' . $search . '%';
     }
 
-    $sql .= " ORDER BY entry_time DESC LIMIT " . (int)$limit;
+    $sql .= " ORDER BY v.entry_time DESC LIMIT " . (int)$limit;
 
     $stmt = $conn->prepare($sql);
     $stmt->execute($params);

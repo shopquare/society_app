@@ -609,11 +609,16 @@ try {
                 return;
             }
             box.innerHTML = matches.map(o => `
-                <button type="button" onclick="selectAutocompleteUnit('${escapeHtml(o.getAttribute('data-id'))}', '${escapeHtml(o.value)}')" class="w-full text-left px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-800 hover:bg-brand-50 hover:text-brand-900 transition cursor-pointer flex items-center justify-between">
+                <button type="button" data-res-id="${escapeHtml(o.getAttribute('data-id') || '')}" data-label="${escapeHtml(o.value || '')}" class="unit-ac-item w-full text-left px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-800 hover:bg-brand-50 hover:text-brand-900 transition cursor-pointer flex items-center justify-between">
                     <span>${escapeHtml(o.value)}</span>
                     <span class="text-[10px] font-bold text-slate-400">Select</span>
                 </button>
             `).join('');
+            box.querySelectorAll('.unit-ac-item').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectAutocompleteUnit(btn.dataset.resId || '', btn.dataset.label || '');
+                });
+            });
             box.classList.remove('hidden');
         }
 

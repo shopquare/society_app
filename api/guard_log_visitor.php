@@ -309,12 +309,13 @@ try {
         $vapidPrivate = envValue('VAPID_PRIVATE_KEY', '');
         $vapidSubject = envValue('VAPID_SUBJECT', '');
 
-        if ($vapidPublic !== '' && $vapidPrivate !== '' && $vapidSubject !== '') {
-            $subStmt = $conn->prepare('SELECT subscription FROM sms_user_push_subscriptions WHERE user_id = :user_id LIMIT 1');
-            $subStmt->execute([':user_id' => $residentId]);
-            $subRow = $subStmt->fetch();
+        if ($vapidPublic !== '' && $vapidPrivate !== '' && $vapidSubject !== '' && !empty($targetUserIds)) {
+            $placeholders = implode(',', array_fill(0, count($targetUserIds), '?'));
+            $subStmt = $conn->prepare("SELECT user_id, subscription FROM sms_user_push_subscriptions WHERE user_id IN ({$placeholders})");
+            $subStmt->execute($targetUserIds);
+            $subRows = $subStmt->fetchAll();
 
-            if ($subRow && !empty($subRow['subscription'])) {
+            if (!empty($subRows)) {
                 try {
                     if (is_file(__DIR__ . '/../vendor/autoload.php')) {
                         require_once __DIR__ . '/../vendor/autoload.php';
@@ -332,14 +333,21 @@ try {
                         'connect_timeout' => 2.0,
                     ]);
                     $webPush = new \Minishlink\WebPush\WebPush($auth, [], $httpClient);
-                    $subDecoded = json_decode($subRow['subscription'], true);
+                    $baseUrl = appUrl() . appBasePath();
+                    $unitLabel = ($targetUnitNumber !== '') ? ('Flat ' . $targetUnitNumber) : 'your unit';
 
-                    if (is_array($subDecoded)) {
+                    foreach ($subRows as $subRow) {
+                        if (empty($subRow['subscription'])) {
+                            continue;
+                        }
+                        $subDecoded = json_decode($subRow['subscription'], true);
+                        if (!is_array($subDecoded)) {
+                            continue;
+                        }
+                        $subUid = (int)$subRow['user_id'];
                         $subscription = \Minishlink\WebPush\Subscription::create($subDecoded);
-                        $actionToken = signVisitorActionToken($visitorId, $residentId);
-                        $baseUrl = appUrl() . appBasePath();
+                        $actionToken = signVisitorActionToken($visitorId, $subUid);
 
-                        $unitLabel = ($targetUnitNumber !== '') ? ('Flat ' . $targetUnitNumber) : 'your unit';
                         $payload = json_encode([
                             'title' => 'SecureGate: Visitor Arrival',
                             'body' => $visitorName . ' (' . $purpose . ') has arrived at the gate for ' . $unitLabel . '.',
@@ -354,7 +362,7 @@ try {
                         $report = $webPush->sendOneNotification($subscription, $payload);
                         if (!$report->isSuccess() && $report->isSubscriptionExpired()) {
                             $delStmt = $conn->prepare('DELETE FROM sms_user_push_subscriptions WHERE user_id = :user_id');
-                            $delStmt->execute([':user_id' => $residentId]);
+                            $delStmt->execute([':user_id' => $subUid]);
                         }
                     }
                 } catch (Throwable $pushError) {

@@ -46,11 +46,8 @@ if ($authorizedResidentId === null) {
     $authorizedResidentId = (int)$_SESSION['user_id'];
     $societyId = (int)$_SESSION['society_id'];
 
-    // If not a native app request, enforce CSRF token validation
-    $reqWith = $_SERVER['HTTP_X_REQUESTED_WITH'] ?? '';
-    if ($reqWith !== 'com.shopquare.societyhub' && empty($data['action_token'])) {
-        requireValidCsrfToken($data['csrf_token'] ?? '');
-    }
+    // Enforce CSRF token validation for session-authenticated requests
+    requireValidCsrfToken($data['csrf_token'] ?? '');
 }
 
 try {

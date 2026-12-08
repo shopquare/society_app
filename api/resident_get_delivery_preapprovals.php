@@ -13,15 +13,24 @@ try {
 
     $now = (new DateTime())->format('Y-m-d H:i:s');
 
+    $unitStmt = $conn->prepare("SELECT unit_number FROM sms_user_units WHERE user_id = :uid AND society_id = :sid AND is_current_occupant = 1 LIMIT 1");
+    $unitStmt->execute([':uid' => $residentId, ':sid' => $societyId]);
+    $unitNumber = trim((string)($unitStmt->fetchColumn() ?: ''));
+    $unitFilter = ($unitNumber !== '' && $unitNumber !== 'Unassigned') ? $unitNumber : '';
+
     $stmt = $conn->prepare(
         "SELECT id, company, instruction, valid_until, status, created_at
          FROM sms_delivery_preapprovals
-         WHERE society_id = :society_id AND resident_id = :resident_id AND status = 'Active' AND valid_until > :now
+         WHERE society_id = :society_id
+           AND (resident_id = :resident_id OR (:unit_check != '' AND unit_number = :unit_number))
+           AND status = 'Active' AND valid_until > :now
          ORDER BY created_at DESC"
     );
     $stmt->execute([
         ':society_id' => $societyId,
         ':resident_id' => $residentId,
+        ':unit_check' => $unitFilter,
+        ':unit_number' => $unitFilter,
         ':now' => $now
     ]);
     $preapprovals = $stmt->fetchAll();

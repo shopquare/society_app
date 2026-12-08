@@ -28,13 +28,35 @@ if (!$isTokenAuthorized) {
         $likePattern = '%' . $fileName;
 
         if ((int)$_SESSION['role_id'] === 3) {
+            $residentId = (int)$_SESSION['user_id'];
             $stmt = $conn->prepare(
-                'SELECT id FROM sms_visitors WHERE society_id = :society_id AND resident_id = :resident_id AND photo_path LIKE :photo LIMIT 1'
+                'SELECT v.id
+                 FROM sms_visitors v
+                 WHERE v.society_id = :society_id
+                   AND v.photo_path LIKE :photo
+                   AND (
+                       v.resident_id = :resident_id
+                       OR EXISTS (
+                           SELECT 1
+                           FROM sms_user_units myu
+                           INNER JOIN sms_user_units targetu
+                               ON targetu.society_id = myu.society_id
+                              AND targetu.unit_number = myu.unit_number
+                              AND targetu.is_current_occupant = 1
+                           WHERE myu.user_id = :co_resident_id
+                             AND myu.society_id = :co_society_id
+                             AND myu.is_current_occupant = 1
+                             AND targetu.user_id = v.resident_id
+                       )
+                   )
+                 LIMIT 1'
             );
             $stmt->execute([
                 ':society_id' => $societyId,
-                ':resident_id' => (int)$_SESSION['user_id'],
                 ':photo' => $likePattern,
+                ':resident_id' => $residentId,
+                ':co_resident_id' => $residentId,
+                ':co_society_id' => $societyId,
             ]);
         } else {
             $stmt = $conn->prepare(

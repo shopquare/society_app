@@ -22,12 +22,30 @@ try {
     $stmt = $conn->prepare(
         "UPDATE sms_delivery_preapprovals
          SET status = 'Cancelled'
-         WHERE id = :id AND society_id = :society_id AND resident_id = :resident_id"
+         WHERE id = :id
+           AND society_id = :society_id
+           AND status = 'Active'
+           AND (
+               resident_id = :resident_id
+               OR (
+                   unit_number IS NOT NULL
+                   AND unit_number != ''
+                   AND EXISTS (
+                       SELECT 1 FROM sms_user_units uu
+                       WHERE uu.user_id = :co_resident_id
+                         AND uu.society_id = :co_society_id
+                         AND uu.unit_number = sms_delivery_preapprovals.unit_number
+                         AND uu.is_current_occupant = 1
+                   )
+               )
+           )"
     );
     $stmt->execute([
         ':id' => $id,
         ':society_id' => $societyId,
-        ':resident_id' => $residentId
+        ':resident_id' => $residentId,
+        ':co_resident_id' => $residentId,
+        ':co_society_id' => $societyId,
     ]);
 
     if ($stmt->rowCount() > 0) {
