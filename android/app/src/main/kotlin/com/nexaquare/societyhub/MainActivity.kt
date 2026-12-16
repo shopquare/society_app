@@ -342,7 +342,8 @@ class MainActivity : ComponentActivity() {
                     return true
                 }
 
-                val isInternalHost = host == "society.infy.click" || host.endsWith(".society.infy.click") ||
+                val baseHost = Uri.parse(BuildConfig.BASE_URL).host.orEmpty().lowercase()
+                val isInternalHost = (baseHost.isNotEmpty() && (host == baseHost || host.endsWith(".$baseHost"))) ||
                     host == "localhost" || host == "127.0.0.1"
 
                 if ((scheme == "http" || scheme == "https") && host.isNotEmpty() && !isInternalHost) {
@@ -464,7 +465,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        wv.loadUrl("https://society.infy.click")
+        wv.loadUrl(BuildConfig.BASE_URL)
     }
 
     override fun onResume() {
