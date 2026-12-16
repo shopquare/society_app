@@ -239,6 +239,8 @@ jobs:
     needs: ci
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -323,6 +325,16 @@ jobs:
           path: |
             ${{ runner.temp }}/apks/SecureGate.apk
             ${{ runner.temp }}/apks/SocietyHub.apk
+
+      - name: Publish Signed APKs to GitHub Release (v2.0.0)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0.0
+          files: |
+            ${{ runner.temp }}/apks/SecureGate.apk
+            ${{ runner.temp }}/apks/SocietyHub.apk
+          token: ${{ secrets.GITHUB_TOKEN }}
 
   health-check-dev:
     name: Health Check (InfinityFree Dev)
