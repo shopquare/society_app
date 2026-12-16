@@ -81,6 +81,31 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             </div>
         </div>
 
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 font-serif">Subscription Plans &amp; Pricing Tiers</h2>
+                    <p class="text-xs text-slate-500">Edit pricing, flat/guard/gate quotas, feature flags, or create new tiers.</p>
+                </div>
+                <button type="button" onclick="openPlanModal(null)" class="px-3.5 py-2 text-xs font-bold bg-brand-900 hover:bg-brand-800 text-white rounded-lg cursor-pointer">+ New Plan Tier</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs whitespace-nowrap">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                        <tr>
+                            <th class="px-4 py-3">Plan</th>
+                            <th class="px-4 py-3">Pricing (Mo / Yr)</th>
+                            <th class="px-4 py-3">Quotas (Flats / Guards / Gates)</th>
+                            <th class="px-4 py-3">Features</th>
+                            <th class="px-4 py-3">Status</th>
+                            <th class="px-4 py-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="saas-plans-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div class="bg-white rounded-xl border border-slate-200 p-5">
                 <h2 class="font-bold text-slate-900 mb-3">SaaS Platform Billing Invoices</h2>
@@ -93,8 +118,73 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         </div>
     </main>
 
+    <!-- Subscription Plan Editor Modal -->
+    <div id="plan-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="plan-modal-title" class="text-lg font-bold text-slate-900 font-serif">Edit Subscription Plan</h3>
+                <button type="button" onclick="closePlanModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">&times;</button>
+            </div>
+            <form onsubmit="event.preventDefault(); savePlan();" class="space-y-3 text-xs">
+                <input type="hidden" id="pm-id">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Plan Name *</label>
+                        <input type="text" id="pm-name" required class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Slug *</label>
+                        <input type="text" id="pm-slug" required placeholder="e.g. growth" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Monthly Price (₹)</label>
+                        <input type="number" step="0.01" min="0" id="pm-mo" required class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Annual Price (₹)</label>
+                        <input type="number" step="0.01" min="0" id="pm-ann" required class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Max Flats</label>
+                        <input type="number" min="5" id="pm-flats" required class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Max Guards</label>
+                        <input type="number" min="1" id="pm-guards" required class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Max Gates</label>
+                        <input type="number" min="1" id="pm-gates" required class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1.5">Enabled Features</label>
+                    <div class="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-200">
+                        <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="pm-f-multi_gate"> Multi-Gate</label>
+                        <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="pm-f-community_suite"> Community Suite</label>
+                        <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="pm-f-financial_v2"> Financial v2</label>
+                        <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="pm-f-service_directory"> Service Directory</label>
+                        <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="pm-f-document_vault"> Document Vault</label>
+                        <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="pm-f-whatsapp_alerts"> WhatsApp Alerts</label>
+                        <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="pm-f-api_access"> API Access</label>
+                    </div>
+                </div>
+                <label class="inline-flex items-center gap-2 font-semibold text-slate-700"><input type="checkbox" id="pm-active" checked> Plan Active (visible in registration)</label>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closePlanModal()" class="px-4 py-2 rounded-lg border border-slate-300 font-semibold cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-brand-900 text-white font-semibold cursor-pointer">Save Plan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script>
         const csrfToken = document.getElementById('csrf_token').value;
+        let platformPlans = [];
         document.addEventListener('DOMContentLoaded', loadPlatform);
 
         async function loadPlatform() {
@@ -112,8 +202,23 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 
             const socs = d.societies || [];
             const plans = d.plans || [];
+            platformPlans = plans;
             document.getElementById('sub-soc').innerHTML = socs.map(s => `<option value="${s.id}">${escapeHtml(s.society_name)} (${escapeHtml(s.society_code)})</option>`).join('');
             document.getElementById('sub-plan').innerHTML = plans.map(p => `<option value="${p.id}">${escapeHtml(p.plan_name)} (₹${parseFloat(p.monthly_price).toFixed(0)}/mo)</option>`).join('');
+
+            document.getElementById('saas-plans-tbody').innerHTML = plans.map(p => {
+                let flags = {};
+                try { flags = JSON.parse(p.features_json || '{}'); } catch (_) {}
+                const enabled = Object.keys(flags).filter(k => flags[k]).map(k => `<span class="px-1.5 py-0.5 bg-slate-100 text-slate-700 rounded">${escapeHtml(k)}</span>`).join(' ');
+                return `<tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3"><div class="font-bold text-slate-900">${escapeHtml(p.plan_name)}</div><div class="font-mono text-[11px] text-slate-400">${escapeHtml(p.plan_slug)}</div></td>
+                    <td class="px-4 py-3 font-semibold">₹${parseFloat(p.monthly_price).toFixed(0)}/mo • ₹${parseFloat(p.annual_price).toFixed(0)}/yr</td>
+                    <td class="px-4 py-3">${p.max_flats} Flats • ${p.max_guards} Guards • ${p.max_gates} Gates</td>
+                    <td class="px-4 py-3 max-w-xs whitespace-normal"><div class="flex flex-wrap gap-1">${enabled || '<span class="text-slate-400">Basic</span>'}</div></td>
+                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded font-semibold ${Number(p.is_active) === 1 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${Number(p.is_active) === 1 ? 'Active' : 'Hidden'}</span></td>
+                    <td class="px-4 py-3 text-right"><button type="button" onclick="openPlanModal(${p.id})" class="px-2.5 py-1 rounded border border-slate-300 font-semibold hover:bg-slate-100 cursor-pointer">Edit</button></td>
+                </tr>`;
+            }).join('');
 
             document.getElementById('saas-socs-tbody').innerHTML = socs.map(s => `
                 <tr class="hover:bg-slate-50">
@@ -121,7 +226,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     <td class="px-4 py-3"><strong>${escapeHtml(s.plan_name || 'Enterprise')}</strong><div class="text-slate-400">${escapeHtml(s.billing_cycle || 'Annual')}</div></td>
                     <td class="px-4 py-3">${s.total_flats || 0} / ${s.max_flats || 5000} Flats • ${s.total_users || 0} Users</td>
                     <td class="px-4 py-3"><span class="px-2 py-0.5 rounded font-semibold ${s.status === 'Suspended' || s.subscription_status === 'Expired' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${escapeHtml(s.subscription_status || s.status)}</span></td>
-                    <td class="px-4 py-3 text-right">${s.id > 1 ? `<button onclick="toggleSuspend(${s.id}, '${s.status === 'Suspended' ? 'Active' : 'Suspended'}')" class="px-2.5 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${s.status === 'Suspended' ? 'Activate' : 'Suspend'}</button>` : '<span class="text-slate-400">Primary</span>'}</td>
+                    <td class="px-4 py-3 text-right space-x-1">${s.id > 1 ? `<button onclick="extendTrial(${s.id}, 14)" class="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold cursor-pointer">+14d Trial</button><button onclick="toggleSuspend(${s.id}, '${s.status === 'Suspended' ? 'Active' : 'Suspended'}')" class="px-2.5 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${s.status === 'Suspended' ? 'Activate' : 'Suspend'}</button>` : '<span class="text-slate-400">Primary</span>'}</td>
                 </tr>`).join('');
 
             const invs = d.saas_invoices || [];
@@ -164,6 +269,71 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         async function resolveTkt(ticketId) {
             const res = await fetch(appPath('/api/platform_admin.php'), { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ csrf_token: csrfToken, action: 'update_ticket', ticket_id: ticketId, status: 'Resolved', platform_response: 'Resolved by Platform Operations' }) });
             if (res.ok) loadPlatform();
+        }
+
+        async function extendTrial(societyId, days) {
+            const res = await fetch(appPath('/api/platform_admin.php'), { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ csrf_token: csrfToken, action: 'extend_trial', society_id: societyId, days }) });
+            const r = await res.json();
+            showToast(r.message || 'Updated', res.ok ? 'success' : 'error');
+            if (res.ok) loadPlatform();
+        }
+
+        const planFeatureKeys = ['multi_gate', 'community_suite', 'financial_v2', 'service_directory', 'document_vault', 'whatsapp_alerts', 'api_access'];
+
+        function openPlanModal(planId) {
+            const p = planId ? platformPlans.find(x => Number(x.id) === Number(planId)) : null;
+            document.getElementById('plan-modal-title').textContent = p ? `Edit Plan: ${p.plan_name}` : 'Create Subscription Plan';
+            document.getElementById('pm-id').value = p ? p.id : '';
+            document.getElementById('pm-name').value = p ? p.plan_name : '';
+            const slugEl = document.getElementById('pm-slug');
+            slugEl.value = p ? p.plan_slug : '';
+            slugEl.readOnly = !!p;
+            document.getElementById('pm-mo').value = p ? p.monthly_price : '0';
+            document.getElementById('pm-ann').value = p ? p.annual_price : '0';
+            document.getElementById('pm-flats').value = p ? p.max_flats : '100';
+            document.getElementById('pm-guards').value = p ? p.max_guards : '4';
+            document.getElementById('pm-gates').value = p ? p.max_gates : '2';
+            document.getElementById('pm-active').checked = p ? Number(p.is_active) === 1 : true;
+            let flags = {};
+            try { flags = JSON.parse((p && p.features_json) || '{}'); } catch (_) {}
+            planFeatureKeys.forEach(k => {
+                const el = document.getElementById(`pm-f-${k}`);
+                if (el) el.checked = !!flags[k];
+            });
+            document.getElementById('plan-modal').classList.remove('hidden');
+        }
+
+        function closePlanModal() {
+            document.getElementById('plan-modal').classList.add('hidden');
+        }
+
+        async function savePlan() {
+            const id = document.getElementById('pm-id').value;
+            const features = {};
+            planFeatureKeys.forEach(k => {
+                features[k] = !!document.getElementById(`pm-f-${k}`)?.checked;
+            });
+            const payload = {
+                csrf_token: csrfToken,
+                action: id ? 'save_plan' : 'create_plan',
+                id: id ? Number(id) : undefined,
+                plan_slug: document.getElementById('pm-slug').value.trim(),
+                plan_name: document.getElementById('pm-name').value.trim(),
+                monthly_price: Number(document.getElementById('pm-mo').value),
+                annual_price: Number(document.getElementById('pm-ann').value),
+                max_flats: Number(document.getElementById('pm-flats').value),
+                max_guards: Number(document.getElementById('pm-guards').value),
+                max_gates: Number(document.getElementById('pm-gates').value),
+                is_active: document.getElementById('pm-active').checked ? 1 : 0,
+                features
+            };
+            const res = await fetch(appPath('/api/platform_admin.php'), { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+            const r = await res.json();
+            showToast(r.message || 'Saved', res.ok ? 'success' : 'error');
+            if (res.ok) {
+                closePlanModal();
+                loadPlatform();
+            }
         }
     </script>
 </body>

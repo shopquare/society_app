@@ -137,9 +137,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $flats = max(5, (int)($data['max_flats'] ?? 50));
             $guards = max(1, (int)($data['max_guards'] ?? 2));
             $gates = max(1, (int)($data['max_gates'] ?? 1));
-            $conn->prepare("UPDATE sms_subscription_plans SET plan_name=:pn, monthly_price=:mo, annual_price=:an, max_flats=:mf, max_guards=:mg, max_gates=:mt WHERE id=:id")
-                ->execute([':pn' => $name, ':mo' => $mo, ':an' => $ann, ':mf' => $flats, ':mg' => $guards, ':mt' => $gates, ':id' => $id]);
+            $isActive = isset($data['is_active']) ? ((int)$data['is_active'] ? 1 : 0) : 1;
+            if ($id <= 0 || $name === '') {
+                jsonError('Valid plan ID and plan name are required.', 400);
+            }
+
+            $features = $data['features'] ?? null;
+            if (is_array($features)) {
+                $allowedFlags = ['multi_gate', 'community_suite', 'financial_v2', 'service_directory', 'document_vault', 'whatsapp_alerts', 'api_access'];
+                $cleanFlags = [];
+                foreach ($allowedFlags as $fk) {
+                    $cleanFlags[$fk] = !empty($features[$fk]);
+                }
+                $featuresJson = json_encode($cleanFlags);
+                $conn->prepare("UPDATE sms_subscription_plans SET plan_name=:pn, monthly_price=:mo, annual_price=:an, max_flats=:mf, max_guards=:mg, max_gates=:mt, features_json=:fj, is_active=:ia WHERE id=:id")
+                    ->execute([':pn' => $name, ':mo' => $mo, ':an' => $ann, ':mf' => $flats, ':mg' => $guards, ':mt' => $gates, ':fj' => $featuresJson, ':ia' => $isActive, ':id' => $id]);
+            } else {
+                $conn->prepare("UPDATE sms_subscription_plans SET plan_name=:pn, monthly_price=:mo, annual_price=:an, max_flats=:mf, max_guards=:mg, max_gates=:mt, is_active=:ia WHERE id=:id")
+                    ->execute([':pn' => $name, ':mo' => $mo, ':an' => $ann, ':mf' => $flats, ':mg' => $guards, ':mt' => $gates, ':ia' => $isActive, ':id' => $id]);
+            }
+            logAudit($conn, 1, $actorId, 'platform_plan_updated', "Updated plan #{$id} ({$name})");
             jsonSuccess(['message' => 'Subscription tier parameters updated.']);
+        } elseif ($action === 'create_plan') {
+            $slug = strtolower(preg_replace('/[^a-z0-9_-]/', '', (string)($data['plan_slug'] ?? '')));
+            $name = trim((string)($data['plan_name'] ?? ''));
+            $mo = max(0, (float)($data['monthly_price'] ?? 0));
+            $ann = max(0, (float)($data['annual_price'] ?? 0));
+            $flats = max(5, (int)($data['max_flats'] ?? 50));
+            $guards = max(1, (int)($data['max_guards'] ?? 2));
+            $gates = max(1, (int)($data['max_gates'] ?? 1));
+            $isActive = isset($data['is_active']) ? ((int)$data['is_active'] ? 1 : 0) : 1;
+            if ($slug === '' || $name === '') {
+                jsonError('Plan slug and plan name are required.', 400);
+            }
+            $features = is_array($data['features'] ?? null) ? $data['features'] : [];
+            $allowedFlags = ['multi_gate', 'community_suite', 'financial_v2', 'service_directory', 'document_vault', 'whatsapp_alerts', 'api_access'];
+            $cleanFlags = [];
+            foreach ($allowedFlags as $fk) {
+                $cleanFlags[$fk] = !empty($features[$fk]);
+            }
+            $conn->prepare(
+                "INSERT INTO sms_subscription_plans (plan_slug, plan_name, monthly_price, annual_price, max_flats, max_guards, max_gates, features_json, is_active)
+                 VALUES (:ps, :pn, :mo, :an, :mf, :mg, :mt, :fj, :ia)"
+            )->execute([
+                ':ps' => $slug,
+                ':pn' => $name,
+                ':mo' => $mo,
+                ':an' => $ann,
+                ':mf' => $flats,
+                ':mg' => $guards,
+                ':mt' => $gates,
+                ':fj' => json_encode($cleanFlags),
+                ':ia' => $isActive,
+            ]);
+            logAudit($conn, 1, $actorId, 'platform_plan_created', "Created plan {$name} ({$slug})");
+            jsonSuccess(['message' => "Subscription plan '{$name}' created."], 201);
+        } elseif ($action === 'extend_trial') {
+            $sid = (int)($data['society_id'] ?? 0);
+            $days = max(1, min(90, (int)($data['days'] ?? 14)));
+            if ($sid <= 0) jsonError('Valid society ID required.', 400);
+            $conn->prepare("UPDATE sms_society_subscriptions SET expires_at = DATE_ADD(GREATEST(COALESCE(expires_at, NOW()), NOW()), INTERVAL :d1 DAY), grace_until = DATE_ADD(GREATEST(COALESCE(expires_at, NOW()), NOW()), INTERVAL :d2 DAY), status = 'Trial' WHERE society_id = :sid")
+                ->execute([':d1' => $days, ':d2' => $days + 7, ':sid' => $sid]);
+            $conn->prepare("UPDATE sms_societies SET status = 'Trial', trial_ends_at = DATE_ADD(GREATEST(COALESCE(trial_ends_at, NOW()), NOW()), INTERVAL :d DAY) WHERE id = :sid")
+                ->execute([':d' => $days, ':sid' => $sid]);
+            logAudit($conn, $sid, $actorId, 'platform_trial_extended', "Extended trial by {$days} days for society #{$sid}");
+            jsonSuccess(['message' => "Extended trial by {$days} days."]);
         } else {
             jsonError('Invalid platform action.', 400);
         }
