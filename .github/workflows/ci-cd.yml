@@ -270,7 +270,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleSecuregateDebug assembleSocietyhubDebug --no-daemon
+          ./gradlew assembleSecuregateDebug assembleSocietyhubDebug --no-daemon -Dorg.gradle.java.home="$JAVA_HOME"
 
       - name: Upload Debug APK Artifacts (dev branch)
         if: github.ref == 'refs/heads/dev'
@@ -306,7 +306,7 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
           chmod +x gradlew
-          ./gradlew assembleSecuregateRelease assembleSocietyhubRelease --no-daemon
+          ./gradlew assembleSecuregateRelease assembleSocietyhubRelease --no-daemon -Dorg.gradle.java.home="$JAVA_HOME"
           mkdir -p "$RUNNER_TEMP/apks"
           cp app/build/outputs/apk/securegate/release/*-release.apk "$RUNNER_TEMP/apks/SecureGate.apk"
           cp app/build/outputs/apk/societyhub/release/*-release.apk "$RUNNER_TEMP/apks/SocietyHub.apk"
