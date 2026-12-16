@@ -182,7 +182,7 @@ class MainActivity : ComponentActivity() {
         // 6. Render the Full-Screen Hybrid Web Portal
         setContent {
             SocietyPortalView(
-                url = "https://society.infy.click",
+                url = BuildConfig.BASE_URL,
                 onWebViewCreated = { wv ->
                     webView = wv
                     setupWebView(wv)

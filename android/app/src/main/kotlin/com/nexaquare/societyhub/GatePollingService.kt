@@ -53,7 +53,7 @@ class GatePollingService : Service() {
         private const val TAG = "GatePollingService"
         private const val CHANNEL_ID = "societyhub_background_service"
         private const val SERVICE_NOTIFICATION_ID = 8001
-        private const val BASE_URL = "https://society.infy.click"
+        private val BASE_URL: String = BuildConfig.BASE_URL
 
         fun start(context: Context) {
             val intent = Intent(context, GatePollingService::class.java)

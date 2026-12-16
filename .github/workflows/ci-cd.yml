@@ -1,18 +1,14 @@
-name: CI/CD Pipeline (Test & Deploy to InfinityFree)
+name: CI/CD Pipeline (Dev -> InfinityFree, Main -> Hostinger)
 
 permissions:
-  contents: write
+  contents: read
 
 on:
   push:
-    branches: [ main ]
+    branches: [ dev, main ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
-
-concurrency:
-  group: deploy-infinityfree
-  cancel-in-progress: false
 
 jobs:
   ci:
@@ -58,11 +54,112 @@ jobs:
       - name: Verify Composer autoloader
         run: php test.php
 
-  deploy:
-    name: Deploy to InfinityFree FTP (society.infy.click)
+  deploy-dev:
+    name: Deploy Dev to InfinityFree (society.infy.click)
     needs: ci
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-dev-infinityfree
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup PHP 8.2 for dev build
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo, pdo_mysql, openssl, curl, gd, mbstring, json
+          tools: composer:v2
+          coverage: none
+
+      - name: Cache Composer packages
+        uses: actions/cache@v5
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ runner.os }}-${{ hashFiles('**/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install production Composer dependencies (no-dev)
+        run: composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-progress
+
+      - name: Generate dev .env from GitHub Secrets
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          FCM_PROJECT_ID: ${{ secrets.FCM_PROJECT_ID }}
+          FCM_CLIENT_EMAIL: ${{ secrets.FCM_CLIENT_EMAIL }}
+          FCM_PRIVATE_KEY: ${{ secrets.FCM_PRIVATE_KEY }}
+        run: |
+          if [ -z "$DB_HOST" ] || [ -z "$DB_NAME" ] || [ -z "$DB_USER" ] || [ -z "$APP_KEY" ]; then
+            echo "ERROR: Missing required dev secrets (APP_KEY, DB_HOST, DB_NAME, DB_USER)."
+            exit 1
+          fi
+          printf "%s\n" \
+            "APP_ENV=staging" \
+            "APP_DEBUG=false" \
+            "APP_TIMEZONE=Asia/Kolkata" \
+            "APP_BASE_PATH=" \
+            "APP_URL=https://society.infy.click" \
+            "APP_KEY=${APP_KEY}" \
+            "" \
+            "DB_HOST=${DB_HOST}" \
+            "DB_NAME=${DB_NAME}" \
+            "DB_USER=${DB_USER}" \
+            "DB_PASS=${DB_PASS}" \
+            "" \
+            "VAPID_SUBJECT=${VAPID_SUBJECT}" \
+            "VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY}" \
+            "VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY}" \
+            "" \
+            "FCM_PROJECT_ID=${FCM_PROJECT_ID}" \
+            "FCM_CLIENT_EMAIL=${FCM_CLIENT_EMAIL}" \
+            "FCM_PRIVATE_KEY=${FCM_PRIVATE_KEY}" > .env
+
+      - name: Sync files to InfinityFree via FTP (preserving uploads)
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftp' }}
+          port: 21
+          timeout: 60000
+          server-dir: ${{ vars.FTP_SERVER_DIR || '/htdocs/' }}
+          local-dir: ./
+          dangerous-clean-slate: false
+          exclude: |
+            **/.git*
+            **/.github/**
+            **/docs/**
+            **/tests/**
+            **/.env.example
+            **/.env.*
+            **/uploads/**
+            **/android/**
+            **/apk/**
+            **/README.md
+            **/test.php
+
+  deploy-production:
+    name: Deploy Production to Hostinger (society.nexaquare.com)
+    needs: ci
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://society.nexaquare.com
+    concurrency:
+      group: deploy-prod-hostinger
+      cancel-in-progress: false
 
     steps:
       - name: Checkout repository
@@ -86,94 +183,166 @@ jobs:
       - name: Install production Composer dependencies (no-dev)
         run: composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-progress
 
-      - name: Generate production .env from GitHub Secrets
-        env:
-          APP_KEY: ${{ secrets.APP_KEY }}
-          DB_HOST: ${{ secrets.DB_HOST }}
-          DB_NAME: ${{ secrets.DB_NAME }}
-          DB_USER: ${{ secrets.DB_USER }}
-          DB_PASS: ${{ secrets.DB_PASS }}
-          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
-          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
-          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-          FCM_PROJECT_ID: ${{ secrets.FCM_PROJECT_ID }}
-          FCM_CLIENT_EMAIL: ${{ secrets.FCM_CLIENT_EMAIL }}
-          FCM_PRIVATE_KEY: ${{ secrets.FCM_PRIVATE_KEY }}
+      - name: Verify production deployment exclusions & .env protection
         run: |
-          if [ -z "$DB_HOST" ] || [ -z "$DB_NAME" ] || [ -z "$DB_USER" ] || [ -z "$APP_KEY" ]; then
-            echo "ERROR: Missing required production secrets (APP_KEY, DB_HOST, DB_NAME, DB_USER)."
+          echo "=== Production Deployment Safeguard Report ==="
+          echo "Target: ${{ vars.HOSTINGER_FTP_DIR || '/public_html/society_app/' }}"
+          echo "dangerous-clean-slate: false (remote files preserved)"
+          echo "Excluded persistent & dev paths:"
+          echo "  - .env and .env.* (managed directly on Hostinger)"
+          echo "  - uploads/** (ads, marketplace, private_docs, visitors)"
+          echo "  - .git*, .github/**, docs/**, tests/**, android/**, apk/**, README.md, test.php"
+          if [ -f .env ]; then
+            echo "ERROR: .env must not exist in production deployment workspace."
             exit 1
           fi
-          printf "%s\n" \
-            "APP_ENV=production" \
-            "APP_DEBUG=false" \
-            "APP_TIMEZONE=Asia/Kolkata" \
-            "APP_BASE_PATH=" \
-            "APP_URL=https://society.infy.click" \
-            "APP_KEY=${APP_KEY}" \
-            "" \
-            "DB_HOST=${DB_HOST}" \
-            "DB_NAME=${DB_NAME}" \
-            "DB_USER=${DB_USER}" \
-            "DB_PASS=${DB_PASS}" \
-            "" \
-            "VAPID_SUBJECT=${VAPID_SUBJECT}" \
-            "VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY}" \
-            "VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY}" \
-            "" \
-            "FCM_PROJECT_ID=${FCM_PROJECT_ID}" \
-            "FCM_CLIENT_EMAIL=${FCM_CLIENT_EMAIL}" \
-            "FCM_PRIVATE_KEY=${FCM_PRIVATE_KEY}" > .env
 
-      - name: Sync files to InfinityFree via FTP
+      - name: Validate Hostinger deployment secrets
+        env:
+          HOSTINGER_FTP_SERVER: ${{ secrets.HOSTINGER_FTP_SERVER }}
+          HOSTINGER_FTP_USERNAME: ${{ secrets.HOSTINGER_FTP_USERNAME }}
+          HOSTINGER_FTP_PASSWORD: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
+        run: |
+          if [ -z "$HOSTINGER_FTP_SERVER" ] || [ -z "$HOSTINGER_FTP_USERNAME" ] || [ -z "$HOSTINGER_FTP_PASSWORD" ]; then
+            echo "ERROR: Missing required Hostinger FTP secrets (HOSTINGER_FTP_SERVER, HOSTINGER_FTP_USERNAME, HOSTINGER_FTP_PASSWORD)."
+            exit 1
+          fi
+
+      - name: Sync application to Hostinger (preserving .env & uploads)
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ${{ vars.FTP_PROTOCOL || 'ftp' }}
-          port: 21
+          server: ${{ secrets.HOSTINGER_FTP_SERVER }}
+          username: ${{ secrets.HOSTINGER_FTP_USERNAME }}
+          password: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
+          protocol: ${{ vars.HOSTINGER_FTP_PROTOCOL || 'ftp' }}
+          port: ${{ vars.HOSTINGER_FTP_PORT || '21' }}
           timeout: 60000
-          server-dir: ${{ vars.FTP_SERVER_DIR || '/htdocs/' }}
+          server-dir: ${{ vars.HOSTINGER_FTP_DIR || '/public_html/society_app/' }}
           local-dir: ./
+          dangerous-clean-slate: false
           exclude: |
             **/.git*
             **/.github/**
             **/docs/**
             **/tests/**
+            **/.env
+            **/.env.*
             **/.env.example
             **/uploads/**
             **/android/**
-            **/apk/*.apk
+            **/apk/**
+            **/README.md
+            **/test.php
 
-      - name: Publish Android APK to GitHub Releases
-        uses: softprops/action-gh-release@v2
-        if: github.ref == 'refs/heads/main'
+  build-android:
+    name: Build Android APKs (SecureGate & SocietyHub)
+    needs: ci
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
         with:
-          tag_name: v2.0.0
-          name: "SecureGate Multi-Tenant SaaS Platform & Android App v2.0.0"
-          body: |
-            ### SecureGate Multi-Tenant SaaS Platform & Native Android App v2.0.0
-            - **Complete Multi-Tenant SaaS Architecture**: 5 subscription tiers (Free Community, Starter Society, Growth Complex, Premium Township, Enterprise Township), tenant isolation, subdomain routing, read-only grace periods.
-            - **Granular RBAC System**: Matrix permissions, custom roles, building & unit topology management.
-            - **Multi-Gate Terminal Management**: Shift handover logs, guard assignments, incident tracking.
-            - **Community Suite**: Interactive polls & secret elections, events calendar with RSVPs, lost & found, read-receipt notices, suggestions box, discussions forum, privacy-first directory.
-            - **Facility Booking Engine**: Row-locking double-booking prevention, quota caps, cancellation cutoffs, blocked maintenance windows.
-            - **Complete Financial Suite**: Automated monthly invoicing, late payment calculations, pure-PHP PDF ledger & receipt generation, accounting income/expense entries, vendor directory, transparent society finance view.
-            - **Local Services Directory**: 17 categorized verified services, customer ratings & reviews, 1-tap call/WhatsApp.
-            - **Unified Moderation Center & Compliance**: Global moderation queue, tenant move-in/out KYC lifecycle, daily staff passes & shift attendance, CSV/PDF audit logs.
-            - **Multi-Channel Notification Dispatcher**: Web Push, WhatsApp, SMS, Email adapters with fallback queue, emergency notification broadcasts, background Android polling.
-            - **Digital Society Office & Vault**: Zero-PII private document vault, HMAC-signed streaming URLs, online NOC/KYC issuance with dynamic PDF certificates.
-            - **Native Android App v2.0.0**: Kotlin + Jetpack Compose, versionCode 20, versionName "2.0.0", background notification polling, instant visitor decisions, heads-up gate alarms.
-            - **Test Suite**: 367 automated security and invariant unit tests passing (0 failures).
-          files: |
-            apk/SecureGate.apk
-            apk/SocietyHub.apk
-          token: ${{ secrets.GITHUB_TOKEN }}
-        continue-on-error: true
+          distribution: 'temurin'
+          java-version: '17'
 
-      - name: Post-deploy HTTP smoke check
-        continue-on-error: true
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/libs.versions.toml') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Build Debug APKs (dev branch)
+        if: github.ref == 'refs/heads/dev'
+        working-directory: android
         run: |
-          STATUS=$(curl -sS -o /dev/null -w "%{http_code}" https://society.infy.click/login || echo "000")
-          echo "HTTP status for https://society.infy.click/login -> $STATUS"
+          chmod +x gradlew
+          ./gradlew assembleSecuregateDebug assembleSocietyhubDebug --no-daemon
+
+      - name: Upload Debug APK Artifacts (dev branch)
+        if: github.ref == 'refs/heads/dev'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apks
+          path: |
+            android/app/build/outputs/apk/securegate/debug/*.apk
+            android/app/build/outputs/apk/societyhub/debug/*.apk
+
+      - name: Validate Android Release Signing Secrets (main branch)
+        if: github.ref == 'refs/heads/main'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "ERROR: Missing Android release signing secrets. Refusing to publish unsigned release APKs."
+            exit 1
+          fi
+
+      - name: Build Signed Release APKs (main branch)
+        if: github.ref == 'refs/heads/main'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          chmod +x gradlew
+          ./gradlew assembleSecuregateRelease assembleSocietyhubRelease --no-daemon
+          mkdir -p "$RUNNER_TEMP/apks"
+          cp app/build/outputs/apk/securegate/release/*-release.apk "$RUNNER_TEMP/apks/SecureGate.apk"
+          cp app/build/outputs/apk/societyhub/release/*-release.apk "$RUNNER_TEMP/apks/SocietyHub.apk"
+
+      - name: Clean up temporary keystore
+        if: always() && github.ref == 'refs/heads/main'
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Upload Signed Release APKs (main branch)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-apks
+          path: |
+            ${{ runner.temp }}/apks/SecureGate.apk
+            ${{ runner.temp }}/apks/SocietyHub.apk
+
+  health-check-dev:
+    name: Health Check (InfinityFree Dev)
+    needs: deploy-dev
+    if: success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify https://society.infy.click/api/health.php
+        run: |
+          STATUS=$(curl -sS -o /tmp/health.json -w "%{http_code}" https://society.infy.click/api/health.php || echo "000")
+          echo "HTTP status -> $STATUS"
+          cat /tmp/health.json || true
+          [ "$STATUS" = "200" ]
+
+  health-check-prod:
+    name: Health Check (Hostinger Production)
+    needs: deploy-production
+    if: success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify https://society.nexaquare.com/api/health.php
+        run: |
+          STATUS=$(curl -sS -o /tmp/health.json -w "%{http_code}" https://society.nexaquare.com/api/health.php || echo "000")
+          echo "HTTP status -> $STATUS"
+          cat /tmp/health.json || true
+          [ "$STATUS" = "200" ]

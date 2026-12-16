@@ -16,10 +16,46 @@ android {
     versionName = "2.0.0"
   }
 
+  signingConfigs {
+    create("release") {
+      val ksFile = System.getenv("ANDROID_KEYSTORE_FILE")
+      val ksPass = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+      val kAlias = System.getenv("ANDROID_KEY_ALIAS")
+      val kPass = System.getenv("ANDROID_KEY_PASSWORD")
+      if (!ksFile.isNullOrBlank() && !ksPass.isNullOrBlank() && !kAlias.isNullOrBlank() && !kPass.isNullOrBlank()) {
+        storeFile = file(ksFile)
+        storePassword = ksPass
+        keyAlias = kAlias
+        keyPassword = kPass
+      }
+    }
+  }
+
   buildTypes {
     release {
+      val relSigning = signingConfigs.findByName("release")
+      if (relSigning?.storeFile != null) {
+        signingConfig = relSigning
+      }
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+  }
+
+  flavorDimensions += "env"
+  productFlavors {
+    create("securegate") {
+      dimension = "env"
+      applicationId = "com.nexaquare.societyhub"
+      buildConfigField("String", "BASE_URL", "\"https://society.nexaquare.com\"")
+      resValue("string", "app_name", "SecureGate")
+    }
+    create("societyhub") {
+      dimension = "env"
+      applicationId = "com.nexaquare.societyhub"
+      applicationIdSuffix = ".infy"
+      buildConfigField("String", "BASE_URL", "\"https://society.infy.click\"")
+      resValue("string", "app_name", "SocietyHub")
     }
   }
   compileOptions {
@@ -29,7 +65,8 @@ android {
   buildFeatures {
     compose = true
     aidl = false
-    buildConfig = false
+    buildConfig = true
+    resValues = true
     shaders = false
   }
 

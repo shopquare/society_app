@@ -42,7 +42,7 @@ object GateAlertManager {
     private const val TAG = "GateAlertManager"
     const val CHANNEL_ID = "societyhub_gate_alerts_v2"
     const val NOTIFICATION_ID = 9001
-    const val BASE_URL = "https://society.infy.click"
+    val BASE_URL: String = BuildConfig.BASE_URL
 
     private var mediaPlayer: MediaPlayer? = null
     private var toneGenerator: ToneGenerator? = null
