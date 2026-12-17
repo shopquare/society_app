@@ -67,28 +67,50 @@ function hasSocietyFeature(PDO $conn, int $societyId, string $featureKey): bool 
 }
 
 /**
+ * Requires a subscription plan feature flag; terminates with HTTP 403 JSON error if disabled.
+ */
+function requireSocietyFeature(PDO $conn, int $societyId, string $featureKey, string $featureLabel): void {
+    $ctx = getSocietySubscriptionContext($conn, $societyId);
+    if ($ctx['status'] === 'Expired' || (($ctx['is_writable'] ?? true) === false)) {
+        jsonError("Your {$ctx['plan_name']} subscription has expired. Please renew or upgrade your plan to access {$featureLabel}.", 403);
+    }
+    if (empty($ctx['features'][$featureKey])) {
+        jsonError("{$featureLabel} is not included in your {$ctx['plan_name']} plan. Please upgrade your plan to unlock this feature.", 403);
+    }
+}
+
+/**
  * Verifies society quota before adding flats, guards, or gates.
  */
 function canSocietyAddEntity(PDO $conn, int $societyId, string $entityType): array {
     $ctx = getSocietySubscriptionContext($conn, $societyId);
     if (!$ctx['is_writable']) {
-        return ['allowed' => false, 'message' => 'Society subscription expired beyond grace period. Existing data is preserved in read-only mode; renew plan to create new records.'];
+        return ['allowed' => false, 'message' => 'Society subscription expired beyond grace period. Existing data is preserved in read-only mode; renew or upgrade your plan to create new records.'];
     }
 
     if ($entityType === 'flats') {
-        $curr = (int)$conn->query("SELECT COUNT(*) FROM sms_units WHERE society_id = {$societyId}")->fetchColumn();
+        $st = $conn->prepare("SELECT COUNT(*) FROM sms_units WHERE society_id = :sid");
+        $st->execute([':sid' => $societyId]);
+        $curr = (int)$st->fetchColumn();
         if ($curr >= $ctx['max_flats']) {
-            return ['allowed' => false, 'message' => "Flat limit ({$ctx['max_flats']}) reached on {$ctx['plan_name']} plan. Upgrade plan to add more flats."];
+            return ['allowed' => false, 'message' => "Flat limit ({$ctx['max_flats']}) reached on {$ctx['plan_name']} plan. Please upgrade your plan to add more flats."];
         }
     } elseif ($entityType === 'guards') {
-        $curr = (int)$conn->query("SELECT COUNT(*) FROM sms_users WHERE society_id = {$societyId} AND role_id = 4 AND status = 'active'")->fetchColumn();
+        $st = $conn->prepare("SELECT COUNT(*) FROM sms_users WHERE society_id = :sid AND role_id = 4 AND status = 'active'");
+        $st->execute([':sid' => $societyId]);
+        $curr = (int)$st->fetchColumn();
         if ($curr >= $ctx['max_guards']) {
-            return ['allowed' => false, 'message' => "Guard quota ({$ctx['max_guards']}) reached on {$ctx['plan_name']} plan."];
+            return ['allowed' => false, 'message' => "Guard quota ({$ctx['max_guards']}) reached on {$ctx['plan_name']} plan. Please upgrade your plan to add more guards."];
         }
     } elseif ($entityType === 'gates') {
-        $curr = (int)$conn->query("SELECT COUNT(*) FROM sms_gates WHERE society_id = {$societyId} AND is_active = 1")->fetchColumn();
+        $st = $conn->prepare("SELECT COUNT(*) FROM sms_gates WHERE society_id = :sid AND is_active = 1");
+        $st->execute([':sid' => $societyId]);
+        $curr = (int)$st->fetchColumn();
+        if ($curr >= 1 && empty($ctx['features']['multi_gate'])) {
+            return ['allowed' => false, 'message' => "Multi-gate is not enabled on your {$ctx['plan_name']} plan (limit: 1 gate). Please upgrade your plan to add more gates."];
+        }
         if ($curr >= $ctx['max_gates']) {
-            return ['allowed' => false, 'message' => "Active gate limit ({$ctx['max_gates']}) reached on {$ctx['plan_name']} plan."];
+            return ['allowed' => false, 'message' => "Active gate limit ({$ctx['max_gates']}) reached on {$ctx['plan_name']} plan. Please upgrade your plan to add more gates."];
         }
     }
 

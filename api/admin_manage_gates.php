@@ -5,6 +5,7 @@
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/audit_logger.php';
 require_once __DIR__ . '/../includes/notification_service.php';
+require_once __DIR__ . '/../includes/saas_guard.php';
 
 initApi(['GET', 'POST']);
 requireApiPermission('gates.view');
@@ -208,12 +209,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($id > 0) {
+                if ($isActive === 1) {
+                    $wasSt = $conn->prepare("SELECT is_active FROM sms_gates WHERE id = :id AND society_id = :sid LIMIT 1");
+                    $wasSt->execute([':id' => $id, ':sid' => $societyId]);
+                    $wasActive = (int)$wasSt->fetchColumn();
+                    if ($wasActive !== 1) {
+                        $quota = canSocietyAddEntity($conn, $societyId, 'gates');
+                        if (!$quota['allowed']) {
+                            jsonError($quota['message'], 403);
+                        }
+                    }
+                }
                 $stmt = $conn->prepare(
                     "UPDATE sms_gates SET gate_name = :name, gate_type = :type, building_id = :bid, open_time = :ot, close_time = :ct, is_active = :act
                      WHERE id = :id AND society_id = :sid"
                 );
                 $stmt->execute([':name' => $name, ':type' => $type, ':bid' => $buildingId, ':ot' => $openTime, ':ct' => $closeTime, ':act' => $isActive, ':id' => $id, ':sid' => $societyId]);
             } else {
+                if ($isActive === 1) {
+                    $quota = canSocietyAddEntity($conn, $societyId, 'gates');
+                    if (!$quota['allowed']) {
+                        jsonError($quota['message'], 403);
+                    }
+                }
                 $stmt = $conn->prepare(
                     "INSERT INTO sms_gates (society_id, gate_name, gate_type, building_id, open_time, close_time, is_active)
                      VALUES (:sid, :name, :type, :bid, :ot, :ct, :act)"

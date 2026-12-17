@@ -4,12 +4,16 @@
 
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/audit_logger.php';
+require_once __DIR__ . '/../includes/saas_guard.php';
 
 initApi(['GET', 'POST']);
 requireApiPermission('services.view');
 
 $societyId = (int)$_SESSION['society_id'];
 $actorId = (int)$_SESSION['user_id'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireSocietyFeature($conn, $societyId, 'service_directory', 'Local Service Directory');
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     try {

@@ -7,12 +7,14 @@ require_once __DIR__ . '/../includes/finance_helper.php';
 require_once __DIR__ . '/../includes/pdf_generator.php';
 require_once __DIR__ . '/../includes/audit_logger.php';
 require_once __DIR__ . '/../includes/notification_service.php';
+require_once __DIR__ . '/../includes/saas_guard.php';
 
 initApi(['GET', 'POST']);
 requireApiPermission('finance.view');
 
 $societyId = (int)$_SESSION['society_id'];
 $actorId = (int)$_SESSION['user_id'];
+requireSocietyFeature($conn, $societyId, 'financial_v2', 'Financial Suite v2');
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $export = trim((string)($_GET['export'] ?? ''));

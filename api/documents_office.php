@@ -7,6 +7,7 @@ require_once __DIR__ . '/../includes/upload_helper.php';
 require_once __DIR__ . '/../includes/pdf_generator.php';
 require_once __DIR__ . '/../includes/audit_logger.php';
 require_once __DIR__ . '/../includes/notification_service.php';
+require_once __DIR__ . '/../includes/saas_guard.php';
 
 initApi(['GET', 'POST']);
 requireApiAuth([1, 2, 3]);
@@ -14,6 +15,7 @@ requireApiAuth([1, 2, 3]);
 $societyId = (int)$_SESSION['society_id'];
 $userId = (int)$_SESSION['user_id'];
 $isDocAdmin = hasPermission('documents.manage');
+requireSocietyFeature($conn, $societyId, 'document_vault', 'Digital Office & Document Vault');
 
 function buildDocStreamUrl(int $docId, int $userId): string {
     $exp = time() + 1800; // 30-min signed token

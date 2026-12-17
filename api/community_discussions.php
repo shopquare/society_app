@@ -5,6 +5,7 @@
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/audit_logger.php';
 require_once __DIR__ . '/../includes/notification_service.php';
+require_once __DIR__ . '/../includes/saas_guard.php';
 
 initApi(['GET', 'POST']);
 requireApiAuth([1, 2, 3]);
@@ -12,6 +13,9 @@ requireApiAuth([1, 2, 3]);
 $societyId = (int)$_SESSION['society_id'];
 $userId = (int)$_SESSION['user_id'];
 $isAdmin = hasPermission('community.moderate');
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireSocietyFeature($conn, $societyId, 'community_suite', 'Community Suite');
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $cat = trim((string)($_GET['category'] ?? ''));

@@ -2,6 +2,7 @@
 // /society_app/api/admin_create_guard.php
 
 require_once __DIR__ . '/../includes/api_bootstrap.php';
+require_once __DIR__ . '/../includes/saas_guard.php';
 
 initApi(['POST']);
 requireApiPermission('guards.manage');
@@ -23,6 +24,11 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
 }
 
 try {
+    $quota = canSocietyAddEntity($conn, (int)$_SESSION['society_id'], 'guards');
+    if (!$quota['allowed']) {
+        jsonError($quota['message'], 403);
+    }
+
     $checkStmt = $conn->prepare('SELECT id FROM sms_users WHERE email = :email LIMIT 1');
     $checkStmt->execute([':email' => $email]);
     if ($checkStmt->fetch()) {

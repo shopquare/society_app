@@ -4,6 +4,7 @@
 
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/audit_logger.php';
+require_once __DIR__ . '/../includes/saas_guard.php';
 
 initApi(['GET', 'POST']);
 requireApiPermission('buildings.manage');
@@ -76,6 +77,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
                 $stmt->execute([':name' => $name, ':code' => $code, ':floors' => $floors, ':active' => $isActive, ':id' => $id, ':sid' => $societyId]);
             } else {
+                $quota = canSocietyAddEntity($conn, $societyId, 'flats');
+                if (!$quota['allowed']) {
+                    jsonError($quota['message'], 403);
+                }
+
                 $stmt = $conn->prepare(
                     "INSERT INTO sms_buildings (society_id, building_name, building_code, total_floors, is_active)
                      VALUES (:sid, :name, :code, :floors, :active)"
@@ -137,6 +143,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':ft' => $flatType, ':area' => $areaSqft, ':st' => $status, ':id' => $id, ':sid' => $societyId
                 ]);
             } else {
+                $quota = canSocietyAddEntity($conn, $societyId, 'flats');
+                if (!$quota['allowed']) {
+                    jsonError($quota['message'], 403);
+                }
+
                 $stmt = $conn->prepare(
                     "INSERT INTO sms_units (society_id, building_id, unit_number, floor_number, flat_type, area_sqft, status)
                      VALUES (:sid, :bid, :num, :flr, :ft, :area, :st)"
