@@ -80,6 +80,30 @@ function requireSocietyFeature(PDO $conn, int $societyId, string $featureKey, st
 }
 
 /**
+ * Renders an Upgrade Plan lock card in UI pages when a feature flag is disabled.
+ * Returns true if blocked (caller should close </main></body></html> and exit).
+ */
+function renderPlanUpgradeGateIfLocked(PDO $conn, int $societyId, string $featureKey, string $featureLabel): bool {
+    $ctx = getSocietySubscriptionContext($conn, $societyId);
+    $isExpired = ($ctx['status'] === 'Expired' || (($ctx['is_writable'] ?? true) === false));
+    $isMissing = empty($ctx['features'][$featureKey]);
+    if (!$isExpired && !$isMissing) {
+        return false;
+    }
+    $planName = htmlspecialchars((string)$ctx['plan_name'], ENT_QUOTES, 'UTF-8');
+    $label = htmlspecialchars($featureLabel, ENT_QUOTES, 'UTF-8');
+    $msg = $isExpired
+        ? "Your <strong>{$planName}</strong> subscription has expired. Renew or upgrade your plan to unlock <strong>{$label}</strong>."
+        : "<strong>{$label}</strong> is not included in your current <strong>{$planName}</strong> plan. Please upgrade to <strong>Standard Society</strong> or higher.";
+    echo '<div class="max-w-xl mx-auto my-12 bg-white rounded-2xl border border-amber-200 shadow-sm p-8 text-center space-y-4">';
+    echo '<div class="w-12 h-12 mx-auto rounded-full bg-amber-100 text-amber-800 flex items-center justify-center text-xl font-bold">🔒</div>';
+    echo "<h2 class=\"text-xl font-bold text-slate-900 font-serif\">Upgrade Required: {$label}</h2>";
+    echo "<p class=\"text-sm text-slate-600\">{$msg}</p>";
+    echo '</div>';
+    return true;
+}
+
+/**
  * Verifies society quota before adding flats, guards, or gates.
  */
 function canSocietyAddEntity(PDO $conn, int $societyId, string $entityType): array {

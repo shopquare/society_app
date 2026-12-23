@@ -1,6 +1,7 @@
 <?php
 // modules/admin/documents.php
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../includes/saas_guard.php';
 requirePermission('documents.manage');
 $csrfToken = generateCsrfToken();
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
@@ -23,6 +24,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 <body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
     <?php $activeTab = 'documents'; require_once __DIR__ . '/navbar.php'; ?>
     <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <?php if (renderPlanUpgradeGateIfLocked($conn, (int)$_SESSION['society_id'], 'document_vault', 'Digital Society Office & Document Vault')): ?>
+    </main>
+</body>
+</html>
+        <?php exit(); endif; ?>
         <input type="hidden" id="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
         <div>
             <h1 class="text-2xl font-bold text-slate-900 font-serif">Digital Society Office &amp; Document Vault</h1>

@@ -1,6 +1,7 @@
 <?php
 // modules/resident/documents.php
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../includes/saas_guard.php';
 requireLogin();
 if (!hasRole([1, 2, 3])) {
     header('Location: ' . appBasePath() . '/login');
@@ -28,6 +29,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
     <?php $resActivePage = 'documents'; $resPageTitle = 'Digital Society Office & Vault'; require_once __DIR__ . '/navbar.php'; ?>
 
     <main id="main-content" class="flex-grow max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <?php if (renderPlanUpgradeGateIfLocked($conn, (int)$_SESSION['society_id'], 'document_vault', 'Digital Document Vault & NOC Requests')): ?>
+    </main>
+</body>
+</html>
+        <?php exit(); endif; ?>
         <div>
             <h1 class="text-2xl font-bold text-slate-900 font-serif">Digital Society Office &amp; Private Vault</h1>
             <p class="text-sm text-slate-500 mt-1">Request official NOCs, store flat KYC documents privately, and access society circulars.</p>
