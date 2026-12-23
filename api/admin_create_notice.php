@@ -6,6 +6,7 @@ require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/upload_helper.php';
 require_once __DIR__ . '/../includes/audit_logger.php';
 require_once __DIR__ . '/../includes/notification_service.php';
+require_once __DIR__ . '/../includes/saas_guard.php';
 
 initApi(['POST']);
 requireApiPermission('notices.manage');
@@ -15,6 +16,7 @@ requireValidCsrfToken($data['csrf_token'] ?? '');
 
 $societyId = (int)$_SESSION['society_id'];
 $userId = (int)$_SESSION['user_id'];
+requireSocietyFeature($conn, $societyId, 'community_suite', 'Community Suite & Notice Board');
 $action = trim((string)($data['action'] ?? 'create'));
 
 try {

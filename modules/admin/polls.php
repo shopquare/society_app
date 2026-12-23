@@ -1,6 +1,7 @@
 <?php
 // modules/admin/polls.php
 if (!isset($_SESSION['logged_in'])) { header('Location: ' . appBasePath() . '/login'); exit(); }
+require_once __DIR__ . '/../../includes/saas_guard.php';
 requirePermission('polls.manage');
 $csrfToken = generateCsrfToken();
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
@@ -17,6 +18,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 <body class="bg-slate-50 text-slate-800 antialiased font-sans flex flex-col min-h-screen">
 <?php $activeTab = 'polls'; require_once __DIR__ . '/navbar.php'; ?>
 <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <?php if (renderPlanUpgradeGateIfLocked($conn, (int)$_SESSION['society_id'], 'community_suite', 'Community Suite & Polls')): ?>
+</main>
+</body>
+</html>
+    <?php exit(); endif; ?>
     <form onsubmit="event.preventDefault(); createPoll();" class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-3 text-xs h-fit">
         <h2 class="text-lg font-bold font-serif text-slate-900">Create Poll / Society Election</h2>
         <input type="text" id="p_title" required placeholder="Poll Question / Election Title *" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
