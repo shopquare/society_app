@@ -2,6 +2,8 @@
 // includes/notification_service.php
 // Centralized Multi-Channel Notification Dispatcher with Priority & Idempotency Rules
 
+require_once __DIR__ . '/saas_guard.php';
+
 /**
  * Categories that must NEVER be suppressed by user marketing opt-outs.
  */
@@ -127,6 +129,14 @@ function dispatchNotification(PDO $conn, array $payload): array {
             $dispatched++;
 
             foreach ($channels as $chan) {
+                if ($chan === 'whatsapp' && $societyId !== null && !hasSocietyFeature($conn, (int)$societyId, 'whatsapp_alerts')) {
+                    $insDeliv->execute([
+                        ':nid' => $notifId, ':sid' => $societyId, ':uid' => $uid, ':chan' => $chan,
+                        ':prio' => $priority, ':st' => 'Skipped', ':att' => 0, ':resp' => 'WhatsApp alerts require Standard Society plan or higher',
+                        ':sched' => null, ':sent' => null
+                    ]);
+                    continue;
+                }
                 $chanEnabled = true;
                 if (!$isNonSuppressible) {
                     if ($chan === 'in_app' && !(int)$prefs['in_app_enabled']) $chanEnabled = false;

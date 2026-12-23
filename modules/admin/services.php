@@ -1,6 +1,7 @@
 <?php
 // modules/admin/services.php
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../includes/saas_guard.php';
 requirePermission('services.view');
 $csrfToken = generateCsrfToken();
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
@@ -23,6 +24,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 <body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
     <?php $activeTab = 'services'; require_once __DIR__ . '/navbar.php'; ?>
     <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        <?php if (renderPlanUpgradeGateIfLocked($conn, (int)$_SESSION['society_id'], 'service_directory', 'Local Service Directory')): ?>
+    </main>
+</body>
+</html>
+        <?php exit(); endif; ?>
         <input type="hidden" id="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>

@@ -1,6 +1,7 @@
 <?php
 // modules/resident/services.php
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../includes/saas_guard.php';
 requireLogin();
 if (!hasRole([1, 2, 3])) {
     header('Location: ' . appBasePath() . '/login');
@@ -33,6 +34,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
     ?>
 
     <main id="main-content" class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <?php if (renderPlanUpgradeGateIfLocked($conn, (int)$_SESSION['society_id'], 'service_directory', 'Local Service Directory')): ?>
+    </main>
+</body>
+</html>
+        <?php exit(); endif; ?>
         <input type="hidden" id="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
         <div>
             <h1 class="text-2xl font-bold text-slate-900 font-serif">Verified Local Services &amp; Essentials</h1>
