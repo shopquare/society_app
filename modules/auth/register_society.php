@@ -24,7 +24,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         <div class="bg-brand-900 px-6 py-6 sm:px-8 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
                 <h1 class="text-xl sm:text-2xl font-bold font-serif tracking-wide">Onboard Your Housing Society</h1>
-                <p class="text-xs sm:text-sm text-brand-100 mt-1">Launch an isolated SecureGate workspace with a 14-day free trial.</p>
+                <p class="text-xs sm:text-sm text-brand-100 mt-1">Launch an isolated SecureGate workspace for your housing society.</p>
             </div>
             <a href="<?php echo $base; ?>/login" class="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition shrink-0">← Back to Login</a>
         </div>
@@ -60,7 +60,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     <label for="rs-plan" class="block font-medium text-slate-700 mb-1">Select Subscription Tier *</label>
                     <select id="rs-plan" onchange="updatePaidPlanOptions()" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-900/20 focus:border-brand-900"></select>
                 </div>
-                <div id="rs-paid-options" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <div id="rs-paid-options" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-3.5 rounded-xl border border-slate-200 items-center">
                     <div>
                         <label for="rs-cycle" class="block font-medium text-slate-700 mb-1">Billing Cycle</label>
                         <select id="rs-cycle" onchange="updatePaidPlanOptions()" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
@@ -68,12 +68,8 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                             <option value="Annual">Annual</option>
                         </select>
                     </div>
-                    <div>
-                        <label for="rs-pay-mode" class="block font-medium text-slate-700 mb-1">Activation Option</label>
-                        <select id="rs-pay-mode" onchange="updatePaidPlanOptions()" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
-                            <option value="trial">Start 14-Day Free Trial</option>
-                            <option value="razorpay" id="rs-opt-rzp">Pay Now with Razorpay (Instant Active)</option>
-                        </select>
+                    <div id="rs-rzp-note" class="text-xs text-slate-600 font-medium">
+                        Instant activation via Razorpay (UPI / Card / NetBanking).
                     </div>
                 </div>
 
@@ -117,25 +113,28 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             const plan = signupPlans.find(p => Number(p.id) === planId);
             const box = document.getElementById('rs-paid-options');
             const btn = document.getElementById('rs-btn');
-            const rzpOpt = document.getElementById('rs-opt-rzp');
-            const modeEl = document.getElementById('rs-pay-mode');
+            const note = document.getElementById('rs-rzp-note');
             const cycle = document.getElementById('rs-cycle').value;
 
             if (!plan || parseFloat(plan.monthly_price) <= 0) {
                 box.classList.add('hidden');
-                btn.innerText = 'Launch Society Workspace →';
+                btn.disabled = false;
+                btn.innerText = 'Launch Free Workspace →';
                 return;
             }
             box.classList.remove('hidden');
-            rzpOpt.disabled = !platformRzpConfigured;
-            rzpOpt.textContent = platformRzpConfigured ? 'Pay Now with Razorpay (Instant Active)' : 'Pay Now with Razorpay (Configure in .env)';
-            if (!platformRzpConfigured && modeEl.value === 'razorpay') {
-                modeEl.value = 'trial';
-            }
             const price = cycle === 'Annual' ? parseFloat(plan.annual_price) : parseFloat(plan.monthly_price);
-            btn.innerText = (modeEl.value === 'razorpay' && platformRzpConfigured)
-                ? `Pay ₹${price.toFixed(0)} & Launch Workspace →`
-                : 'Launch 14-Day Free Trial →';
+            if (platformRzpConfigured) {
+                note.textContent = 'Instant activation via Razorpay (UPI / Card / NetBanking).';
+                note.className = 'text-xs text-emerald-700 font-medium';
+                btn.disabled = false;
+                btn.innerText = `Pay ₹${price.toFixed(0)} & Launch Workspace →`;
+            } else {
+                note.textContent = 'Razorpay keys not configured in server .env. Select Free Community or configure RAZORPAY_KEY_ID.';
+                note.className = 'text-xs text-rose-700 font-medium';
+                btn.disabled = true;
+                btn.innerText = 'Razorpay Payment Required for Paid Plans';
+            }
         }
 
         document.addEventListener('DOMContentLoaded', async () => {
@@ -190,7 +189,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 zip_code: document.getElementById('rs-zip').value.trim(),
                 plan_id: document.getElementById('rs-plan').value,
                 billing_cycle: document.getElementById('rs-cycle').value,
-                payment_mode: document.getElementById('rs-pay-mode').value,
+                payment_mode: 'razorpay',
                 first_name: document.getElementById('rs-fname').value.trim(),
                 last_name: document.getElementById('rs-lname').value.trim(),
                 email: document.getElementById('rs-email').value.trim(),
@@ -200,8 +199,12 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 
             try {
                 const plan = signupPlans.find(p => Number(p.id) === Number(basePayload.plan_id));
-                const isPaidRzp = basePayload.payment_mode === 'razorpay' && plan && parseFloat(plan.monthly_price) > 0 && platformRzpConfigured && typeof Razorpay === 'function';
-                if (isPaidRzp) {
+                const isPaidPlan = plan && parseFloat(plan.monthly_price) > 0;
+                if (isPaidPlan) {
+                    if (!platformRzpConfigured || typeof Razorpay !== 'function') {
+                        showToast('Razorpay payment is required for paid plans.', 'error');
+                        return;
+                    }
                     const ordRes = await fetch(appPath('/api/register_society.php'), {
                         method: 'POST', headers: {'Content-Type': 'application/json'},
                         body: JSON.stringify({ ...basePayload, action: 'create_signup_order' })
