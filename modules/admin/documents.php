@@ -55,7 +55,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                         <label class="block text-xs text-slate-500 mb-1">PDF or Image Scan (Max 10 MB)</label>
                         <input type="file" id="doc-file" accept=".pdf,image/png,image/jpeg,image/webp" required class="w-full text-xs">
                     </div>
-                    <button type="submit" class="w-full py-2.5 bg-brand-900 text-white font-semibold rounded-lg cursor-pointer">🔒 Upload to Private Vault</button>
+                    <button type="submit" id="doc-upload-btn" class="w-full py-2.5 bg-brand-900 text-white font-semibold rounded-lg cursor-pointer">🔒 Upload to Private Vault</button>
                 </form>
             </div>
 
@@ -88,9 +88,15 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         }
 
         async function loadOffice() {
-            const res = await fetch(appPath('/api/documents_office.php'));
-            const r = await res.json();
-            if (!res.ok || r.status !== 'success') return;
+            try {
+                const res = await fetch(appPath('/api/documents_office.php'));
+                const raw = await res.text();
+                let r = {};
+                try { r = JSON.parse(raw); } catch (_) {}
+                if (!res.ok || r.status !== 'success') {
+                    showToast(r.message || `Unable to load Document Vault (HTTP ${res.status}).`, 'error');
+                    return;
+                }
             const d = r.data || r;
 
             const reqs = d.requests || [];
@@ -122,17 +128,53 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     <div><div class="font-bold text-slate-900">${escapeHtml(d.title)}</div><div class="text-xs text-slate-500">${escapeHtml(d.category)} • <span class="font-semibold">${escapeHtml(d.visibility)}</span></div></div>
                     <a href="${escapeHtml(d.stream_url)}" target="_blank" class="px-3 py-1 text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg">Open</a>
                 </div>`).join('') : '<p class="text-slate-400">No documents in vault yet.</p>';
+            } catch (e) {
+                showToast('Network error loading Document Vault.', 'error');
+            }
         }
 
         async function uploadVaultDoc() {
-            const b64 = await readFileBase64(document.getElementById('doc-file'));
-            const res = await fetch(appPath('/api/documents_office.php'), {
-                method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ csrf_token: csrfToken, action: 'upload_document', title: document.getElementById('doc-title').value.trim(), category: document.getElementById('doc-cat').value, visibility: document.getElementById('doc-vis').value, file_base64: b64 })
-            });
-            const r = await res.json();
-            showToast(r.message || 'Uploaded', res.ok ? 'success' : 'error');
-            if (res.ok) { document.getElementById('doc-title').value = ''; document.getElementById('doc-file').value = ''; loadOffice(); }
+            const title = document.getElementById('doc-title').value.trim();
+            const fileInput = document.getElementById('doc-file');
+            const file = fileInput.files && fileInput.files[0];
+            if (!title) { showToast('Please enter a document title.', 'error'); return; }
+            if (!file) { showToast('Please select a PDF or image file to upload.', 'error'); return; }
+            const maxBytes = 10 * 1024 * 1024;
+            if (file.size > maxBytes) {
+                showToast(`File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Maximum allowed size is 10 MB.`, 'error');
+                return;
+            }
+            const allowedTypes = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
+            if (file.type && !allowedTypes.includes(file.type)) {
+                showToast('Unsupported file type. Please upload a PDF, PNG, JPEG, or WebP file.', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('doc-upload-btn');
+            if (btn) { btn.disabled = true; btn.innerText = 'Uploading...'; }
+            try {
+                const b64 = await readFileBase64(fileInput);
+                const res = await fetch(appPath('/api/documents_office.php'), {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ csrf_token: csrfToken, action: 'upload_document', title, category: document.getElementById('doc-cat').value, visibility: document.getElementById('doc-vis').value, file_base64: b64 })
+                });
+                const raw = await res.text();
+                let r = {};
+                try { r = JSON.parse(raw); } catch (_) {}
+                if (!res.ok || r.status !== 'success') {
+                    const fallback = res.status === 413 ? 'File exceeds server upload size limit (max 10 MB).' : `Upload failed (HTTP ${res.status}).`;
+                    showToast(r.message || fallback, 'error');
+                    return;
+                }
+                showToast(r.message || 'Document uploaded cleanly!', 'success');
+                document.getElementById('doc-title').value = '';
+                fileInput.value = '';
+                loadOffice();
+            } catch (e) {
+                showToast('Unable to upload document. Please check file size (max 10 MB) and connection.', 'error');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = '🔒 Upload to Private Vault'; }
+            }
         }
 
         async function procReq(reqId, status, autoIssuePdf) {
