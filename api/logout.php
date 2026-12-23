@@ -8,6 +8,11 @@ require_once __DIR__ . '/../includes/csrf.php';
 startSecureSession();
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    if (empty($_SESSION['logged_in'])) {
+        logoutUser();
+        header('Location: ' . appBasePath() . '/login');
+        exit();
+    }
     $token = $_POST['csrf_token'] ?? '';
     if (!verifyCsrfToken($token)) {
         $raw = file_get_contents('php://input');
