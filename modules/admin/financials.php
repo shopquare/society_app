@@ -2,6 +2,7 @@
 // /society_app/modules/admin/financials.php
 
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../includes/saas_guard.php';
 
 if (!isset($_SESSION['logged_in']) || !hasRole([1, 2])) {
     header('Location: ' . appBasePath() . '/login');
@@ -50,6 +51,11 @@ try {
     ?>
 
     <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        <?php if (renderPlanUpgradeGateIfLocked($conn, (int)$_SESSION['society_id'], 'financial_v2', 'Financial Suite v2 & Auto-Billing')): ?>
+    </main>
+</body>
+</html>
+        <?php exit(); endif; ?>
 
         <div class="mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
