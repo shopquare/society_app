@@ -363,6 +363,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $count++;
             }
             jsonSuccess(['message' => "Queued {$count} WhatsApp/Email/In-App maintenance payment reminders."]);
+        } elseif ($action === 'verify_manual_payment') {
+            requireApiPermission('finance.manage');
+            $payId = (int)($data['payment_id'] ?? 0);
+            $decision = trim((string)($data['decision'] ?? ''));
+            if ($payId <= 0 || !in_array($decision, ['approve', 'reject'], true)) {
+                jsonError('Valid payment ID and decision (approve/reject) required.', 400);
+            }
+
+            $conn->beginTransaction();
+            $pStmt = $conn->prepare("SELECT * FROM sms_payments WHERE id = :id AND society_id = :sid FOR UPDATE");
+            $pStmt->execute([':id' => $payId, ':sid' => $societyId]);
+            $pay = $pStmt->fetch();
+            if (!$pay || $pay['status'] !== 'Pending') {
+                $conn->rollBack();
+                jsonError('Pending payment record not found.', 404);
+            }
+
+            if ($decision === 'approve') {
+                if (!empty($pay['invoice_id'])) {
+                    $iStmt = $conn->prepare("SELECT * FROM sms_invoices WHERE id = :id AND society_id = :sid FOR UPDATE");
+                    $iStmt->execute([':id' => (int)$pay['invoice_id'], ':sid' => $societyId]);
+                    $inv = $iStmt->fetch();
+                    if ($inv && $inv['status'] !== 'Paid') {
+                        $totalDue = (float)$inv['amount'] + (float)($inv['penalty_amount'] ?? 0);
+                        $newPaid = min($totalDue, (float)($inv['paid_amount'] ?? 0) + (float)$pay['amount']);
+                        $newBal = max(0.0, round($totalDue - $newPaid, 2));
+                        $newSt = ($newBal <= 0.01) ? 'Paid' : 'Partially_Paid';
+                        $conn->prepare("UPDATE sms_invoices SET paid_amount = :pa, balance_amount = :bal, status = :st, updated_at = NOW() WHERE id = :id")
+                            ->execute([':pa' => $newPaid, ':bal' => $newBal, ':st' => $newSt, ':id' => (int)$inv['id']]);
+                    }
+                }
+                $conn->prepare("UPDATE sms_payments SET status = 'Reconciled', reconciled_by = :rec, reconciled_at = NOW(), notes = 'Verified by society admin' WHERE id = :id")
+                    ->execute([':rec' => $actorId, ':id' => $payId]);
+                $conn->commit();
+
+                dispatchNotification($conn, [
+                    'society_id' => $societyId, 'user_ids' => [(int)$pay['resident_id']], 'category' => 'payment_reminder', 'priority' => 'Normal',
+                    'title' => "Payment Verified: {$pay['receipt_number']}",
+                    'message' => "Your payment of Rs. " . number_format((float)$pay['amount'], 2) . " (Ref: {$pay['transaction_id']}) has been verified.",
+                    'action_url' => '/resident/financials', 'channels' => ['in_app']
+                ]);
+                logAudit($conn, $societyId, $actorId, 'VERIFY_MANUAL_PAYMENT', 'payment', $payId, ['decision' => 'approve']);
+                jsonSuccess(['message' => 'Payment verified & invoice updated!']);
+            } else {
+                $conn->prepare("UPDATE sms_payments SET status = 'Refunded', reconciled_by = :rec, reconciled_at = NOW(), notes = 'Rejected by society admin' WHERE id = :id")
+                    ->execute([':rec' => $actorId, ':id' => $payId]);
+                $conn->commit();
+
+                dispatchNotification($conn, [
+                    'society_id' => $societyId, 'user_ids' => [(int)$pay['resident_id']], 'category' => 'payment_reminder', 'priority' => 'High',
+                    'title' => "Payment Verification Failed: {$pay['receipt_number']}",
+                    'message' => "Ref {$pay['transaction_id']} could not be verified. Please contact society office or retry.",
+                    'action_url' => '/resident/financials', 'channels' => ['in_app']
+                ]);
+                logAudit($conn, $societyId, $actorId, 'VERIFY_MANUAL_PAYMENT', 'payment', $payId, ['decision' => 'reject']);
+                jsonSuccess(['message' => 'Payment submission rejected.']);
+            }
         } else {
             jsonError('Unknown financial action.', 400);
         }

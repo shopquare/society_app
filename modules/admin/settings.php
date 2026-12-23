@@ -75,6 +75,27 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                             </div>
                         </div>
 
+                        <div class="pt-4 border-t border-slate-100 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h3 class="text-sm font-bold text-slate-900">Society Razorpay Gateway (Maintenance Bills)</h3>
+                                    <p class="text-[11px] text-slate-500">Resident maintenance payments go directly to your society's Razorpay account. Leave blank to use manual UPI/UTR verification.</p>
+                                </div>
+                                <span id="rzp-status-badge" class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-600">Manual UTR</span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="razorpay_key_id" class="block text-xs font-medium text-slate-700 mb-1">Society Razorpay Key ID</label>
+                                    <input type="text" id="razorpay_key_id" placeholder="rzp_live_..." class="w-full px-3 py-2 text-xs bg-white rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:border-brand-900 font-mono">
+                                </div>
+                                <div>
+                                    <label for="razorpay_key_secret" class="block text-xs font-medium text-slate-700 mb-1">Society Razorpay Key Secret</label>
+                                    <input type="password" id="razorpay_key_secret" placeholder="Leave blank to keep existing secret" class="w-full px-3 py-2 text-xs bg-white rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:border-brand-900 font-mono">
+                                </div>
+                            </div>
+                            <label class="inline-flex items-center gap-1.5 text-xs text-slate-600"><input type="checkbox" id="clear_razorpay"> Disconnect Society Razorpay (revert to Manual UTR)</label>
+                        </div>
+
                         <div class="pt-4 border-t border-slate-100 flex justify-end">
                             <button type="submit" id="btn-save" class="px-6 py-2 text-sm font-medium text-white bg-brand-900 hover:bg-brand-800 rounded-lg shadow-sm transition-all">
                                 Save Changes
@@ -191,6 +212,17 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     document.getElementById('state').value = result.data.state || '';
                     document.getElementById('zip_code').value = result.data.zip_code || '';
                     document.getElementById('invite-code').textContent = result.data.society_code || 'NOT GENERATED';
+                    document.getElementById('razorpay_key_id').value = result.data.razorpay_key_id || '';
+                    document.getElementById('razorpay_key_secret').value = '';
+                    document.getElementById('clear_razorpay').checked = false;
+                    const badge = document.getElementById('rzp-status-badge');
+                    if (Number(result.data.razorpay_configured) === 1) {
+                        badge.textContent = 'Razorpay Active';
+                        badge.className = 'px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700';
+                    } else {
+                        badge.textContent = 'Manual UTR';
+                        badge.className = 'px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-600';
+                    }
                 } else {
                     showToast(result.message || 'Unable to load society settings.', 'error');
                 }
@@ -210,6 +242,9 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 city: document.getElementById('city').value.trim(),
                 state: document.getElementById('state').value.trim(),
                 zip_code: document.getElementById('zip_code').value.trim(),
+                razorpay_key_id: document.getElementById('razorpay_key_id').value.trim(),
+                razorpay_key_secret: document.getElementById('razorpay_key_secret').value.trim(),
+                clear_razorpay: document.getElementById('clear_razorpay').checked,
                 csrf_token: csrfToken
             };
 
@@ -222,6 +257,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 
                 const result = await response.json();
                 showToast(result.message || 'Saved.', response.ok ? 'success' : 'error');
+                if (response.ok) fetchSocietyInfo();
             } catch (error) {
                 showToast('An error occurred while saving.', 'error');
             } finally {

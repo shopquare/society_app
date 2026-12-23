@@ -1,0 +1,225 @@
+<?php
+// api/razorpay_checkout.php
+// Multi-Tenant Razorpay Checkout:
+//   - scope=society (default): uses per-society Razorpay keys for resident maintenance bills (sms_invoices)
+//   - scope=saas: uses Platform/Developer .env Razorpay keys for society SaaS subscription invoices (sms_saas_invoices)
+
+require_once __DIR__ . '/../includes/api_bootstrap.php';
+require_once __DIR__ . '/../includes/razorpay_helper.php';
+require_once __DIR__ . '/../includes/notification_service.php';
+
+initApi(['GET', 'POST']);
+requireApiAuth([1, 2, 3]);
+
+$societyId = (int)$_SESSION['society_id'];
+$userId = (int)$_SESSION['user_id'];
+$roleId = (int)$_SESSION['role_id'];
+
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    $scope = trim((string)($_GET['scope'] ?? 'society'));
+    if ($scope === 'saas') {
+        if (!in_array($roleId, [1, 2], true)) {
+            jsonError('Forbidden.', 403);
+        }
+        $creds = getPlatformRazorpayCredentials();
+    } else {
+        $creds = getSocietyRazorpayCredentials($conn, $societyId);
+    }
+    jsonSuccess([
+        'scope' => $creds['scope'],
+        'configured' => $creds['configured'],
+        'key_id' => $creds['configured'] ? $creds['key_id'] : null,
+    ]);
+}
+
+$data = getJsonInput();
+requireValidCsrfToken($data['csrf_token'] ?? '');
+$action = trim((string)($data['action'] ?? ''));
+$scope = trim((string)($data['scope'] ?? 'society'));
+if (!in_array($scope, ['society', 'saas'], true)) {
+    $scope = 'society';
+}
+
+if ($scope === 'saas' && !in_array($roleId, [1, 2], true)) {
+    jsonError('Forbidden: Society Admin required for SaaS billing.', 403);
+}
+
+$creds = ($scope === 'saas')
+    ? getPlatformRazorpayCredentials()
+    : getSocietyRazorpayCredentials($conn, $societyId);
+
+try {
+    if ($action === 'create_order') {
+        if ($scope === 'saas') {
+            $saasInvId = (int)($data['saas_invoice_id'] ?? 0);
+            if ($saasInvId <= 0) {
+                jsonError('Valid SaaS invoice ID is required.', 400);
+            }
+            $sStmt = $conn->prepare("SELECT * FROM sms_saas_invoices WHERE id = :id AND society_id = :sid LIMIT 1");
+            $sStmt->execute([':id' => $saasInvId, ':sid' => $societyId]);
+            $sInv = $sStmt->fetch();
+            if (!$sInv || $sInv['status'] === 'Paid') {
+                jsonError('SaaS invoice not found or already paid.', 400);
+            }
+            $amount = (float)$sInv['amount'];
+            $order = createRazorpayOrder($creds, $amount, (string)$sInv['invoice_number'], [
+                'scope' => 'saas',
+                'society_id' => (string)$societyId,
+                'saas_invoice_id' => (string)$saasInvId,
+            ]);
+            jsonSuccess($order);
+        }
+
+        $invoiceId = !empty($data['invoice_id']) ? (int)$data['invoice_id'] : null;
+        $amount = (float)($data['amount'] ?? 0);
+
+        if ($invoiceId !== null) {
+            $iStmt = $conn->prepare("SELECT * FROM sms_invoices WHERE id = :id AND resident_id = :uid AND society_id = :sid LIMIT 1");
+            $iStmt->execute([':id' => $invoiceId, ':uid' => $userId, ':sid' => $societyId]);
+            $inv = $iStmt->fetch();
+            if (!$inv || $inv['status'] === 'Paid') {
+                jsonError('Invoice not found or already paid.', 400);
+            }
+            $totalDue = (float)$inv['amount'] + (float)($inv['penalty_amount'] ?? 0);
+            $alreadyPaid = (float)($inv['paid_amount'] ?? 0);
+            $remainingBal = max(0.0, round($totalDue - $alreadyPaid, 2));
+            if ($amount <= 0) {
+                $amount = $remainingBal;
+            }
+            if ($amount > $remainingBal + 0.01) {
+                jsonError('Payment amount exceeds remaining invoice balance of Rs. ' . number_format($remainingBal, 2) . '.', 400);
+            }
+        }
+
+        if ($amount < 1.0) {
+            jsonError('Minimum online payment amount is Rs. 1.00.', 400);
+        }
+
+        $rcpt = 'RCPT-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
+        $order = createRazorpayOrder($creds, $amount, $rcpt, [
+            'scope' => 'society',
+            'society_id' => (string)$societyId,
+            'resident_id' => (string)$userId,
+            'invoice_id' => (string)($invoiceId ?? 0),
+        ]);
+
+        jsonSuccess($order);
+    } elseif ($action === 'verify_payment') {
+        $orderId = trim((string)($data['razorpay_order_id'] ?? ''));
+        $paymentId = trim((string)($data['razorpay_payment_id'] ?? ''));
+        $signature = trim((string)($data['razorpay_signature'] ?? ''));
+
+        if (!verifyRazorpaySignature($creds, $orderId, $paymentId, $signature)) {
+            jsonError('Razorpay payment signature verification failed.', 403);
+        }
+
+        if ($scope === 'saas') {
+            $saasInvId = (int)($data['saas_invoice_id'] ?? 0);
+            if ($saasInvId <= 0) {
+                jsonError('Valid SaaS invoice ID is required.', 400);
+            }
+            $conn->beginTransaction();
+            $sStmt = $conn->prepare("SELECT * FROM sms_saas_invoices WHERE id = :id AND society_id = :sid FOR UPDATE");
+            $sStmt->execute([':id' => $saasInvId, ':sid' => $societyId]);
+            $sInv = $sStmt->fetch();
+            if (!$sInv || $sInv['status'] === 'Paid') {
+                $conn->rollBack();
+                jsonError('SaaS invoice not found or already paid.', 409);
+            }
+            $conn->prepare("UPDATE sms_saas_invoices SET status = 'Paid', paid_at = NOW(), payment_ref = :ref WHERE id = :id")
+                ->execute([':ref' => $paymentId, ':id' => $saasInvId]);
+            $conn->prepare("UPDATE sms_society_subscriptions SET status = 'Active' WHERE society_id = :sid AND plan_id = :pid")
+                ->execute([':sid' => $societyId, ':pid' => (int)$sInv['plan_id']]);
+            $conn->prepare("UPDATE sms_societies SET status = 'Active' WHERE id = :sid")
+                ->execute([':sid' => $societyId]);
+            $conn->commit();
+            jsonSuccess(['message' => 'SaaS subscription payment verified! Plan is now Active.', 'payment_ref' => $paymentId]);
+        }
+
+        $invoiceId = !empty($data['invoice_id']) ? (int)$data['invoice_id'] : null;
+        $amount = (float)($data['amount'] ?? 0);
+        if ($amount <= 0) {
+            jsonError('Invalid payment amount.', 400);
+        }
+
+        $conn->beginTransaction();
+
+        $dupStmt = $conn->prepare("SELECT id FROM sms_payments WHERE society_id = :sid AND transaction_id = :tx LIMIT 1 FOR UPDATE");
+        $dupStmt->execute([':sid' => $societyId, ':tx' => $paymentId]);
+        if ($dupStmt->fetch()) {
+            $conn->rollBack();
+            jsonError('This Razorpay transaction has already been recorded.', 409);
+        }
+
+        $uStmt = $conn->prepare("SELECT unit_number FROM sms_user_units WHERE user_id = :uid AND society_id = :sid AND is_current_occupant = 1 LIMIT 1");
+        $uStmt->execute([':uid' => $userId, ':sid' => $societyId]);
+        $unitNum = (string)($uStmt->fetchColumn() ?: 'N/A');
+        $rcpt = 'RCPT-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
+        $isAdvance = ($invoiceId === null) ? 1 : 0;
+
+        if ($invoiceId !== null) {
+            $iStmt = $conn->prepare("SELECT * FROM sms_invoices WHERE id = :id AND resident_id = :uid AND society_id = :sid FOR UPDATE");
+            $iStmt->execute([':id' => $invoiceId, ':uid' => $userId, ':sid' => $societyId]);
+            $inv = $iStmt->fetch();
+            if (!$inv || $inv['status'] === 'Paid') {
+                $conn->rollBack();
+                jsonError('Invoice not found or already paid.', 400);
+            }
+            $totalDue = (float)$inv['amount'] + (float)($inv['penalty_amount'] ?? 0);
+            $alreadyPaid = (float)($inv['paid_amount'] ?? 0);
+            $remainingBal = max(0.0, round($totalDue - $alreadyPaid, 2));
+            if ($amount > $remainingBal + 0.01) {
+                $conn->rollBack();
+                jsonError('Payment amount exceeds remaining invoice balance.', 400);
+            }
+            $newPaid = min($totalDue, $alreadyPaid + $amount);
+            $newBal = max(0, round($totalDue - $newPaid, 2));
+            $newSt = ($newBal <= 0.01) ? 'Paid' : 'Partially_Paid';
+
+            $conn->prepare("UPDATE sms_invoices SET paid_amount = :pa, balance_amount = :bal, status = :st, updated_at = NOW() WHERE id = :id")
+                ->execute([':pa' => $newPaid, ':bal' => $newBal, ':st' => $newSt, ':id' => $invoiceId]);
+        }
+
+        $conn->prepare(
+            "INSERT INTO sms_payments (society_id, invoice_id, resident_id, unit_number, amount, payment_method, transaction_id, receipt_number, is_advance, status, reconciled_by, reconciled_at, notes, payment_date)
+             VALUES (:sid, :iid, :uid, :unit, :amt, 'Gateway', :tx, :rcpt, :adv, 'Reconciled', :rec_by, NOW(), :notes, NOW())"
+        )->execute([
+            ':sid' => $societyId,
+            ':iid' => $invoiceId,
+            ':uid' => $userId,
+            ':unit' => $unitNum,
+            ':amt' => $amount,
+            ':tx' => $paymentId,
+            ':rcpt' => $rcpt,
+            ':adv' => $isAdvance,
+            ':rec_by' => $userId,
+            ':notes' => "Razorpay Order: {$orderId}",
+        ]);
+        $payId = (int)$conn->lastInsertId();
+        $conn->commit();
+
+        dispatchNotification($conn, [
+            'society_id' => $societyId,
+            'user_ids' => [$userId],
+            'category' => 'payment_reminder',
+            'priority' => 'Normal',
+            'title' => "Online Payment Verified: {$rcpt}",
+            'message' => "Received Rs. " . number_format($amount, 2) . " via Razorpay ({$paymentId}). Receipt ready.",
+            'action_url' => '/resident/financials',
+            'channels' => ['in_app'],
+        ]);
+
+        jsonSuccess([
+            'message' => 'Online payment verified & receipt generated!',
+            'receipt_number' => $rcpt,
+            'payment_id' => $payId,
+        ], 201);
+    } else {
+        jsonError('Unknown checkout action.', 400);
+    }
+} catch (Throwable $e) {
+    if ($conn->inTransaction()) {
+        $conn->rollBack();
+    }
+    logAndFail($e, 'Unable to process Razorpay checkout.');
+}

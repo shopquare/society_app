@@ -434,10 +434,29 @@ try {
                 const pays = fd.payments || [];
                 document.getElementById('payments-history-list').innerHTML = pays.length ? `
                     <table class="w-full text-left border border-slate-200 rounded-lg overflow-hidden">
-                        <thead class="bg-slate-50"><tr><th class="px-3 py-2">Receipt</th><th class="px-3 py-2">Resident</th><th class="px-3 py-2">Method</th><th class="px-3 py-2 text-right">Amount</th><th class="px-3 py-2 text-right">PDF</th></tr></thead>
-                        <tbody class="divide-y divide-slate-100">${pays.map(p => `<tr><td class="px-3 py-2 font-mono text-xs">${escapeHtml(p.receipt_number)}</td><td class="px-3 py-2">${escapeHtml(p.resident_name)}</td><td class="px-3 py-2">${escapeHtml(p.payment_method)} ${Number(p.is_refund) ? '<span class="text-rose-600 font-bold">(Refund)</span>' : (Number(p.is_advance) ? '<span class="text-indigo-600">(Adv)</span>' : '')}</td><td class="px-3 py-2 text-right font-bold">₹${parseFloat(p.amount).toFixed(2)}</td><td class="px-3 py-2 text-right"><a target="_blank" href="${appPath('/api/resident_payments.php?action=receipt_pdf&payment_id=' + p.id)}" class="text-xs text-indigo-700 font-semibold hover:underline">PDF</a></td></tr>`).join('')}</tbody>
-                    </table>` : '<p class="text-slate-400">No reconciled payment records yet.</p>';
+                        <thead class="bg-slate-50"><tr><th class="px-3 py-2">Receipt / Ref</th><th class="px-3 py-2">Resident</th><th class="px-3 py-2">Method &amp; Status</th><th class="px-3 py-2 text-right">Amount</th><th class="px-3 py-2 text-right">Action</th></tr></thead>
+                        <tbody class="divide-y divide-slate-100">${pays.map(p => {
+                            const isPending = p.status === 'Pending';
+                            const badge = isPending
+                                ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">Pending</span>'
+                                : (p.status === 'Refunded' ? '<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-semibold">Rejected/Refund</span>' : '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">Verified</span>');
+                            const actions = isPending
+                                ? `<button onclick="verifyManualPayment(${p.id}, 'approve')" class="px-2 py-1 text-xs font-bold bg-emerald-700 text-white rounded cursor-pointer mr-1">Verify</button><button onclick="verifyManualPayment(${p.id}, 'reject')" class="px-2 py-1 text-xs font-bold bg-rose-600 text-white rounded cursor-pointer">Reject</button>`
+                                : `<a target="_blank" href="${appPath('/api/resident_payments.php?action=receipt_pdf&payment_id=' + p.id)}" class="text-xs text-indigo-700 font-semibold hover:underline">PDF</a>`;
+                            return `<tr><td class="px-3 py-2 font-mono text-xs"><div>${escapeHtml(p.receipt_number)}</div><div class="text-[10px] text-slate-400">${escapeHtml(p.transaction_id || '')}</div></td><td class="px-3 py-2">${escapeHtml(p.resident_name)}</td><td class="px-3 py-2">${escapeHtml(p.payment_method)} ${Number(p.is_refund) ? '<span class="text-rose-600 font-bold">(Refund)</span>' : (Number(p.is_advance) ? '<span class="text-indigo-600">(Adv)</span>' : '')} ${badge}</td><td class="px-3 py-2 text-right font-bold">₹${parseFloat(p.amount).toFixed(2)}</td><td class="px-3 py-2 text-right">${actions}</td></tr>`;
+                        }).join('')}</tbody>
+                    </table>` : '<p class="text-slate-400">No payment records yet.</p>';
             } catch (e) {}
+        }
+
+        async function verifyManualPayment(paymentId, decision) {
+            const res = await fetch(appPath('/api/admin_financial_v2.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ csrf_token: csrfToken, action: 'verify_manual_payment', payment_id: paymentId, decision })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Updated', res.ok ? 'success' : 'error');
+            if (res.ok) { loadAdvancedFinance(); fetchInvoices(); }
         }
 
         async function saveMaintenanceRule() {

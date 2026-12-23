@@ -121,9 +121,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($amount <= 0) jsonError('Payment amount must be positive.', 400);
     if (!in_array($method, ['UPI', 'Gateway', 'Bank_Transfer'], true)) $method = 'UPI';
+    $rawTx = trim((string)($data['transaction_id'] ?? ''));
+    if ($rawTx === '') {
+        jsonError('Please enter your UPI / Bank UTR reference ID for verification.', 400);
+    }
+    $txId = substr($rawTx, 0, 100);
 
     try {
         $conn->beginTransaction();
+
+        $dupTx = $conn->prepare("SELECT id FROM sms_payments WHERE society_id = :sid AND transaction_id = :tx LIMIT 1");
+        $dupTx->execute([':sid' => $societyId, ':tx' => $txId]);
+        if ($dupTx->fetch()) {
+            $conn->rollBack();
+            jsonError('This transaction reference ID has already been submitted.', 409);
+        }
+
         $uStmt = $conn->prepare("SELECT unit_number FROM sms_user_units WHERE user_id = :uid AND society_id = :sid AND is_current_occupant = 1 LIMIT 1");
         $uStmt->execute([':uid' => $userId, ':sid' => $societyId]);
         $unitNum = (string)($uStmt->fetchColumn() ?: 'N/A');
@@ -144,17 +157,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conn->rollBack();
                 jsonError('Payment amount exceeds remaining invoice balance of Rs. ' . number_format($remainingBal, 2) . '.', 400);
             }
-            $newPaid = min($totalDue, $alreadyPaid + $amount);
-            $newBal = max(0, round($totalDue - $newPaid, 2));
-            $newSt = ($newBal <= 0.01) ? 'Paid' : 'Partially_Paid';
-
-            $conn->prepare("UPDATE sms_invoices SET paid_amount = :pa, balance_amount = :bal, status = :st, updated_at = NOW() WHERE id = :id")
-                ->execute([':pa' => $newPaid, ':bal' => $newBal, ':st' => $newSt, ':id' => $invoiceId]);
         }
 
         $conn->prepare(
-            "INSERT INTO sms_payments (society_id, invoice_id, resident_id, unit_number, amount, payment_method, transaction_id, receipt_number, is_advance, status, payment_date)
-             VALUES (:sid, :iid, :uid, :unit, :amt, :pm, :tx, :rcpt, :adv, 'Completed', NOW())"
+            "INSERT INTO sms_payments (society_id, invoice_id, resident_id, unit_number, amount, payment_method, transaction_id, receipt_number, is_advance, status, notes, payment_date)
+             VALUES (:sid, :iid, :uid, :unit, :amt, :pm, :tx, :rcpt, :adv, 'Pending', 'Awaiting admin UTR verification', NOW())"
         )->execute([
             ':sid' => $societyId, ':iid' => $invoiceId, ':uid' => $userId, ':unit' => $unitNum,
             ':amt' => $amount, ':pm' => $method, ':tx' => $txId, ':rcpt' => $rcpt, ':adv' => $isAdvance
@@ -163,12 +170,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $conn->commit();
 
         dispatchNotification($conn, [
-            'society_id' => $societyId, 'user_ids' => [$userId], 'category' => 'payment_reminder', 'priority' => 'Normal',
-            'title' => "Payment Confirmed: {$rcpt}", 'message' => "Received Rs. " . number_format($amount, 2) . " via {$method}. Download your PDF receipt anytime.",
-            'action_url' => '/resident/financials', 'channels' => ['in_app']
+            'society_id' => $societyId, 'role_ids' => [1, 2], 'category' => 'payment_reminder', 'priority' => 'Normal',
+            'title' => "Manual Payment Verification Needed: {$rcpt}",
+            'message' => "Unit {$unitNum} submitted Rs. " . number_format($amount, 2) . " via {$method} (Ref: {$txId}). Verify in Financials.",
+            'action_url' => '/admin/financials', 'channels' => ['in_app']
         ]);
 
-        jsonSuccess(['message' => 'Payment recorded successfully!', 'receipt_number' => $rcpt, 'payment_id' => $payId], 201);
+        jsonSuccess(['message' => "Payment submitted (Ref: {$txId}) and pending admin verification.", 'receipt_number' => $rcpt, 'payment_id' => $payId, 'status' => 'Pending'], 201);
     } catch (Throwable $e) {
         if ($conn->inTransaction()) $conn->rollBack();
         logAndFail($e, 'Unable to process payment.');

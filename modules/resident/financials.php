@@ -289,13 +289,24 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         </div>
     </div>
 
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <script>
         const csrfToken = document.getElementById('csrf_token').value;
         let currentInvoices = [];
         let activeUpiInvoiceId = null;
         let transparencyLoaded = false;
+        let razorpayConfig = { configured: false, key_id: null };
 
-        document.addEventListener('DOMContentLoaded', fetchMyInvoices);
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const cfgRes = await fetch(appPath('/api/razorpay_checkout.php'));
+                const cfg = await cfgRes.json();
+                if (cfgRes.ok && cfg.status === 'success') {
+                    razorpayConfig = cfg.data || cfg;
+                }
+            } catch (_) {}
+            fetchMyInvoices();
+        });
 
         function switchResTab(tab) {
             document.getElementById('res-tab-bills').classList.toggle('hidden', tab !== 'bills');
@@ -381,17 +392,95 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 if (pTbody && v2Result && v2Result.status === 'success') {
                     const v2Data = v2Result.data || v2Result;
                     const pays = v2Data.payments || [];
-                    pTbody.innerHTML = pays.length ? pays.map(p => `
+                    pTbody.innerHTML = pays.length ? pays.map(p => {
+                        const st = p.status || 'Completed';
+                        const badge = st === 'Pending'
+                            ? '<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">Pending Verify</span>'
+                            : (st === 'Refunded'
+                                ? '<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-semibold">Rejected / Refunded</span>'
+                                : '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">Verified</span>');
+                        const pdfLink = (st === 'Reconciled' || st === 'Completed')
+                            ? `<a target="_blank" href="${appPath('/api/resident_payments.php?action=receipt_pdf&payment_id=' + p.id)}" class="px-3 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-200">⬇ PDF Receipt</a>`
+                            : `<span class="text-[11px] text-slate-400">Ref: ${escapeHtml(p.transaction_id || '')}</span>`;
+                        return `
                         <tr class="hover:bg-slate-50">
                             <td class="px-5 py-3 font-mono text-xs font-bold text-slate-800">${escapeHtml(p.receipt_number)}</td>
-                            <td class="px-5 py-3 text-xs text-slate-600">${escapeHtml(formatDisplayDate(p.payment_date))} • ${escapeHtml(p.payment_method)} ${Number(p.is_advance) ? '<span class="text-indigo-700 font-semibold">(Advance)</span>' : ''}</td>
+                            <td class="px-5 py-3 text-xs text-slate-600">${escapeHtml(formatDisplayDate(p.payment_date))} • ${escapeHtml(p.payment_method)} ${Number(p.is_advance) ? '<span class="text-indigo-700 font-semibold">(Advance)</span>' : ''} ${badge}</td>
                             <td class="px-5 py-3 font-bold text-emerald-700">₹${parseFloat(p.amount).toFixed(2)}</td>
-                            <td class="px-5 py-3 text-right"><a target="_blank" href="${appPath('/api/resident_payments.php?action=receipt_pdf&payment_id=' + p.id)}" class="px-3 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-200">⬇ PDF Receipt</a></td>
-                        </tr>`).join('') : '<tr><td colspan="4" class="px-5 py-6 text-center text-slate-400">No payment receipts recorded yet.</td></tr>';
+                            <td class="px-5 py-3 text-right">${pdfLink}</td>
+                        </tr>`;
+                    }).join('') : '<tr><td colspan="4" class="px-5 py-6 text-center text-slate-400">No payment receipts recorded yet.</td></tr>';
                 }
             } catch (error) {
                 tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-red-500">Error loading data.</td></tr>`;
             }
+        }
+
+        async function startRazorpayOrManual(invoiceId, amt, method, btnElement) {
+            if (razorpayConfig.configured && typeof Razorpay === 'function' && (method === 'Gateway' || method === 'UPI')) {
+                try {
+                    const ordRes = await fetch(appPath('/api/razorpay_checkout.php'), {
+                        method: 'POST', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ csrf_token: csrfToken, action: 'create_order', invoice_id: invoiceId, amount: amt })
+                    });
+                    const ord = await ordRes.json();
+                    if (!ordRes.ok || ord.status !== 'success') {
+                        showToast(ord.message || 'Unable to start Razorpay checkout.', 'error');
+                        if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
+                        return;
+                    }
+                    const od = ord.data || ord;
+                    const rzp = new Razorpay({
+                        key: od.key_id,
+                        amount: od.amount_paise,
+                        currency: od.currency || 'INR',
+                        name: 'SecureGate Society',
+                        description: invoiceId ? `Maintenance Invoice #${invoiceId}` : 'Maintenance Advance Payment',
+                        order_id: od.order_id,
+                        handler: async function (resp) {
+                            const verRes = await fetch(appPath('/api/razorpay_checkout.php'), {
+                                method: 'POST', headers: {'Content-Type': 'application/json'},
+                                body: JSON.stringify({
+                                    csrf_token: csrfToken, action: 'verify_payment',
+                                    invoice_id: invoiceId, amount: amt,
+                                    razorpay_order_id: resp.razorpay_order_id,
+                                    razorpay_payment_id: resp.razorpay_payment_id,
+                                    razorpay_signature: resp.razorpay_signature
+                                })
+                            });
+                            const ver = await verRes.json();
+                            showToast(ver.message || 'Payment verified!', verRes.ok ? 'success' : 'error');
+                            if (verRes.ok) fetchMyInvoices();
+                            else if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
+                        },
+                        modal: {
+                            ondismiss: function () {
+                                if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
+                            }
+                        }
+                    });
+                    rzp.open();
+                    return;
+                } catch (e) {
+                    showToast('Gateway checkout failed.', 'error');
+                    if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
+                    return;
+                }
+            }
+
+            const txRef = prompt(`Enter your ${method} / UTR Reference ID for society admin verification:`);
+            if (!txRef || !txRef.trim()) {
+                if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
+                return;
+            }
+            const res = await fetch(appPath('/api/resident_payments.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ csrf_token: csrfToken, invoice_id: invoiceId, amount: amt, payment_method: method, transaction_id: txRef.trim() })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Submitted for verification.', res.ok ? 'success' : 'error');
+            if (res.ok) fetchMyInvoices();
+            else if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
         }
 
         async function submitResidentPayment(invoiceId, btnElement) {
@@ -399,32 +488,15 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             const amt = customInput ? parseFloat(customInput.value) : 0;
             if (!amt || amt <= 0) return showToast('Enter a valid payment amount.', 'error');
             if (btnElement) { btnElement.innerText = 'Processing...'; btnElement.disabled = true; }
-            try {
-                const res = await fetch(appPath('/api/resident_payments.php'), {
-                    method: 'POST', headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ csrf_token: csrfToken, invoice_id: invoiceId, amount: amt, payment_method: 'UPI' })
-                });
-                const r = await res.json();
-                showToast(r.message || 'Payment processed.', res.ok ? 'success' : 'error');
-                if (res.ok) fetchMyInvoices();
-                else if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
-            } catch (e) {
-                showToast('Payment failed.', 'error');
-                if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
-            }
+            await startRazorpayOrManual(invoiceId, amt, 'UPI', btnElement);
         }
 
         async function submitAdvancePayment() {
             const amt = parseFloat(document.getElementById('adv-amount').value);
             const method = document.getElementById('adv-method').value;
             if (!amt || amt <= 0) return showToast('Enter a positive advance amount.', 'error');
-            const res = await fetch(appPath('/api/resident_payments.php'), {
-                method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ csrf_token: csrfToken, amount: amt, payment_method: method })
-            });
-            const r = await res.json();
-            showToast(r.message || 'Advance recorded.', res.ok ? 'success' : 'error');
-            if (res.ok) { document.getElementById('adv-amount').value = ''; fetchMyInvoices(); }
+            await startRazorpayOrManual(null, amt, method, null);
+            document.getElementById('adv-amount').value = '';
         }
 
         async function loadTransparencyDashboard() {
