@@ -58,7 +58,23 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 </div>
                 <div>
                     <label for="rs-plan" class="block font-medium text-slate-700 mb-1">Select Subscription Tier *</label>
-                    <select id="rs-plan" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-900/20 focus:border-brand-900"></select>
+                    <select id="rs-plan" onchange="updatePaidPlanOptions()" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-900/20 focus:border-brand-900"></select>
+                </div>
+                <div id="rs-paid-options" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <div>
+                        <label for="rs-cycle" class="block font-medium text-slate-700 mb-1">Billing Cycle</label>
+                        <select id="rs-cycle" onchange="updatePaidPlanOptions()" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                            <option value="Monthly">Monthly</option>
+                            <option value="Annual">Annual</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="rs-pay-mode" class="block font-medium text-slate-700 mb-1">Activation Option</label>
+                        <select id="rs-pay-mode" onchange="updatePaidPlanOptions()" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                            <option value="trial">Start 14-Day Free Trial</option>
+                            <option value="razorpay" id="rs-opt-rzp">Pay Now with Razorpay (Instant Active)</option>
+                        </select>
+                    </div>
                 </div>
 
                 <hr class="border-slate-200 my-2">
@@ -91,59 +107,144 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         </div>
     </main>
 
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <script>
+        let signupPlans = [];
+        let platformRzpConfigured = false;
+
+        function updatePaidPlanOptions() {
+            const planId = Number(document.getElementById('rs-plan').value);
+            const plan = signupPlans.find(p => Number(p.id) === planId);
+            const box = document.getElementById('rs-paid-options');
+            const btn = document.getElementById('rs-btn');
+            const rzpOpt = document.getElementById('rs-opt-rzp');
+            const modeEl = document.getElementById('rs-pay-mode');
+            const cycle = document.getElementById('rs-cycle').value;
+
+            if (!plan || parseFloat(plan.monthly_price) <= 0) {
+                box.classList.add('hidden');
+                btn.innerText = 'Launch Society Workspace →';
+                return;
+            }
+            box.classList.remove('hidden');
+            rzpOpt.disabled = !platformRzpConfigured;
+            rzpOpt.textContent = platformRzpConfigured ? 'Pay Now with Razorpay (Instant Active)' : 'Pay Now with Razorpay (Configure in .env)';
+            if (!platformRzpConfigured && modeEl.value === 'razorpay') {
+                modeEl.value = 'trial';
+            }
+            const price = cycle === 'Annual' ? parseFloat(plan.annual_price) : parseFloat(plan.monthly_price);
+            btn.innerText = (modeEl.value === 'razorpay' && platformRzpConfigured)
+                ? `Pay ₹${price.toFixed(0)} & Launch Workspace →`
+                : 'Launch 14-Day Free Trial →';
+        }
+
         document.addEventListener('DOMContentLoaded', async () => {
             try {
                 const res = await fetch(appPath('/api/register_society.php'));
                 const r = await res.json();
                 if (res.ok && r.status === 'success') {
-                    const plans = r.plans || (r.data && r.data.plans) || [];
+                    const d = r.data || r;
+                    const plans = d.plans || r.plans || [];
+                    signupPlans = plans;
+                    platformRzpConfigured = Boolean(d.razorpay_configured);
                     document.getElementById('rs-plan').innerHTML = plans.map(p => {
                         const fl = Number(p.max_flats);
                         const gt = Number(p.max_gates);
                         return `<option value="${p.id}">${escapeHtml(p.plan_name)} — ₹${parseFloat(p.monthly_price).toFixed(0)}/mo (Up to ${fl} ${fl === 1 ? 'flat' : 'flats'}, ${gt} ${gt === 1 ? 'gate' : 'gates'})</option>`;
                     }).join('');
+                    updatePaidPlanOptions();
                 }
             } catch (_) {
                 showToast('Unable to load subscription tiers.', 'error');
             }
         });
 
+        async function completeSignupRequest(payload) {
+            const box = document.getElementById('rs-msg');
+            const res = await fetch(appPath('/api/register_society.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload)
+            });
+            const r = await res.json();
+            box.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200', 'bg-rose-50', 'text-rose-800', 'border-rose-200');
+            if (res.ok) {
+                box.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+                box.innerText = r.message || 'Society onboarded! You can now sign in at /login.';
+            } else {
+                box.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
+                box.innerText = r.message || 'Registration failed.';
+            }
+            return res.ok;
+        }
+
         async function submitSocietySignup() {
             const btn = document.getElementById('rs-btn');
-            btn.disabled = true; btn.innerText = 'Creating Workspace...';
+            const origText = btn.innerText;
+            btn.disabled = true; btn.innerText = 'Processing...';
+            const basePayload = {
+                csrf_token: document.getElementById('csrf_token').value,
+                society_name: document.getElementById('rs-name').value.trim(),
+                society_code: document.getElementById('rs-code').value.trim(),
+                city: document.getElementById('rs-city').value.trim(),
+                state: document.getElementById('rs-state').value.trim(),
+                zip_code: document.getElementById('rs-zip').value.trim(),
+                plan_id: document.getElementById('rs-plan').value,
+                billing_cycle: document.getElementById('rs-cycle').value,
+                payment_mode: document.getElementById('rs-pay-mode').value,
+                first_name: document.getElementById('rs-fname').value.trim(),
+                last_name: document.getElementById('rs-lname').value.trim(),
+                email: document.getElementById('rs-email').value.trim(),
+                phone_number: document.getElementById('rs-phone').value.trim(),
+                password: document.getElementById('rs-pass').value
+            };
+
             try {
-                const res = await fetch(appPath('/api/register_society.php'), {
-                    method: 'POST', headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({
-                        csrf_token: document.getElementById('csrf_token').value,
-                        society_name: document.getElementById('rs-name').value.trim(),
-                        society_code: document.getElementById('rs-code').value.trim(),
-                        city: document.getElementById('rs-city').value.trim(),
-                        state: document.getElementById('rs-state').value.trim(),
-                        zip_code: document.getElementById('rs-zip').value.trim(),
-                        plan_id: document.getElementById('rs-plan').value,
-                        first_name: document.getElementById('rs-fname').value.trim(),
-                        last_name: document.getElementById('rs-lname').value.trim(),
-                        email: document.getElementById('rs-email').value.trim(),
-                        phone_number: document.getElementById('rs-phone').value.trim(),
-                        password: document.getElementById('rs-pass').value
-                    })
-                });
-                const r = await res.json();
-                const box = document.getElementById('rs-msg');
-                box.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200', 'bg-rose-50', 'text-rose-800', 'border-rose-200');
-                if (res.ok) {
-                    box.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
-                    box.innerText = r.message || 'Society onboarded! You can now sign in at /login.';
-                } else {
-                    box.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
-                    box.innerText = r.message || 'Registration failed.';
+                const plan = signupPlans.find(p => Number(p.id) === Number(basePayload.plan_id));
+                const isPaidRzp = basePayload.payment_mode === 'razorpay' && plan && parseFloat(plan.monthly_price) > 0 && platformRzpConfigured && typeof Razorpay === 'function';
+                if (isPaidRzp) {
+                    const ordRes = await fetch(appPath('/api/register_society.php'), {
+                        method: 'POST', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ ...basePayload, action: 'create_signup_order' })
+                    });
+                    const ord = await ordRes.json();
+                    if (!ordRes.ok || ord.status !== 'success') {
+                        showToast(ord.message || 'Unable to start Razorpay checkout.', 'error');
+                        return;
+                    }
+                    const od = ord.data || ord;
+                    const rzp = new Razorpay({
+                        key: od.key_id,
+                        amount: od.amount_paise,
+                        currency: od.currency || 'INR',
+                        name: 'SecureGate SaaS',
+                        description: `${plan.plan_name} (${basePayload.billing_cycle})`,
+                        order_id: od.order_id,
+                        prefill: { name: `${basePayload.first_name} ${basePayload.last_name}`, email: basePayload.email, contact: basePayload.phone_number },
+                        handler: async function (resp) {
+                            await completeSignupRequest({
+                                ...basePayload,
+                                action: 'complete_signup',
+                                razorpay_order_id: resp.razorpay_order_id,
+                                razorpay_payment_id: resp.razorpay_payment_id,
+                                razorpay_signature: resp.razorpay_signature
+                            });
+                            btn.disabled = false; btn.innerText = origText;
+                        },
+                        modal: {
+                            ondismiss: function () {
+                                btn.disabled = false; btn.innerText = origText;
+                            }
+                        }
+                    });
+                    rzp.open();
+                    return;
                 }
+
+                await completeSignupRequest({ ...basePayload, action: 'complete_signup' });
             } catch (_) {
                 showToast('Network error submitting workspace registration.', 'error');
             } finally {
-                btn.disabled = false; btn.innerText = 'Launch Society Workspace →';
+                btn.disabled = false; btn.innerText = origText;
             }
         }
     </script>

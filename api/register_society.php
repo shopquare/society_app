@@ -4,12 +4,18 @@
 
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/audit_logger.php';
+require_once __DIR__ . '/../includes/razorpay_helper.php';
 
 initApi(['GET', 'POST']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $plans = $conn->query("SELECT id, plan_slug, plan_name, monthly_price, annual_price, max_flats, max_guards, max_gates, features_json FROM sms_subscription_plans WHERE is_active = 1 ORDER BY monthly_price ASC")->fetchAll();
-    jsonSuccess(['plans' => $plans]);
+    $rzpCreds = getPlatformRazorpayCredentials();
+    jsonSuccess([
+        'plans' => $plans,
+        'razorpay_configured' => $rzpCreds['configured'],
+        'razorpay_key_id' => $rzpCreds['configured'] ? $rzpCreds['key_id'] : null,
+    ]);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -26,6 +32,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $zip = trim((string)($data['zip_code'] ?? '411001'));
     $address = trim((string)($data['address'] ?? ''));
     $planId = max(1, (int)($data['plan_id'] ?? 1));
+    $action = trim((string)($data['action'] ?? 'complete_signup'));
+    $billingCycle = trim((string)($data['billing_cycle'] ?? 'Monthly'));
+    if (!in_array($billingCycle, ['Monthly', 'Annual'], true)) {
+        $billingCycle = 'Monthly';
+    }
+    $paymentMode = trim((string)($data['payment_mode'] ?? 'trial'));
 
     $firstName = trim((string)($data['first_name'] ?? ''));
     $lastName = trim((string)($data['last_name'] ?? 'Admin'));
@@ -57,15 +69,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             jsonError('Selected subscription plan not found.', 400);
         }
 
+        $planPrice = ($billingCycle === 'Annual') ? (float)$planRow['annual_price'] : (float)$planRow['monthly_price'];
+
+        if ($action === 'create_signup_order') {
+            if ($planPrice < 1.0) {
+                jsonError('Selected plan is free and does not require online payment.', 400);
+            }
+            $platformCreds = getPlatformRazorpayCredentials();
+            $order = createRazorpayOrder($platformCreds, $planPrice, 'SIGNUP-' . $societyCode, [
+                'scope' => 'saas_signup',
+                'society_code' => $societyCode,
+                'plan_id' => (string)$planId,
+                'billing_cycle' => $billingCycle,
+            ]);
+            jsonSuccess($order);
+        }
+
+        $isPaidRazorpay = ($paymentMode === 'razorpay' && $planPrice > 0);
+        $rzpPaymentId = trim((string)($data['razorpay_payment_id'] ?? ''));
+        if ($isPaidRazorpay) {
+            $rzpOrderId = trim((string)($data['razorpay_order_id'] ?? ''));
+            $rzpSignature = trim((string)($data['razorpay_signature'] ?? ''));
+            $platformCreds = getPlatformRazorpayCredentials();
+            if (!verifyRazorpaySignature($platformCreds, $rzpOrderId, $rzpPaymentId, $rzpSignature)) {
+                jsonError('Razorpay payment signature verification failed.', 403);
+            }
+        }
+
         $conn->beginTransaction();
 
+        $socStatus = $isPaidRazorpay ? 'Active' : 'Trial';
         $trialEnd = date('Y-m-d H:i:s', strtotime('+14 days'));
+        $subDays = ($billingCycle === 'Annual') ? 365 : 30;
+        $subEnd = $isPaidRazorpay ? date('Y-m-d H:i:s', strtotime("+{$subDays} days")) : $trialEnd;
+
         $conn->prepare(
             "INSERT INTO sms_societies (society_name, society_code, address, city, state, zip_code, status, trial_ends_at)
-             VALUES (:sn, :sc, :ad, :ct, :st, :zp, 'Trial', :te)"
+             VALUES (:sn, :sc, :ad, :ct, :st, :zp, :ss, :te)"
         )->execute([
             ':sn' => $societyName, ':sc' => $societyCode, ':ad' => $address ?: $city,
-            ':ct' => $city, ':st' => $state, ':zp' => $zip, ':te' => $trialEnd
+            ':ct' => $city, ':st' => $state, ':zp' => $zip, ':ss' => $socStatus, ':te' => $trialEnd
         ]);
         $newSocId = (int)$conn->lastInsertId();
 
@@ -83,8 +126,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Seed starter subscription, main gate & starter building block
         $conn->prepare(
             "INSERT INTO sms_society_subscriptions (society_id, plan_id, billing_cycle, status, starts_at, expires_at, grace_until)
-             VALUES (:sid, :pid, 'Monthly', 'Trial', NOW(), :exp, DATE_ADD(:exp2, INTERVAL 7 DAY))"
-        )->execute([':sid' => $newSocId, ':pid' => $planId, ':exp' => $trialEnd, ':exp2' => $trialEnd]);
+             VALUES (:sid, :pid, :cyc, :sub_st, NOW(), :exp, DATE_ADD(:exp2, INTERVAL 7 DAY))"
+        )->execute([':sid' => $newSocId, ':pid' => $planId, ':cyc' => $billingCycle, ':sub_st' => $socStatus, ':exp' => $subEnd, ':exp2' => $subEnd]);
+
+        if ($isPaidRazorpay) {
+            $invNo = 'SAAS-' . date('Ym') . '-' . $newSocId . '-' . strtoupper(bin2hex(random_bytes(2)));
+            $conn->prepare(
+                "INSERT INTO sms_saas_invoices (invoice_number, society_id, plan_id, amount, billing_period, status, paid_at, payment_ref)
+                 VALUES (:ino, :sid, :pid, :amt, :bp, 'Paid', NOW(), :pref)"
+            )->execute([
+                ':ino' => $invNo,
+                ':sid' => $newSocId,
+                ':pid' => $planId,
+                ':amt' => $planPrice,
+                ':bp' => "{$billingCycle} ({$planRow['plan_name']})",
+                ':pref' => $rzpPaymentId,
+            ]);
+        }
 
         $conn->prepare(
             "INSERT INTO sms_gates (society_id, gate_name, gate_type, open_time, close_time, is_active)
@@ -95,10 +153,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ->execute([':sid' => $newSocId]);
 
         $conn->commit();
-        logAudit($conn, $newSocId, $newAdminId, 'SOCIETY_ONBOARDED', 'society', $newSocId, ['plan' => $planRow['plan_name']]);
+        logAudit($conn, $newSocId, $newAdminId, 'SOCIETY_ONBOARDED', 'society', $newSocId, ['plan' => $planRow['plan_name'], 'mode' => $isPaidRazorpay ? 'razorpay' : 'trial']);
+
+        $msg = $isPaidRazorpay
+            ? "Payment verified! Society '{$societyName}' is now Active on {$planRow['plan_name']} (Code: {$societyCode})."
+            : "Welcome to SecureGate! Society '{$societyName}' created with code {$societyCode} (14-day Trial).";
 
         jsonSuccess([
-            'message' => "Welcome to SecureGate! Society '{$societyName}' created with code {$societyCode} (14-day Trial).",
+            'message' => $msg,
             'society_id' => $newSocId,
             'society_code' => $societyCode
         ], 201);
