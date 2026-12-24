@@ -132,7 +132,42 @@ function sendSmtpEmail(
     return ['status' => 'Failed', 'detail' => "SMTP send rejected ({$code}): {$msg}"];
 }
 
-function sendEmailMessage(string $toEmail, string $toName, string $subject, string $body, bool $isHtml = false): array {
+function resolveEmailSenderConfig(?string $category = null): array {
+    $cat = strtolower(trim((string)$category));
+    $bucket = '';
+    if (in_array($cat, ['onboarding', 'auth', 'welcome'], true)) {
+        $bucket = 'ONBOARDING';
+    } elseif (in_array($cat, ['payment_reminder', 'billing', 'saas', 'invoice'], true)) {
+        $bucket = 'BILLING';
+    } elseif (in_array($cat, ['emergency_sos', 'security_alert', 'visitor_arrival', 'gate_handover', 'emergency_broadcast', 'security'], true)) {
+        $bucket = 'SECURITY';
+    } elseif (in_array($cat, ['complaint_update', 'support', 'ticket'], true)) {
+        $bucket = 'SUPPORT';
+    } elseif (in_array($cat, ['society_notice', 'event_announcement', 'poll_reminder', 'facility_booking', 'marketplace_alert', 'notices'], true)) {
+        $bucket = 'NOTICES';
+    }
+
+    $smtpUser = trim((string)envValue('SMTP_USER', ''));
+    $smtpPass = (string)envValue('SMTP_PASS', '');
+    $fromEmail = trim((string)envValue('SMTP_FROM', $smtpUser ?: 'noreply@nexaquare.com'));
+
+    if ($bucket !== '') {
+        $bUser = trim((string)envValue("SMTP_USER_{$bucket}", ''));
+        $bPass = (string)envValue("SMTP_PASS_{$bucket}", '');
+        $bFrom = trim((string)envValue("SMTP_FROM_{$bucket}", ''));
+        if ($bUser !== '') $smtpUser = $bUser;
+        if ($bPass !== '') $smtpPass = $bPass;
+        if ($bFrom !== '') $fromEmail = $bFrom;
+    }
+
+    return [
+        'user' => $smtpUser,
+        'pass' => $smtpPass,
+        'from' => $fromEmail ?: ($smtpUser ?: 'noreply@nexaquare.com'),
+    ];
+}
+
+function sendEmailMessage(string $toEmail, string $toName, string $subject, string $body, bool $isHtml = false, ?string $category = null): array {
     $toEmail = trim($toEmail);
     if (!filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
         return ['status' => 'Failed', 'detail' => 'Invalid recipient email address'];
@@ -140,10 +175,11 @@ function sendEmailMessage(string $toEmail, string $toName, string $subject, stri
 
     $smtpHost = trim((string)envValue('SMTP_HOST', ''));
     $smtpPort = (int)envValue('SMTP_PORT', '465');
-    $smtpUser = trim((string)envValue('SMTP_USER', ''));
-    $smtpPass = (string)envValue('SMTP_PASS', '');
     $smtpEnc = trim((string)envValue('SMTP_ENCRYPTION', 'ssl'));
-    $fromEmail = trim((string)envValue('SMTP_FROM', $smtpUser ?: 'noreply@nexaquare.com'));
+    $sender = resolveEmailSenderConfig($category);
+    $smtpUser = $sender['user'];
+    $smtpPass = $sender['pass'];
+    $fromEmail = $sender['from'];
     $appEnv = strtolower(trim((string)envValue('APP_ENV', 'local')));
 
     $formattedBody = $isHtml

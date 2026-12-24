@@ -25,7 +25,7 @@ function processPendingDeliveryQueue(PDO $conn, ?int $societyId = null, int $lim
 
     $stmt = $conn->prepare(
         "SELECT d.id, d.channel, d.attempts, d.max_attempts,
-                n.title, n.message,
+                n.title, n.message, n.category,
                 u.email, CONCAT(p.first_name, ' ', p.last_name) AS full_name, p.phone_number
          FROM sms_notification_deliveries d
          INNER JOIN sms_notifications n ON d.notification_id = n.id
@@ -50,7 +50,7 @@ function processPendingDeliveryQueue(PDO $conn, ?int $societyId = null, int $lim
         $res = match ($r['channel']) {
             'whatsapp' => sendWhatsAppMessage((string)($r['phone_number'] ?? ''), (string)$r['title'], (string)$r['message']),
             'sms' => sendSmsMessage((string)($r['phone_number'] ?? ''), (string)$r['title'] . ': ' . (string)$r['message']),
-            'email' => sendEmailMessage((string)($r['email'] ?? ''), (string)($r['full_name'] ?? ''), (string)$r['title'], (string)$r['message']),
+            'email' => sendEmailMessage((string)($r['email'] ?? ''), (string)($r['full_name'] ?? ''), (string)$r['title'], (string)$r['message'], false, (string)($r['category'] ?? 'general')),
             default => ['status' => 'Sent', 'detail' => 'Marked delivered in unified queue']
         };
 

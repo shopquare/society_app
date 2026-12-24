@@ -203,7 +203,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             . "<p style='font-size:12px;color:#64748b;margin-bottom:0;'>Need help? Contact us at developer@nexaquare.com.</p>"
             . "</div></div></div>";
 
-        $mailResult = sendEmailMessage($email, $adminFullName, "Welcome to SecureGate — {$societyName} ({$societyCode})", $adminHtml, true);
+        $mailResult = sendEmailMessage($email, $adminFullName, "Welcome to SecureGate — {$societyName} ({$societyCode})", $adminHtml, true, 'onboarding');
         logAudit($conn, $newSocId, $newAdminId, 'EMAIL_ONBOARDING_ADMIN', 'email', $newAdminId, ['to' => $email, 'status' => $mailResult['status'] ?? 'Unknown', 'detail' => $mailResult['detail'] ?? '']);
 
         // Notify Platform Developer(s) of new society onboarding
@@ -231,7 +231,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             . "</div></div></div>";
         foreach (array_unique($devEmails) as $devEm) {
             if (filter_var((string)$devEm, FILTER_VALIDATE_EMAIL)) {
-                sendEmailMessage((string)$devEm, 'Platform Developer', "[SecureGate] New Society: {$societyName} ({$planRow['plan_name']})", $devHtml, true);
+                sendEmailMessage((string)$devEm, 'Platform Developer', "[SecureGate] New Society: {$societyName} ({$planRow['plan_name']})", $devHtml, true, 'onboarding');
             }
         }
 
