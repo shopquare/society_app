@@ -2,7 +2,7 @@
 // includes/channels/EmailProvider.php
 // Outbound SMTP / Shared-Hosting Email Dispatch Adapter
 
-function sendEmailMessage(string $toEmail, string $toName, string $subject, string $body): array {
+function sendEmailMessage(string $toEmail, string $toName, string $subject, string $body, bool $isHtml = false): array {
     $toEmail = trim($toEmail);
     if (!filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
         return ['status' => 'Failed', 'detail' => 'Invalid recipient email address'];
@@ -16,13 +16,16 @@ function sendEmailMessage(string $toEmail, string $toName, string $subject, stri
         return ['status' => 'Skipped', 'detail' => 'SMTP_HOST unconfigured (sandbox dry-run OK for ' . $toEmail . ')'];
     }
 
+    $contentType = $isHtml ? 'text/html; charset=UTF-8' : 'text/plain; charset=UTF-8';
     $headers = [
         'MIME-Version: 1.0',
-        'Content-type: text/plain; charset=UTF-8',
+        'Content-type: ' . $contentType,
         'From: SecureGate <' . $fromEmail . '>',
         'Reply-To: ' . $fromEmail
     ];
-    $formattedBody = "Hello " . ($toName ?: 'Resident') . ",\r\n\r\n" . $body . "\r\n\r\n-- SecureGate Notification Service";
+    $formattedBody = $isHtml
+        ? $body
+        : ("Hello " . ($toName ?: 'Resident') . ",\r\n\r\n" . $body . "\r\n\r\n-- SecureGate Notification Service");
 
     $ok = @mail($toEmail, $subject, $formattedBody, implode("\r\n", $headers));
     if ($ok) {

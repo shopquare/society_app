@@ -158,17 +158,81 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $conn->commit();
         logAudit($conn, $newSocId, $newAdminId, 'SOCIETY_ONBOARDED', 'society', $newSocId, ['plan' => $planRow['plan_name'], 'mode' => $isPaidPlan ? 'razorpay' : 'free']);
 
-        $loginUrl = ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://')
-            . ($_SERVER['HTTP_HOST'] ?? 'society.nexaquare.com')
-            . appBasePath() . '/login';
-        $mailBody = "Your society workspace has been created on SecureGate.\r\n\r\n"
-            . "Society Name: {$societyName}\r\n"
-            . "Unique Society Code: {$societyCode}\r\n"
-            . "Subscription Plan: {$planRow['plan_name']} ({$billingCycle})\r\n"
-            . "Admin Login Email: {$email}\r\n"
-            . "Sign In URL: {$loginUrl}\r\n\r\n"
-            . "Share your Unique Society Code ({$societyCode}) with residents and guards so they can register under your society.";
-        $mailResult = sendEmailMessage($email, trim("{$firstName} {$lastName}"), "Welcome to SecureGate — {$societyName} ({$societyCode})", $mailBody);
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+        $host = $_SERVER['HTTP_HOST'] ?? 'society.nexaquare.com';
+        $loginUrl = $scheme . $host . appBasePath() . '/login';
+        $platformUrl = $scheme . $host . appBasePath() . '/platform/dashboard';
+
+        $adminFullName = trim("{$firstName} {$lastName}");
+        $eName = htmlspecialchars($adminFullName, ENT_QUOTES, 'UTF-8');
+        $eSoc = htmlspecialchars($societyName, ENT_QUOTES, 'UTF-8');
+        $eCode = htmlspecialchars($societyCode, ENT_QUOTES, 'UTF-8');
+        $ePlan = htmlspecialchars($planRow['plan_name'], ENT_QUOTES, 'UTF-8');
+        $eCycle = htmlspecialchars($billingCycle, ENT_QUOTES, 'UTF-8');
+        $eLoc = htmlspecialchars("{$city}, {$state} - {$zip}", ENT_QUOTES, 'UTF-8');
+        $eEmail = htmlspecialchars($email, ENT_QUOTES, 'UTF-8');
+        $ePhone = htmlspecialchars($phone, ENT_QUOTES, 'UTF-8');
+        $eLogin = htmlspecialchars($loginUrl, ENT_QUOTES, 'UTF-8');
+        $ePlat = htmlspecialchars($platformUrl, ENT_QUOTES, 'UTF-8');
+
+        $paySummaryHtml = $isPaidPlan
+            ? "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Payment Status</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#047857;'>Paid &mdash; &#8377;" . number_format((float)$planPrice, 2) . " (Razorpay)</td></tr>"
+              . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Invoice Number</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-family:monospace;'>" . htmlspecialchars((string)($invNo ?? ''), ENT_QUOTES, 'UTF-8') . "</td></tr>"
+              . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Razorpay Payment ID</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-family:monospace;'>" . htmlspecialchars((string)$rzpPaymentId, ENT_QUOTES, 'UTF-8') . "</td></tr>"
+            : "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Payment Status</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#047857;'>Free Tier Activated (&#8377;0.00)</td></tr>";
+
+        $adminHtml = "<div style='font-family:Inter,Arial,sans-serif;background:#f8fafc;padding:24px;color:#0f172a;'>"
+            . "<div style='max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;'>"
+            . "<div style='background:#0f172a;color:#ffffff;padding:20px 24px;'>"
+            . "<div style='font-size:20px;font-weight:700;'>SecureGate</div>"
+            . "<div style='font-size:12px;color:#cbd5e1;margin-top:2px;'>Society Security &amp; Community Platform</div>"
+            . "</div>"
+            . "<div style='padding:24px;font-size:14px;line-height:1.6;'>"
+            . "<p style='margin-top:0;'>Dear <strong>{$eName}</strong>,</p>"
+            . "<p>Welcome to <strong>SecureGate</strong>! Your society workspace has been successfully created and activated.</p>"
+            . "<table style='width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;border:1px solid #e2e8f0;'>"
+            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;width:40%;'>Society Name</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:700;'>{$eSoc}</td></tr>"
+            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Unique Society Code</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-family:monospace;font-weight:700;color:#1e3a8a;'>{$eCode}</td></tr>"
+            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Location</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;'>{$eLoc}</td></tr>"
+            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Selected Plan</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:700;'>{$ePlan} ({$eCycle})</td></tr>"
+            . $paySummaryHtml
+            . "<tr><td style='padding:8px 12px;color:#64748b;'>Admin Login Email</td><td style='padding:8px 12px;'>{$eEmail}</td></tr>"
+            . "</table>"
+            . "<p style='margin:16px 0;'>Share your Unique Society Code (<strong>{$eCode}</strong>) with your residents and security guards so they can register under your society.</p>"
+            . "<p style='margin:20px 0;'><a href='{$eLogin}' style='display:inline-block;background:#1e3a8a;color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:8px;font-weight:700;font-size:13px;'>Sign In to Admin Portal &rarr;</a></p>"
+            . "<p style='font-size:12px;color:#64748b;margin-bottom:0;'>Need help? Contact us at developer@nexaquare.com.</p>"
+            . "</div></div></div>";
+
+        $mailResult = sendEmailMessage($email, $adminFullName, "Welcome to SecureGate — {$societyName} ({$societyCode})", $adminHtml, true);
+
+        // Notify Platform Developer(s) of new society onboarding
+        $devEmails = $conn->query("SELECT email FROM sms_users WHERE is_platform_admin = 1 AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN) ?: [];
+        $fallbackDev = trim((string)envValue('PLATFORM_ADMIN_EMAIL', 'developer@nexaquare.com'));
+        if (empty($devEmails) && $fallbackDev !== '') {
+            $devEmails = [$fallbackDev];
+        }
+        $devHtml = "<div style='font-family:Inter,Arial,sans-serif;background:#f8fafc;padding:24px;color:#0f172a;'>"
+            . "<div style='max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;'>"
+            . "<div style='background:#1e3a8a;color:#ffffff;padding:18px 24px;'>"
+            . "<div style='font-size:18px;font-weight:700;'>New Society Onboarded — SecureGate SaaS</div>"
+            . "<div style='font-size:12px;color:#dbeafe;margin-top:2px;'>Timestamp (IST): " . date('d M Y, h:i A') . "</div>"
+            . "</div>"
+            . "<div style='padding:24px;font-size:14px;line-height:1.6;'>"
+            . "<table style='width:100%;border-collapse:collapse;font-size:13px;border:1px solid #e2e8f0;'>"
+            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;width:40%;'>Society ID &amp; Name</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:700;'>#{$newSocId} &mdash; {$eSoc} ({$eCode})</td></tr>"
+            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Location</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;'>{$eLoc}</td></tr>"
+            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Plan &amp; Cycle</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:700;'>{$ePlan} ({$eCycle})</td></tr>"
+            . $paySummaryHtml
+            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Society Admin</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;'>{$eName} ({$eEmail})</td></tr>"
+            . "<tr><td style='padding:8px 12px;color:#64748b;'>Admin Phone</td><td style='padding:8px 12px;'>{$ePhone}</td></tr>"
+            . "</table>"
+            . "<p style='margin:20px 0 0;'><a href='{$ePlat}' style='display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:700;font-size:13px;'>Open Developer Console &rarr;</a></p>"
+            . "</div></div></div>";
+        foreach (array_unique($devEmails) as $devEm) {
+            if (filter_var((string)$devEm, FILTER_VALIDATE_EMAIL)) {
+                sendEmailMessage((string)$devEm, 'Platform Developer', "[SecureGate] New Society: {$societyName} ({$planRow['plan_name']})", $devHtml, true);
+            }
+        }
 
         $msg = $isPaidPlan
             ? "Payment verified! Society '{$societyName}' is now Active on {$planRow['plan_name']} (Code: {$societyCode}). Please sign in."
