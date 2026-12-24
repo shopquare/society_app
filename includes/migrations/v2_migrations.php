@@ -1189,6 +1189,10 @@ function migratePhase9Saas(PDO $conn): void {
         v2SafeAlter($conn, "ALTER TABLE sms_users ADD COLUMN is_platform_admin TINYINT(1) NOT NULL DEFAULT 0 AFTER role_id");
         v2SafeAlter($conn, "UPDATE sms_users SET is_platform_admin = 1 WHERE id = 1");
     }
+    if (v2TableExists($conn, 'sms_users')) {
+        v2SafeAlter($conn, "ALTER TABLE sms_users MODIFY COLUMN society_id INT NULL DEFAULT NULL");
+        v2SafeAlter($conn, "UPDATE sms_users SET society_id = NULL WHERE is_platform_admin = 1 AND society_id IS NOT NULL");
+    }
     if (v2TableExists($conn, 'sms_societies') && !v2ColumnExists($conn, 'sms_societies', 'status')) {
         v2SafeAlter($conn, "ALTER TABLE sms_societies ADD COLUMN status ENUM('Active', 'Grace_Period', 'Suspended', 'Trial') NOT NULL DEFAULT 'Active' AFTER zip_code, ADD COLUMN trial_ends_at DATETIME NULL AFTER status, ADD COLUMN onboarding_notes VARCHAR(255) NULL AFTER trial_ends_at");
     }

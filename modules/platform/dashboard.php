@@ -32,9 +32,14 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold text-slate-900 font-serif">Multi-Society SaaS Platform Console</h1>
-                <p class="text-sm text-slate-500 mt-1">Manage tenant societies, subscription tiers, quotas, SaaS invoices, and support escalations.</p>
+                <p class="text-sm text-slate-500 mt-1">Manage tenant societies, subscription tiers, quotas, users across societies, SaaS invoices, and support escalations.</p>
             </div>
-            <a href="<?php echo $base; ?>/register-society" target="_blank" class="px-4 py-2 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg">+ Onboard New Society</a>
+            <div class="flex flex-wrap items-center gap-2">
+                <select id="global-soc-filter" onchange="onGlobalSocietyFilterChange()" class="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-lg bg-white text-slate-700">
+                    <option value="">All Societies (Global View)</option>
+                </select>
+                <a href="<?php echo $base; ?>/register-society" target="_blank" class="px-4 py-2 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg">+ Onboard New Society</a>
+            </div>
         </div>
 
         <div id="saas-kpis" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
@@ -114,6 +119,38 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             <div class="bg-white rounded-xl border border-slate-200 p-5">
                 <h2 class="font-bold text-slate-900 mb-3">Society Support Tickets</h2>
                 <div id="saas-tkt-list" class="space-y-2 text-xs">Loading...</div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 font-serif">All Societies Users Directory</h2>
+                    <p class="text-xs text-slate-500">View accounts across every society (Developer / Platform Super Admin belongs to no specific society).</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <select id="user-role-filter" onchange="renderPlatformUsers()" class="px-3 py-1.5 border border-slate-300 rounded-lg bg-white">
+                        <option value="">All Roles</option>
+                        <option value="1">Super Admin / Developer</option>
+                        <option value="2">Committee</option>
+                        <option value="3">Resident</option>
+                        <option value="4">Guard</option>
+                    </select>
+                    <input type="text" id="user-search-filter" oninput="renderPlatformUsers()" placeholder="Search name or email..." class="px-3 py-1.5 border border-slate-300 rounded-lg bg-white">
+                </div>
+            </div>
+            <div class="overflow-x-auto max-h-96 overflow-y-auto">
+                <table class="w-full text-left text-xs whitespace-nowrap">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0">
+                        <tr>
+                            <th class="px-4 py-3">User</th>
+                            <th class="px-4 py-3">Society Scope</th>
+                            <th class="px-4 py-3">Role</th>
+                            <th class="px-4 py-3">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="saas-users-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
             </div>
         </div>
 
@@ -211,10 +248,29 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
     <script>
         const csrfToken = document.getElementById('csrf_token').value;
         let platformPlans = [];
+        let platformUsers = [];
+        let selectedSocietyFilter = '';
         document.addEventListener('DOMContentLoaded', loadPlatform);
 
+        function onGlobalSocietyFilterChange() {
+            selectedSocietyFilter = document.getElementById('global-soc-filter').value;
+            if (selectedSocietyFilter) {
+                const subSoc = document.getElementById('sub-soc');
+                if (subSoc) subSoc.value = selectedSocietyFilter;
+            }
+            loadPlatform();
+        }
+
+        function focusSocietyFilter(sid) {
+            const sel = document.getElementById('global-soc-filter');
+            if (!sel) return;
+            sel.value = String(sid || '');
+            onGlobalSocietyFilterChange();
+        }
+
         async function loadPlatform() {
-            const res = await fetch(appPath('/api/platform_admin.php'));
+            const qs = selectedSocietyFilter ? `?society_id=${encodeURIComponent(selectedSocietyFilter)}` : '';
+            const res = await fetch(appPath(`/api/platform_admin.php${qs}`));
             const r = await res.json();
             if (!res.ok || r.status !== 'success') return;
             const d = r.data || r;
@@ -229,7 +285,19 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             const socs = d.societies || [];
             const plans = d.plans || [];
             platformPlans = plans;
+            platformUsers = d.users || [];
+
+            const globalFilter = document.getElementById('global-soc-filter');
+            if (globalFilter) {
+                globalFilter.innerHTML = `<option value="">All Societies (Global View)</option>` +
+                    socs.map(s => `<option value="${s.id}">${escapeHtml(s.society_name)} (${escapeHtml(s.society_code)})</option>`).join('');
+                globalFilter.value = selectedSocietyFilter;
+            }
+
             document.getElementById('sub-soc').innerHTML = socs.map(s => `<option value="${s.id}">${escapeHtml(s.society_name)} (${escapeHtml(s.society_code)})</option>`).join('');
+            if (selectedSocietyFilter) {
+                document.getElementById('sub-soc').value = selectedSocietyFilter;
+            }
             document.getElementById('sub-plan').innerHTML = plans.map(p => `<option value="${p.id}">${escapeHtml(p.plan_name)} (₹${parseFloat(p.monthly_price).toFixed(0)}/mo)</option>`).join('');
 
             document.getElementById('saas-plans-tbody').innerHTML = plans.map(p => {
@@ -246,14 +314,17 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 </tr>`;
             }).join('');
 
-            document.getElementById('saas-socs-tbody').innerHTML = socs.map(s => `
+            const visibleSocs = selectedSocietyFilter ? socs.filter(s => String(s.id) === String(selectedSocietyFilter)) : socs;
+            document.getElementById('saas-socs-tbody').innerHTML = visibleSocs.map(s => `
                 <tr class="hover:bg-slate-50">
                     <td class="px-4 py-3"><div class="font-bold text-slate-900">${escapeHtml(s.society_name)}</div><div class="font-mono text-[11px] text-slate-400">${escapeHtml(s.society_code)} • ${escapeHtml(s.city || '')}</div></td>
                     <td class="px-4 py-3"><strong>${escapeHtml(s.plan_name || 'Enterprise')}</strong><div class="text-slate-400">${escapeHtml(s.billing_cycle || 'Annual')}</div></td>
                     <td class="px-4 py-3">${s.total_flats || 0} / ${s.max_flats || 5000} Flats • ${s.total_users || 0} Users</td>
                     <td class="px-4 py-3"><span class="px-2 py-0.5 rounded font-semibold ${s.status === 'Suspended' || s.subscription_status === 'Expired' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${escapeHtml(s.subscription_status || s.status)}</span></td>
-                    <td class="px-4 py-3 text-right space-x-1">${s.id > 1 ? `<button onclick="extendTrial(${s.id}, 14)" class="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold cursor-pointer">+14d Trial</button><button onclick="toggleSuspend(${s.id}, '${s.status === 'Suspended' ? 'Active' : 'Suspended'}')" class="px-2.5 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${s.status === 'Suspended' ? 'Activate' : 'Suspend'}</button>` : '<span class="text-slate-400">Primary</span>'}</td>
+                    <td class="px-4 py-3 text-right space-x-1"><button onclick="focusSocietyFilter('${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? '' : s.id}')" class="px-2 py-1 rounded border border-brand-200 text-brand-900 font-semibold cursor-pointer">${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? 'Show All' : 'Filter'}</button>${s.id > 1 ? `<button onclick="extendTrial(${s.id}, 14)" class="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold cursor-pointer">+14d Trial</button><button onclick="toggleSuspend(${s.id}, '${s.status === 'Suspended' ? 'Active' : 'Suspended'}')" class="px-2.5 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${s.status === 'Suspended' ? 'Activate' : 'Suspend'}</button>` : '<span class="text-slate-400">Primary</span>'}</td>
                 </tr>`).join('');
+
+            renderPlatformUsers();
 
             const invs = d.saas_invoices || [];
             document.getElementById('saas-inv-list').innerHTML = invs.length ? invs.map(i => `
@@ -274,6 +345,32 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 document.getElementById('plat-ads-pub').value = d.adsense.adsense_publisher_id || '';
                 document.getElementById('plat-ads-slot').value = d.adsense.adsense_slot_id || '';
             }
+        }
+
+        function renderPlatformUsers() {
+            const tbody = document.getElementById('saas-users-tbody');
+            if (!tbody) return;
+            const roleVal = document.getElementById('user-role-filter')?.value || '';
+            const q = (document.getElementById('user-search-filter')?.value || '').trim().toLowerCase();
+            const filtered = platformUsers.filter(u => {
+                if (roleVal && String(u.role_id) !== String(roleVal)) return false;
+                if (q) {
+                    const hay = `${u.full_name || ''} ${u.email || ''} ${u.society_name || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+            tbody.innerHTML = filtered.length ? filtered.map(u => {
+                const isPlat = Number(u.is_platform_admin) === 1;
+                const socLabel = u.society_id ? `${escapeHtml(u.society_name || 'Society #' + u.society_id)} (${escapeHtml(u.society_code || '')})` : '<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 font-bold">Platform (Global / No Society)</span>';
+                const roleLabel = isPlat ? 'Developer / Platform Super Admin' : escapeHtml(u.role_name || ('Role #' + u.role_id));
+                return `<tr class="hover:bg-slate-50">
+                    <td class="px-4 py-2.5"><div class="font-bold text-slate-900">${escapeHtml(u.full_name || u.email)}</div><div class="text-[11px] text-slate-500">${escapeHtml(u.email)}</div></td>
+                    <td class="px-4 py-2.5">${socLabel}</td>
+                    <td class="px-4 py-2.5 font-semibold">${roleLabel}</td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded font-semibold ${u.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${escapeHtml(u.status)}</span></td>
+                </tr>`;
+            }).join('') : '<tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">No users match the selected filters.</td></tr>';
         }
 
         async function savePlatformAdsense() {

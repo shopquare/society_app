@@ -88,16 +88,17 @@ try {
 
     $seeded = [];
     foreach ($accounts as $acc) {
+        $targetSocietyId = !empty($acc['is_platform_admin']) ? null : $societyId;
         $stmt = $conn->prepare("SELECT id FROM sms_users WHERE email = ? LIMIT 1");
         $stmt->execute([$acc['email']]);
         $uid = (int)$stmt->fetchColumn();
 
         if ($uid > 0) {
             $conn->prepare("UPDATE sms_users SET society_id = ?, password_hash = ?, role_id = ?, is_platform_admin = ?, status = 'active' WHERE id = ?")
-                ->execute([$societyId, $passwordHash, $acc['role_id'], $acc['is_platform_admin'], $uid]);
+                ->execute([$targetSocietyId, $passwordHash, $acc['role_id'], $acc['is_platform_admin'], $uid]);
         } else {
             $conn->prepare("INSERT INTO sms_users (society_id, email, password_hash, role_id, is_platform_admin, status) VALUES (?, ?, ?, ?, ?, 'active')")
-                ->execute([$societyId, $acc['email'], $passwordHash, $acc['role_id'], $acc['is_platform_admin']]);
+                ->execute([$targetSocietyId, $acc['email'], $passwordHash, $acc['role_id'], $acc['is_platform_admin']]);
             $uid = (int)$conn->lastInsertId();
         }
 
@@ -111,7 +112,7 @@ try {
                 ->execute([$uid, $acc['first'], $acc['last'], $acc['phone']]);
         }
 
-        if ($acc['admin_role_id'] !== null) {
+        if ($acc['admin_role_id'] !== null && empty($acc['is_platform_admin'])) {
             $conn->prepare("INSERT IGNORE INTO sms_user_admin_roles (user_id, admin_role_id, society_id) VALUES (?, ?, ?)")
                 ->execute([$uid, $acc['admin_role_id'], $societyId]);
         }

@@ -1936,7 +1936,7 @@ DROP TABLE IF EXISTS `sms_users`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `sms_users` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
-  `society_id` int(11) NOT NULL,
+  `society_id` int(11) DEFAULT NULL,
   `email` varchar(100) NOT NULL,
   `password_hash` varchar(255) NOT NULL,
   `role_id` int(11) NOT NULL,

@@ -15,6 +15,8 @@ $actorId = (int)$_SESSION['user_id'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     try {
+        $filterSid = isset($_GET['society_id']) && $_GET['society_id'] !== '' ? (int)$_GET['society_id'] : 0;
+
         $societies = $conn->query(
             "SELECT s.*,
                     COALESCE(sub.status, 'Active') AS subscription_status,
@@ -30,20 +32,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
         $plans = $conn->query("SELECT * FROM sms_subscription_plans ORDER BY monthly_price ASC")->fetchAll();
 
-        $invoices = $conn->query(
+        $invWhere = $filterSid > 0 ? "WHERE si.society_id = :fsid" : "";
+        $invStmt = $conn->prepare(
             "SELECT si.*, s.society_name, p.plan_name
              FROM sms_saas_invoices si
              INNER JOIN sms_societies s ON si.society_id = s.id
              INNER JOIN sms_subscription_plans p ON si.plan_id = p.id
+             {$invWhere}
              ORDER BY si.created_at DESC LIMIT 80"
-        )->fetchAll();
+        );
+        if ($filterSid > 0) {
+            $invStmt->bindValue(':fsid', $filterSid, PDO::PARAM_INT);
+        }
+        $invStmt->execute();
+        $invoices = $invStmt->fetchAll();
 
-        $tickets = $conn->query(
+        $tktWhere = $filterSid > 0 ? "WHERE t.society_id = :fsid" : "";
+        $tktStmt = $conn->prepare(
             "SELECT t.*, s.society_name
              FROM sms_platform_tickets t
              INNER JOIN sms_societies s ON t.society_id = s.id
+             {$tktWhere}
              ORDER BY FIELD(t.status, 'Open', 'In_Progress', 'Resolved', 'Closed'), t.created_at DESC LIMIT 80"
-        )->fetchAll();
+        );
+        if ($filterSid > 0) {
+            $tktStmt->bindValue(':fsid', $filterSid, PDO::PARAM_INT);
+        }
+        $tktStmt->execute();
+        $tickets = $tktStmt->fetchAll();
+
+        $userWhere = $filterSid > 0 ? "WHERE u.society_id = :fsid" : "";
+        $userStmt = $conn->prepare(
+            "SELECT u.id, u.society_id, u.email, u.role_id, COALESCE(u.is_platform_admin, 0) AS is_platform_admin, u.status, u.last_login,
+                    r.role_name, s.society_name, s.society_code,
+                    TRIM(CONCAT(COALESCE(p.first_name, ''), ' ', COALESCE(p.last_name, ''))) AS full_name,
+                    p.phone_number
+             FROM sms_users u
+             LEFT JOIN sms_roles r ON u.role_id = r.id
+             LEFT JOIN sms_societies s ON u.society_id = s.id
+             LEFT JOIN sms_user_profiles p ON u.id = p.user_id
+             {$userWhere}
+             ORDER BY COALESCE(u.is_platform_admin, 0) DESC, u.society_id ASC, u.role_id ASC, u.id ASC
+             LIMIT 300"
+        );
+        if ($filterSid > 0) {
+            $userStmt->bindValue(':fsid', $filterSid, PDO::PARAM_INT);
+        }
+        $userStmt->execute();
+        $users = $userStmt->fetchAll();
 
         $mrr = 0.0;
         foreach ($societies as $soc) {
@@ -69,6 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             'plans' => $plans,
             'saas_invoices' => $invoices,
             'tickets' => $tickets,
+            'users' => $users,
             'adsense' => $adsenseRow
         ]);
     } catch (Throwable $e) {

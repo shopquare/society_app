@@ -9,7 +9,7 @@ initApi(['GET', 'POST']);
 requireApiAuth([1, 2, 3, 4]);
 
 $userId = (int)$_SESSION['user_id'];
-$societyId = (int)$_SESSION['society_id'];
+$societyId = (int)($_SESSION['society_id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $action = trim((string)($_GET['action'] ?? 'list'));

@@ -67,7 +67,8 @@ function getJsonInput(): array {
  * Requires an authenticated session and (optionally) one of the allowed role IDs.
  */
 function requireApiAuth(?array $allowedRoles = null): void {
-    if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || empty($_SESSION['user_id']) || empty($_SESSION['society_id'])) {
+    $isPlatform = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdmin();
+    if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || empty($_SESSION['user_id']) || (empty($_SESSION['society_id']) && !$isPlatform)) {
         if (!empty($_COOKIE['society_remember'])) {
             if (!attemptPersistentLogin((string)$_COOKIE['society_remember'])) {
                 jsonError('Authentication required.', 401);

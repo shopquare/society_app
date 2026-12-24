@@ -21,7 +21,7 @@ if ($email === '' || $password === '' || !filter_var($email, FILTER_VALIDATE_EMA
 }
 
 try {
-    $query = "SELECT u.id, u.society_id, u.password_hash, u.role_id, u.status,
+    $query = "SELECT u.id, u.society_id, u.password_hash, u.role_id, COALESCE(u.is_platform_admin, 0) AS is_platform_admin, u.status,
                      p.first_name, un.unit_number
               FROM sms_users u
               LEFT JOIN sms_user_profiles p ON u.id = p.user_id
@@ -63,13 +63,14 @@ try {
         }
 
         $_SESSION['user_id'] = (int)$user['id'];
-        $_SESSION['society_id'] = (int)$user['society_id'];
+        $_SESSION['society_id'] = $user['society_id'] !== null ? (int)$user['society_id'] : null;
         $_SESSION['role_id'] = (int)$user['role_id'];
+        $_SESSION['is_platform_admin'] = ((int)($user['is_platform_admin'] ?? 0) === 1);
         $_SESSION['first_name'] = $user['first_name'] ?? '';
         $_SESSION['unit_number'] = $user['unit_number'] ?? null;
         $_SESSION['logged_in'] = true;
 
-        loadUserPermissionContext($conn, (int)$user['id'], (int)$user['society_id'], (int)$user['role_id']);
+        loadUserPermissionContext($conn, (int)$user['id'], (int)($user['society_id'] ?? 0), (int)$user['role_id']);
         if ($remember) {
             issuePersistentToken($conn, (int)$user['id']);
         }

@@ -107,8 +107,8 @@ function hasPermission(string $permissionKey): bool {
 
     if (!isset($_SESSION['permissions']) || !is_array($_SESSION['permissions'])) {
         global $conn;
-        if ($conn instanceof PDO && !empty($_SESSION['user_id']) && !empty($_SESSION['society_id'])) {
-            loadUserPermissionContext($conn, (int)$_SESSION['user_id'], (int)$_SESSION['society_id'], $roleId);
+        if ($conn instanceof PDO && !empty($_SESSION['user_id']) && (!empty($_SESSION['society_id']) || isPlatformSuperAdmin())) {
+            loadUserPermissionContext($conn, (int)$_SESSION['user_id'], (int)($_SESSION['society_id'] ?? 0), $roleId);
         } else {
             return false;
         }

@@ -119,7 +119,7 @@ function attemptPersistentLogin(string $rawToken): bool {
         $now = (new DateTime())->format('Y-m-d H:i:s');
 
         $stmt = $conn->prepare(
-            "SELECT t.id, t.user_id, u.society_id, u.role_id, u.status, p.first_name, p.last_name, uu.unit_number
+            "SELECT t.id, t.user_id, u.society_id, u.role_id, COALESCE(u.is_platform_admin, 0) AS is_platform_admin, u.status, p.first_name, p.last_name, uu.unit_number
              FROM sms_persistent_tokens t
              INNER JOIN sms_users u ON t.user_id = u.id
              LEFT JOIN sms_user_profiles p ON u.id = p.user_id
@@ -134,8 +134,9 @@ function attemptPersistentLogin(string $rawToken): bool {
             startSecureSession();
             $_SESSION['logged_in'] = true;
             $_SESSION['user_id'] = (int)$user['user_id'];
-            $_SESSION['society_id'] = (int)$user['society_id'];
+            $_SESSION['society_id'] = $user['society_id'] !== null ? (int)$user['society_id'] : null;
             $_SESSION['role_id'] = (int)$user['role_id'];
+            $_SESSION['is_platform_admin'] = ((int)($user['is_platform_admin'] ?? 0) === 1);
             $_SESSION['first_name'] = $user['first_name'] ?? 'Resident';
             $_SESSION['last_name'] = $user['last_name'] ?? '';
             $_SESSION['unit_number'] = $user['unit_number'] ?? null;
@@ -147,7 +148,7 @@ function attemptPersistentLogin(string $rawToken): bool {
             $upd->execute([':exp' => $newExpiry, ':id' => $user['id']]);
 
             if (function_exists('loadUserPermissionContext')) {
-                loadUserPermissionContext($conn, (int)$user['user_id'], (int)$user['society_id'], (int)$user['role_id']);
+                loadUserPermissionContext($conn, (int)$user['user_id'], (int)($user['society_id'] ?? 0), (int)$user['role_id']);
             }
 
             return true;

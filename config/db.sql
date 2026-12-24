@@ -31,7 +31,7 @@ INSERT IGNORE INTO sms_societies (id, society_name, society_code, address, city,
 -- 3. Core Users Table
 CREATE TABLE IF NOT EXISTS sms_users (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    society_id INT NOT NULL,
+    society_id INT NULL DEFAULT NULL,
     email VARCHAR(100) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     role_id INT NOT NULL,
