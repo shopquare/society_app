@@ -186,6 +186,29 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
+                    <h2 class="text-lg font-bold text-slate-900 font-serif">Outbound Email Buckets &amp; SMTP Verification</h2>
+                    <p class="text-xs text-slate-500">Check active sender addresses for each notification category and send a live test email per bucket.</p>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs whitespace-nowrap">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                        <tr>
+                            <th class="px-4 py-2.5">Bucket</th>
+                            <th class="px-4 py-2.5">Active Sender (From)</th>
+                            <th class="px-4 py-2.5">SMTP User</th>
+                            <th class="px-4 py-2.5">Mode</th>
+                            <th class="px-4 py-2.5 text-right">Verify</th>
+                        </tr>
+                    </thead>
+                    <tbody id="plat-email-buckets-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
                     <h2 class="text-lg font-bold text-slate-900 font-serif">Email &amp; Notification Delivery Logs</h2>
                     <p class="text-xs text-slate-500">Verify sent, failed, or skipped emails, push notifications, and alerts across all societies.</p>
                 </div>
@@ -513,6 +536,23 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 col-span-2"><div class="text-slate-400">Outbound Email (SMTP)</div><div class="font-bold mt-0.5 ${h.smtp_configured ? 'text-emerald-700' : 'text-amber-700'}">${h.smtp_configured ? 'Authenticated SMTP Configured' : 'Using PHP mail() fallback — add SMTP_HOST/USER/PASS in .env'}</div></div>`;
             }
 
+            const buckets = h.email_buckets || [];
+            const bTbody = document.getElementById('plat-email-buckets-tbody');
+            if (bTbody) {
+                bTbody.innerHTML = buckets.length ? buckets.map(b => {
+                    const badge = b.smtp_ready
+                        ? (b.custom ? '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">Custom SMTP</span>' : '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">Default SMTP</span>')
+                        : '<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-semibold">mail() Fallback</span>';
+                    return `<tr class="hover:bg-slate-50">
+                        <td class="px-4 py-2.5 font-mono font-bold text-slate-900">${escapeHtml(b.bucket)}</td>
+                        <td class="px-4 py-2.5 text-slate-700">${escapeHtml(b.from || '—')}</td>
+                        <td class="px-4 py-2.5 text-slate-500">${escapeHtml(b.user || '—')}</td>
+                        <td class="px-4 py-2.5">${badge}</td>
+                        <td class="px-4 py-2.5 text-right"><button type="button" onclick="sendTestEmail('${escapeHtml(b.category)}')" class="px-2.5 py-1 rounded border border-brand-200 text-brand-900 font-semibold hover:bg-brand-50 cursor-pointer">Test ${escapeHtml(b.bucket)}</button></td>
+                    </tr>`;
+                }).join('') : '<tr><td colspan="5" class="px-4 py-4 text-center text-slate-400">No email buckets loaded.</td></tr>';
+            }
+
             const invs = d.saas_invoices || [];
             document.getElementById('saas-inv-list').innerHTML = invs.length ? invs.map(i => `
                 <div class="p-3 border border-slate-100 rounded-lg flex justify-between items-center">
@@ -708,12 +748,12 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             if (res.ok) loadPlatform();
         }
 
-        async function sendTestEmail() {
-            const toEmail = prompt('Enter recipient email to test SMTP delivery:');
+        async function sendTestEmail(category = 'default') {
+            const toEmail = prompt(`Enter recipient email to test [${String(category).toUpperCase()}] SMTP delivery:`);
             if (!toEmail) return;
             const res = await fetch(appPath('/api/platform_admin.php'), {
                 method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ csrf_token: csrfToken, action: 'send_test_email', to_email: toEmail.trim() })
+                body: JSON.stringify({ csrf_token: csrfToken, action: 'send_test_email', to_email: toEmail.trim(), category })
             });
             const r = await res.json();
             showToast(r.message || 'Done', res.ok ? 'success' : 'error');

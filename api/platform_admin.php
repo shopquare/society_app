@@ -146,6 +146,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             }
         }
 
+        $smtpHost = trim((string)envValue('SMTP_HOST', ''));
+        $bucketMap = [
+            'DEFAULT' => null,
+            'ONBOARDING' => 'onboarding',
+            'BILLING' => 'billing',
+            'SECURITY' => 'security',
+            'SUPPORT' => 'support',
+            'NOTICES' => 'notices',
+        ];
+        $emailBuckets = [];
+        foreach ($bucketMap as $bName => $bCat) {
+            $cfg = resolveEmailSenderConfig($bCat);
+            $hasCustom = $bName !== 'DEFAULT' && (
+                trim((string)envValue("SMTP_FROM_{$bName}", '')) !== '' ||
+                trim((string)envValue("SMTP_USER_{$bName}", '')) !== ''
+            );
+            $emailBuckets[] = [
+                'bucket' => $bName,
+                'category' => $bCat ?? 'default',
+                'from' => $cfg['from'],
+                'user' => $cfg['user'],
+                'custom' => $hasCustom,
+                'smtp_ready' => $smtpHost !== '' && $cfg['user'] !== '' && $cfg['pass'] !== '',
+            ];
+        }
+
         $adsenseRow = $conn->query("SELECT ads_enabled AS adsense_enabled, adsense_publisher_id, adsense_slot_id FROM sms_ad_settings ORDER BY id ASC LIMIT 1")->fetch() ?: [
             'adsense_enabled' => 0,
             'adsense_publisher_id' => '',
@@ -173,7 +199,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 'timezone' => date_default_timezone_get(),
                 'uploads_mb' => round($uploadsBytes / 1048576, 2),
                 'razorpay_configured' => trim((string)envValue('RAZORPAY_KEY_ID', '')) !== '' && trim((string)envValue('RAZORPAY_KEY_SECRET', '')) !== '',
-                'smtp_configured' => trim((string)envValue('SMTP_HOST', '')) !== '' && trim((string)envValue('SMTP_USER', '')) !== ''
+                'smtp_configured' => trim((string)envValue('SMTP_HOST', '')) !== '' && trim((string)envValue('SMTP_USER', '')) !== '',
+                'email_buckets' => $emailBuckets
             ],
             'adsense' => $adsenseRow
         ]);
@@ -457,20 +484,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             jsonSuccess(['message' => "Announcement delivered to {$sent} Society Admin(s)."]);
         } elseif ($action === 'send_test_email') {
             $to = trim((string)($data['to_email'] ?? ''));
+            $bucketCat = trim((string)($data['category'] ?? 'default'));
             if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
                 jsonError('Please enter a valid recipient email address.', 400);
             }
+            $sender = resolveEmailSenderConfig($bucketCat === 'default' ? null : $bucketCat);
             $res = sendEmailMessage(
                 $to,
                 'Platform Developer',
-                'SecureGate SMTP Test — ' . date('d M Y H:i:s'),
-                '<p>This is a live test email from <strong>SecureGate</strong> (' . htmlspecialchars((string)($_SERVER['HTTP_HOST'] ?? 'society.nexaquare.com'), ENT_QUOTES, 'UTF-8') . ').</p><p>Your outbound email transport is working.</p>',
-                true
+                'SecureGate SMTP Test [' . strtoupper($bucketCat) . '] — ' . date('d M Y H:i:s'),
+                '<p>Live SMTP test from <strong>SecureGate</strong> (' . htmlspecialchars((string)($_SERVER['HTTP_HOST'] ?? 'society.nexaquare.com'), ENT_QUOTES, 'UTF-8') . ').</p>'
+                . '<p><strong>Bucket:</strong> ' . htmlspecialchars(strtoupper($bucketCat), ENT_QUOTES, 'UTF-8')
+                . '<br><strong>From:</strong> ' . htmlspecialchars($sender['from'], ENT_QUOTES, 'UTF-8') . '</p>',
+                true,
+                $bucketCat === 'default' ? null : $bucketCat
             );
             if ($res['status'] !== 'Sent') {
                 jsonError($res['detail'] ?? 'Email send failed.', 500);
             }
-            jsonSuccess(['message' => "Test email sent to {$to} ({$res['detail']})."]);
+            jsonSuccess(['message' => "Test email [{$bucketCat}] sent from {$sender['from']} to {$to} ({$res['detail']})."]);
         } else {
             jsonError('Invalid platform action.', 400);
         }
