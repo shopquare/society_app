@@ -101,6 +101,8 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 <a href="<?php echo $base; ?>/register-society" class="hover:text-brand-900 font-medium hover:underline">Register New Society</a>
                 <span aria-hidden="true">•</span>
                 <a href="<?php echo $base; ?>/download" class="hover:text-brand-900 font-medium hover:underline">Mobile App (APK)</a>
+                <span aria-hidden="true">•</span>
+                <a href="<?php echo $base; ?>/privacy" class="hover:text-brand-900 font-medium hover:underline">Privacy Policy</a>
             </div>
         </div>
     </main>

@@ -55,6 +55,12 @@ switch ($path) {
         require __DIR__ . '/download.php';
         break;
 
+    case '/privacy':
+    case '/privacy/':
+    case '/privacy-policy':
+        require __DIR__ . '/modules/auth/privacy.php';
+        break;
+
     case '/register':
         require __DIR__ . '/modules/auth/register.php';
         break;
