@@ -184,6 +184,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $expSql = ($status === 'Expired') ? "DATE_SUB(NOW(), INTERVAL 1 DAY)" : "DATE_ADD(NOW(), INTERVAL {$days} DAY)";
             $graceSql = ($status === 'Expired') ? "DATE_SUB(NOW(), INTERVAL 1 DAY)" : "DATE_ADD(NOW(), INTERVAL " . ($days + 7) . " DAY)";
 
+            $conn->beginTransaction();
+            $socChk = $conn->prepare("SELECT id FROM sms_societies WHERE id = :sid LIMIT 1 FOR UPDATE");
+            $socChk->execute([':sid' => $sid]);
+            if (!$socChk->fetch()) {
+                $conn->rollBack();
+                jsonError('Society not found.', 404);
+            }
+
             $conn->prepare(
                 "INSERT INTO sms_society_subscriptions (society_id, plan_id, billing_cycle, status, starts_at, expires_at, grace_until)
                  VALUES (:sid, :pid, :cyc, :st, NOW(), {$expSql}, {$graceSql})
@@ -199,6 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     "INSERT INTO sms_saas_invoices (invoice_number, society_id, plan_id, amount, billing_period, status) VALUES (:ino, :sid, :pid, :amt, :bp, 'Unpaid')"
                 )->execute([':ino' => $invNo, ':sid' => $sid, ':pid' => $pid, ':amt' => $price, ':bp' => "{$cycle} ({$pRow['plan_name']})"]);
             }
+            $conn->commit();
             jsonSuccess(['message' => 'Society subscription plan updated cleanly.']);
         } elseif ($action === 'toggle_society_suspend') {
             $sid = (int)($data['society_id'] ?? 0);
@@ -209,9 +218,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             jsonSuccess(['message' => "Society status set to {$newSt}."]);
         } elseif ($action === 'mark_saas_invoice_paid') {
             $iid = (int)($data['invoice_id'] ?? 0);
+            if ($iid <= 0) jsonError('Valid invoice ID required.', 400);
             $ref = trim((string)($data['payment_ref'] ?? ('SAAS-PAY-' . time())));
+
+            $conn->beginTransaction();
+            $invStmt = $conn->prepare("SELECT id, society_id, status FROM sms_saas_invoices WHERE id = :id LIMIT 1 FOR UPDATE");
+            $invStmt->execute([':id' => $iid]);
+            $inv = $invStmt->fetch();
+            if (!$inv) {
+                $conn->rollBack();
+                jsonError('SaaS invoice not found.', 404);
+            }
+            if ($inv['status'] === 'Paid') {
+                $conn->rollBack();
+                jsonError('SaaS invoice is already marked Paid.', 409);
+            }
+
             $conn->prepare("UPDATE sms_saas_invoices SET status = 'Paid', paid_at = NOW(), payment_ref = :ref WHERE id = :id")
                 ->execute([':ref' => $ref, ':id' => $iid]);
+            $conn->commit();
+            logAudit($conn, (int)$inv['society_id'], $actorId, 'saas_invoice_paid', "Marked SaaS invoice #{$iid} Paid ({$ref})");
             jsonSuccess(['message' => 'SaaS platform invoice marked Paid.']);
         } elseif ($action === 'update_ticket') {
             $tid = (int)($data['ticket_id'] ?? 0);
@@ -411,6 +437,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             jsonError('Invalid platform action.', 400);
         }
     } catch (Throwable $e) {
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
         logAndFail($e, 'SaaS platform action failed.');
     }
 }
