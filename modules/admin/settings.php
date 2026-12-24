@@ -163,6 +163,32 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             <div><strong class="font-bold">🔒 Company &amp; Resident Advertisements</strong> — Not included in your current plan. Upgrade your plan to enable Brand Ads and AdSense monetization.</div>
         </div>
         <?php endif; ?>
+
+        <!-- External REST API Keys (Gated by api_access) -->
+        <?php if (hasSocietyFeature($conn, (int)$_SESSION['society_id'], 'api_access')): ?>
+        <div class="mt-6 bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 font-serif">External REST API Keys</h2>
+                    <p class="text-xs text-slate-500">Integrate external accounting/ERP or gate hardware via <code class="bg-slate-100 px-1.5 py-0.5 rounded">GET <?php echo $base; ?>/api/v1_society_api.php?resource=summary</code> (<code class="bg-slate-100 px-1 rounded">Authorization: Bearer sg_live_...</code>).</p>
+                </div>
+                <span class="px-2.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">API Enabled</span>
+            </div>
+            <form onsubmit="event.preventDefault(); createApiKey();" class="flex flex-col sm:flex-row gap-2 text-xs">
+                <input type="text" id="api-key-name" required placeholder="Key Label (e.g., Tally Sync / Boom Barrier)" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg">
+                <button type="submit" class="px-4 py-2 bg-brand-900 text-white font-bold rounded-lg cursor-pointer">+ Generate API Key</button>
+            </form>
+            <div id="api-key-secret-box" class="hidden p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+                <div class="font-bold">New API Key (copy now — shown once):</div>
+                <div class="font-mono break-all select-all bg-white p-2 rounded border border-emerald-200" id="api-key-secret-val"></div>
+            </div>
+            <div id="api-keys-list" class="space-y-2 text-xs">Loading API keys...</div>
+        </div>
+        <?php else: ?>
+        <div class="mt-6 p-5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+            <strong class="font-bold">🔒 External REST API Access</strong> — Available on <strong>Premium Complex</strong> and <strong>Enterprise Township</strong> plans. Upgrade your plan to generate API keys.
+        </div>
+        <?php endif; ?>
     </main>
 
     <script>
@@ -173,7 +199,55 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             if (document.getElementById('admin-ads-container')) {
                 fetchAdSettings();
             }
+            if (document.getElementById('api-keys-list')) {
+                loadApiKeys();
+            }
         });
+
+        async function loadApiKeys() {
+            try {
+                const res = await fetch(appPath('/api/admin_api_keys.php'));
+                const r = await res.json();
+                if (!res.ok || r.status !== 'success') return;
+                const keys = (r.data && r.data.keys) || [];
+                document.getElementById('api-keys-list').innerHTML = keys.length ? keys.map(k => `
+                    <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2">
+                        <div>
+                            <div class="font-bold text-slate-900">${escapeHtml(k.key_name)} <span class="font-mono text-slate-500 font-normal">(${escapeHtml(k.key_prefix)})</span></div>
+                            <div class="text-[11px] text-slate-500">${Number(k.is_active) === 1 ? '<span class="text-emerald-700 font-semibold">Active</span>' : '<span class="text-rose-600 font-semibold">Revoked</span>'} • Last used: ${k.last_used_at ? escapeHtml(formatDisplayDateTime(k.last_used_at)) : 'Never'}</div>
+                        </div>
+                        ${Number(k.is_active) === 1 ? `<button type="button" onclick="revokeApiKey(${Number(k.id)})" class="px-2.5 py-1 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded cursor-pointer">Revoke</button>` : ''}
+                    </div>
+                `).join('') : '<div class="text-slate-400">No API keys generated yet.</div>';
+            } catch (_) {}
+        }
+
+        async function createApiKey() {
+            const nameEl = document.getElementById('api-key-name');
+            const res = await fetch(appPath('/api/admin_api_keys.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ csrf_token: csrfToken, action: 'create_key', key_name: nameEl.value.trim() })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Done', res.ok ? 'success' : 'error');
+            if (res.ok) {
+                const d = r.data || r;
+                document.getElementById('api-key-secret-val').textContent = d.api_key || '';
+                document.getElementById('api-key-secret-box').classList.remove('hidden');
+                nameEl.value = '';
+                loadApiKeys();
+            }
+        }
+
+        async function revokeApiKey(keyId) {
+            const res = await fetch(appPath('/api/admin_api_keys.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ csrf_token: csrfToken, action: 'revoke_key', key_id: keyId })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Revoked', res.ok ? 'success' : 'error');
+            if (res.ok) loadApiKeys();
+        }
 
         async function fetchSocietyInfo() {
             try {
