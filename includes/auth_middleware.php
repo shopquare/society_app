@@ -142,10 +142,40 @@ function attemptPersistentLogin(string $rawToken): bool {
             $_SESSION['unit_number'] = $user['unit_number'] ?? null;
             $_SESSION['created_at'] = time();
 
-            // Refresh token expiry for another 30 days
+            // Refresh token expiry for another 30 days (sliding window in DB + cookie)
             $newExpiry = (new DateTime('+30 days'))->format('Y-m-d H:i:s');
             $upd = $conn->prepare("UPDATE sms_persistent_tokens SET expires_at = :exp WHERE id = :id");
             $upd->execute([':exp' => $newExpiry, ':id' => $user['id']]);
+
+            if (!headers_sent()) {
+                $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                    || (($_SERVER['SERVER_PORT'] ?? null) == 443);
+                setcookie(
+                    'society_remember',
+                    $rawToken,
+                    [
+                        'expires' => time() + (30 * 86400),
+                        'path' => appBasePath() ?: '/',
+                        'domain' => '',
+                        'secure' => $isHttps,
+                        'httponly' => true,
+                        'samesite' => 'Lax',
+                    ]
+                );
+                $params = session_get_cookie_params();
+                setcookie(
+                    session_name(),
+                    session_id(),
+                    [
+                        'expires' => time() + (7 * 86400),
+                        'path' => $params['path'],
+                        'domain' => $params['domain'],
+                        'secure' => $params['secure'],
+                        'httponly' => $params['httponly'],
+                        'samesite' => 'Lax',
+                    ]
+                );
+            }
 
             if (function_exists('loadUserPermissionContext')) {
                 loadUserPermissionContext($conn, (int)$user['user_id'], (int)($user['society_id'] ?? 0), (int)$user['role_id']);

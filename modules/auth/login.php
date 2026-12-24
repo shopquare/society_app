@@ -76,7 +76,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 <div class="flex items-center justify-between text-sm">
                     <label for="remember" class="flex items-center gap-2 cursor-pointer group py-1">
                         <div class="relative flex items-center justify-center">
-                            <input type="checkbox" id="remember" class="peer appearance-none w-4 h-4 border border-slate-300 rounded bg-white checked:bg-brand-900 checked:border-brand-900 focus:outline-none focus:ring-2 focus:ring-brand-900/20 transition-all cursor-pointer">
+                            <input type="checkbox" id="remember" checked class="peer appearance-none w-4 h-4 border border-slate-300 rounded bg-white checked:bg-brand-900 checked:border-brand-900 focus:outline-none focus:ring-2 focus:ring-brand-900/20 transition-all cursor-pointer">
                             <svg class="absolute w-3 h-3 text-white opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
                         </div>
                         <span class="text-slate-600 group-hover:text-slate-900 select-none transition-colors">Remember me</span>
