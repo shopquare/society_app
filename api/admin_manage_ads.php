@@ -2,11 +2,13 @@
 // /society_app/api/admin_manage_ads.php
 
 require_once __DIR__ . '/../includes/api_bootstrap.php';
+require_once __DIR__ . '/../includes/saas_guard.php';
 
 initApi(['GET', 'POST']);
 requireApiPermission('ads.manage');
 
 $societyId = (int)$_SESSION['society_id'];
+requireSocietyFeature($conn, $societyId, 'company_ads', 'Company & Brand Advertisements');
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     try {

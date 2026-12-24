@@ -123,6 +123,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         </div>
 
         <!-- Google AdSense & Resident Paid Advertisements Section -->
+        <?php if (hasSocietyFeature($conn, (int)$_SESSION['society_id'], 'company_ads')): ?>
         <div class="mt-8 mb-4 bg-gradient-to-r from-slate-900 to-brand-900 text-white rounded-2xl p-6 shadow-md flex flex-col sm:flex-row items-center justify-between gap-4">
             <div class="flex items-center gap-4">
                 <div class="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-xs flex items-center justify-center text-2xl shrink-0">
@@ -190,6 +191,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 </div>
             </div>
         </div>
+        <?php else: ?>
+        <div class="mt-8 p-5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-4">
+            <div><strong class="font-bold">🔒 Company &amp; Resident Advertisements</strong> — Not included in your current plan. Upgrade your plan to enable Brand Ads and AdSense monetization.</div>
+        </div>
+        <?php endif; ?>
     </main>
 
     <script>
@@ -197,7 +203,9 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 
         document.addEventListener('DOMContentLoaded', () => {
             fetchSocietyInfo();
-            fetchAdSettings();
+            if (document.getElementById('admin-ads-container')) {
+                fetchAdSettings();
+            }
         });
 
         async function fetchSocietyInfo() {

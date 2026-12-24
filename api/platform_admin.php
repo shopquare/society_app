@@ -144,7 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $features = $data['features'] ?? null;
             if (is_array($features)) {
-                $allowedFlags = ['multi_gate', 'community_suite', 'financial_v2', 'service_directory', 'document_vault', 'whatsapp_alerts', 'api_access'];
+                $allowedFlags = ['multi_gate', 'community_suite', 'financial_v2', 'service_directory', 'document_vault', 'whatsapp_alerts', 'api_access', 'company_ads'];
                 $cleanFlags = [];
                 foreach ($allowedFlags as $fk) {
                     $cleanFlags[$fk] = !empty($features[$fk]);
@@ -171,7 +171,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 jsonError('Plan slug and plan name are required.', 400);
             }
             $features = is_array($data['features'] ?? null) ? $data['features'] : [];
-            $allowedFlags = ['multi_gate', 'community_suite', 'financial_v2', 'service_directory', 'document_vault', 'whatsapp_alerts', 'api_access'];
+            $allowedFlags = ['multi_gate', 'community_suite', 'financial_v2', 'service_directory', 'document_vault', 'whatsapp_alerts', 'api_access', 'company_ads'];
             $cleanFlags = [];
             foreach ($allowedFlags as $fk) {
                 $cleanFlags[$fk] = !empty($features[$fk]);

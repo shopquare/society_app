@@ -1,6 +1,8 @@
 <?php
 // /society_app/modules/admin/advertisements.php
 
+require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../includes/saas_guard.php';
 if (!isset($_SESSION['logged_in']) || !hasRole([1, 2])) {
     header('Location: ' . appBasePath() . '/login');
     exit();
@@ -30,6 +32,11 @@ $activeTab = 'advertisements';
     <?php require_once __DIR__ . '/navbar.php'; ?>
 
     <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        <?php if (renderPlanUpgradeGateIfLocked($conn, (int)$_SESSION['society_id'], 'company_ads', 'Company & Brand Advertisements')): ?>
+    </main>
+</body>
+</html>
+        <?php exit(); endif; ?>
 
         <!-- Top Header & Actions -->
         <div class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">

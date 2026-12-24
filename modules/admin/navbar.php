@@ -3,6 +3,7 @@
 // Permission-aware Responsive Admin Navbar + Accessible Dropdowns + Centralized Notification Widget
 
 require_once __DIR__ . '/../../includes/permissions.php';
+require_once __DIR__ . '/../../includes/saas_guard.php';
 
 $activeTab = $activeTab ?? 'pending';
 $firstName = $_SESSION['first_name'] ?? 'Admin';
@@ -109,7 +110,7 @@ $navGroups = [
                         </div>
                     </div>
                     <?php endforeach; ?>
-                    <?php if (hasPermission('ads.manage')): ?>
+                    <?php if (hasPermission('ads.manage') && isset($conn) && hasSocietyFeature($conn, (int)($_SESSION['society_id'] ?? 0), 'company_ads')): ?>
                         <a href="<?php echo $navBase; ?>/admin/advertisements"
                            <?php echo $activeTab === 'advertisements' ? 'aria-current="page"' : ''; ?>
                            class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-amber-300 hover:text-amber-200 hover:bg-slate-800/70 transition-colors <?php echo $activeTab === 'advertisements' ? 'bg-slate-800 ring-1 ring-amber-400/30' : ''; ?>">Company Ads</a>

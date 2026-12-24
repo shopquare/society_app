@@ -27,7 +27,7 @@ function getSocietySubscriptionContext(PDO $conn, int $societyId): array {
             'max_flats' => 5000,
             'max_guards' => 100,
             'max_gates' => 30,
-            'features' => ['multi_gate' => true, 'community_suite' => true, 'financial_v2' => true, 'service_directory' => true, 'document_vault' => true, 'whatsapp_alerts' => true, 'api_access' => true]
+            'features' => ['multi_gate' => true, 'community_suite' => true, 'financial_v2' => true, 'service_directory' => true, 'document_vault' => true, 'whatsapp_alerts' => true, 'api_access' => true, 'company_ads' => true]
         ];
     }
 

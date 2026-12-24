@@ -171,6 +171,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                         <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="pm-f-document_vault"> Document Vault</label>
                         <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="pm-f-whatsapp_alerts"> WhatsApp Alerts</label>
                         <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="pm-f-api_access"> API Access</label>
+                        <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="pm-f-company_ads"> Company Ads</label>
                     </div>
                 </div>
                 <label class="inline-flex items-center gap-2 font-semibold text-slate-700"><input type="checkbox" id="pm-active" checked> Plan Active (visible in registration)</label>
@@ -278,7 +279,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             if (res.ok) loadPlatform();
         }
 
-        const planFeatureKeys = ['multi_gate', 'community_suite', 'financial_v2', 'service_directory', 'document_vault', 'whatsapp_alerts', 'api_access'];
+        const planFeatureKeys = ['multi_gate', 'community_suite', 'financial_v2', 'service_directory', 'document_vault', 'whatsapp_alerts', 'api_access', 'company_ads'];
 
         function openPlanModal(planId) {
             const p = planId ? platformPlans.find(x => Number(x.id) === Number(planId)) : null;
