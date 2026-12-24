@@ -1,9 +1,12 @@
 <?php
 // modules/admin/staff.php
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../includes/saas_guard.php';
 requirePermission('guards.manage');
 $csrfToken = generateCsrfToken();
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
+$staffSubCtx = getSocietySubscriptionContext($conn, (int)$_SESSION['society_id']);
+$dailyStaffLocked = ($staffSubCtx['plan_slug'] === 'free' || empty($staffSubCtx['is_writable']));
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -33,6 +36,12 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-5 h-fit">
                 <div>
                     <h2 class="font-bold text-slate-900 mb-3">Register Daily Help / Staff Pass</h2>
+                    <?php if ($dailyStaffLocked): ?>
+                    <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5">
+                        <div class="font-bold flex items-center gap-1.5"><span>🔒</span> Upgrade Required</div>
+                        <p>Daily Help / Staff Passes require a paid plan (Basic Guard or higher). Please upgrade your <strong><?php echo htmlspecialchars((string)$staffSubCtx['plan_name'], ENT_QUOTES, 'UTF-8'); ?></strong> plan to issue staff passes.</p>
+                    </div>
+                    <?php else: ?>
                     <form onsubmit="event.preventDefault(); addDailyStaff();" class="space-y-3 text-sm">
                         <input type="text" id="stf-name" required placeholder="Full Name" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
                         <select id="stf-role" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
@@ -45,6 +54,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                         <input type="text" id="stf-phone" required placeholder="10-Digit Phone" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
                         <button type="submit" class="w-full py-2.5 bg-brand-900 text-white font-semibold rounded-lg cursor-pointer">+ Issue Staff Gate Pass</button>
                     </form>
+                    <?php endif; ?>
                 </div>
                 <div class="border-t pt-4">
                     <h2 class="font-bold text-slate-900 mb-3">Log Guard / Staff Shift Check-In</h2>
