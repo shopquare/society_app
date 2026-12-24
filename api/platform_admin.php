@@ -4,6 +4,7 @@
 
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/audit_logger.php';
+require_once __DIR__ . '/../includes/notification_service.php';
 
 initApi(['GET', 'POST']);
 requireApiPermission('saas.platform');
@@ -21,9 +22,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             "SELECT s.*,
                     COALESCE(sub.status, 'Active') AS subscription_status,
                     sub.expires_at, sub.grace_until, sub.billing_cycle,
-                    p.id AS plan_id, p.plan_name, p.monthly_price, p.max_flats,
+                    p.id AS plan_id, p.plan_name, p.monthly_price, p.max_flats, p.max_guards, p.max_gates,
                     (SELECT COUNT(*) FROM sms_users u WHERE u.society_id = s.id) AS total_users,
-                    (SELECT COUNT(*) FROM sms_units un WHERE un.society_id = s.id) AS total_flats
+                    (SELECT COUNT(*) FROM sms_units un WHERE un.society_id = s.id) AS total_flats,
+                    (SELECT COUNT(*) FROM sms_users ug WHERE ug.society_id = s.id AND ug.role_id = 4 AND ug.status = 'active') AS total_guards,
+                    (SELECT COUNT(*) FROM sms_gates gt WHERE gt.society_id = s.id AND gt.is_active = 1) AS total_gates
              FROM sms_societies s
              LEFT JOIN sms_society_subscriptions sub ON s.id = sub.society_id
              LEFT JOIN sms_subscription_plans p ON sub.plan_id = p.id
@@ -81,10 +84,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $userStmt->execute();
         $users = $userStmt->fetchAll();
 
+        $auditWhere = $filterSid > 0 ? "WHERE al.society_id = :fsid" : "";
+        $auditStmt = $conn->prepare(
+            "SELECT al.id, al.society_id, al.user_id, al.action, al.entity_type, al.details, al.ip_address, al.created_at,
+                    s.society_name, u.email AS actor_email
+             FROM sms_audit_logs al
+             LEFT JOIN sms_societies s ON al.society_id = s.id
+             LEFT JOIN sms_users u ON al.user_id = u.id
+             {$auditWhere}
+             ORDER BY al.created_at DESC
+             LIMIT 100"
+        );
+        if ($filterSid > 0) {
+            $auditStmt->bindValue(':fsid', $filterSid, PDO::PARAM_INT);
+        }
+        $auditStmt->execute();
+        $auditLogs = $auditStmt->fetchAll();
+
         $mrr = 0.0;
         foreach ($societies as $soc) {
             if (in_array($soc['subscription_status'], ['Active', 'Grace_Period'], true)) {
                 $mrr += (float)($soc['monthly_price'] ?? 0);
+            }
+        }
+
+        $revRow = $conn->query(
+            "SELECT
+                COALESCE(SUM(CASE WHEN status = 'Paid' THEN amount ELSE 0 END), 0) AS collected_revenue,
+                COALESCE(SUM(CASE WHEN status = 'Unpaid' THEN amount ELSE 0 END), 0) AS pending_dues
+             FROM sms_saas_invoices"
+        )->fetch() ?: ['collected_revenue' => 0, 'pending_dues' => 0];
+
+        $uploadsBytes = 0;
+        $uploadsDir = __DIR__ . '/../uploads';
+        if (is_dir($uploadsDir)) {
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($uploadsDir, FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $file) {
+                if ($file->isFile()) {
+                    $uploadsBytes += $file->getSize();
+                }
             }
         }
 
@@ -99,13 +137,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 'total_societies' => count($societies),
                 'active_societies' => count(array_filter($societies, fn($s) => ($s['status'] ?? 'Active') === 'Active')),
                 'trial_societies' => count(array_filter($societies, fn($s) => ($s['subscription_status'] ?? '') === 'Trial')),
-                'estimated_mrr' => $mrr
+                'estimated_mrr' => $mrr,
+                'collected_revenue' => (float)$revRow['collected_revenue'],
+                'pending_dues' => (float)$revRow['pending_dues']
             ],
             'societies' => $societies,
             'plans' => $plans,
             'saas_invoices' => $invoices,
             'tickets' => $tickets,
             'users' => $users,
+            'audit_logs' => $auditLogs,
+            'system_health' => [
+                'php_version' => PHP_VERSION,
+                'timezone' => date_default_timezone_get(),
+                'uploads_mb' => round($uploadsBytes / 1048576, 2),
+                'razorpay_configured' => trim((string)envValue('RAZORPAY_KEY_ID', '')) !== '' && trim((string)envValue('RAZORPAY_KEY_SECRET', '')) !== ''
+            ],
             'adsense' => $adsenseRow
         ]);
     } catch (Throwable $e) {
@@ -261,6 +308,105 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             )->execute([':sid' => $primarySid, ':en' => $enabled, ':pub' => $pubId ?: null, ':slot' => $slotId ?: null]);
             logAudit($conn, $primarySid, $actorId, 'platform_adsense_updated', "Updated platform AdSense (enabled={$enabled})");
             jsonSuccess(['message' => 'Platform Google AdSense settings saved (applies to Free Plan societies only).']);
+        } elseif ($action === 'toggle_user_status') {
+            $uid = (int)($data['user_id'] ?? 0);
+            $newSt = trim((string)($data['status'] ?? 'active'));
+            if ($uid <= 0 || !in_array($newSt, ['active', 'suspended'], true)) {
+                jsonError('Valid user ID and status (active/suspended) required.', 400);
+            }
+            if ($uid === $actorId) {
+                jsonError('You cannot suspend your own Developer account.', 400);
+            }
+            $uRow = $conn->prepare("SELECT id, society_id, email FROM sms_users WHERE id = :id LIMIT 1");
+            $uRow->execute([':id' => $uid]);
+            $target = $uRow->fetch();
+            if (!$target) jsonError('User not found.', 404);
+            $conn->prepare("UPDATE sms_users SET status = :st WHERE id = :id")->execute([':st' => $newSt, ':id' => $uid]);
+            $auditSid = (int)($target['society_id'] ?: ($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1));
+            logAudit($conn, $auditSid, $actorId, 'platform_user_status', "Set {$target['email']} status to {$newSt}");
+            jsonSuccess(['message' => "User {$target['email']} marked {$newSt}."]);
+        } elseif ($action === 'reset_user_password') {
+            $uid = (int)($data['user_id'] ?? 0);
+            $newPass = (string)($data['new_password'] ?? '');
+            if ($uid <= 0 || strlen($newPass) < 8) {
+                jsonError('Valid user ID and password (min 8 chars) required.', 400);
+            }
+            $uRow = $conn->prepare("SELECT id, society_id, email FROM sms_users WHERE id = :id LIMIT 1");
+            $uRow->execute([':id' => $uid]);
+            $target = $uRow->fetch();
+            if (!$target) jsonError('User not found.', 404);
+            $hash = password_hash($newPass, PASSWORD_BCRYPT);
+            $conn->prepare("UPDATE sms_users SET password_hash = :ph WHERE id = :id")->execute([':ph' => $hash, ':id' => $uid]);
+            $auditSid = (int)($target['society_id'] ?: ($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1));
+            logAudit($conn, $auditSid, $actorId, 'platform_user_password_reset', "Reset password for {$target['email']}");
+            jsonSuccess(['message' => "Password updated for {$target['email']}."]);
+        } elseif ($action === 'create_developer') {
+            $email = trim((string)($data['email'] ?? ''));
+            $first = trim((string)($data['first_name'] ?? 'Platform'));
+            $last = trim((string)($data['last_name'] ?? 'Developer'));
+            $pass = (string)($data['password'] ?? '');
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($pass) < 8) {
+                jsonError('Valid email and password (min 8 chars) required.', 400);
+            }
+            $chk = $conn->prepare("SELECT id FROM sms_users WHERE email = :em LIMIT 1");
+            $chk->execute([':em' => $email]);
+            if ($chk->fetch()) jsonError('An account with this email already exists.', 409);
+
+            $hash = password_hash($pass, PASSWORD_BCRYPT);
+            $conn->prepare("INSERT INTO sms_users (society_id, email, password_hash, role_id, is_platform_admin, status) VALUES (NULL, :em, :ph, 1, 1, 'active')")
+                ->execute([':em' => $email, ':ph' => $hash]);
+            $newUid = (int)$conn->lastInsertId();
+            $conn->prepare("INSERT INTO sms_user_profiles (user_id, first_name, last_name) VALUES (:uid, :fn, :ln)")
+                ->execute([':uid' => $newUid, ':fn' => $first ?: 'Platform', ':ln' => $last ?: 'Developer']);
+            $primarySid = (int)($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1);
+            logAudit($conn, $primarySid, $actorId, 'platform_developer_created', "Created Developer account {$email}");
+            jsonSuccess(['message' => "Developer account {$email} created."], 201);
+        } elseif ($action === 'delete_society') {
+            $sid = (int)($data['society_id'] ?? 0);
+            if ($sid <= 1) jsonError('Primary flagship society cannot be deleted.', 400);
+            $sRow = $conn->prepare("SELECT society_name FROM sms_societies WHERE id = :sid LIMIT 1");
+            $sRow->execute([':sid' => $sid]);
+            $socName = $sRow->fetchColumn();
+            if (!$socName) jsonError('Society not found.', 404);
+            $conn->prepare("DELETE FROM sms_societies WHERE id = :sid")->execute([':sid' => $sid]);
+            $primarySid = (int)($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1);
+            logAudit($conn, $primarySid, $actorId, 'platform_society_deleted', "Deleted society #{$sid} ({$socName})");
+            jsonSuccess(['message' => "Society '{$socName}' deleted."]);
+        } elseif ($action === 'broadcast_admins') {
+            $title = trim((string)($data['title'] ?? ''));
+            $message = trim((string)($data['message'] ?? ''));
+            $targetSid = isset($data['society_id']) && $data['society_id'] !== '' ? (int)$data['society_id'] : 0;
+            if ($title === '' || $message === '') jsonError('Title and message are required.', 400);
+
+            $sql = "SELECT id, society_id FROM sms_users WHERE role_id = 1 AND COALESCE(is_platform_admin, 0) = 0 AND status = 'active' AND society_id IS NOT NULL";
+            if ($targetSid > 0) {
+                $sql .= " AND society_id = :sid";
+            }
+            $st = $conn->prepare($sql);
+            if ($targetSid > 0) $st->bindValue(':sid', $targetSid, PDO::PARAM_INT);
+            $st->execute();
+            $admins = $st->fetchAll();
+
+            $bySoc = [];
+            foreach ($admins as $a) {
+                $bySoc[(int)$a['society_id']][] = (int)$a['id'];
+            }
+            $sent = 0;
+            foreach ($bySoc as $socId => $uids) {
+                $res = dispatchNotification($conn, [
+                    'society_id' => $socId,
+                    'user_ids' => $uids,
+                    'category' => 'society_notice',
+                    'priority' => 'High',
+                    'title' => $title,
+                    'message' => $message,
+                    'channels' => ['in_app', 'web_push']
+                ]);
+                $sent += (int)($res['dispatched'] ?? 0);
+            }
+            $primarySid = $targetSid > 0 ? $targetSid : (int)($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1);
+            logAudit($conn, $primarySid, $actorId, 'platform_admin_broadcast', "Broadcast '{$title}' to {$sent} society admin(s)");
+            jsonSuccess(['message' => "Announcement delivered to {$sent} Society Admin(s)."]);
         } else {
             jsonError('Invalid platform action.', 400);
         }

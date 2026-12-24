@@ -42,7 +42,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             </div>
         </div>
 
-        <div id="saas-kpis" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
+        <div id="saas-kpis" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4"></div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div class="bg-white rounded-xl border border-slate-200 p-6 h-fit">
@@ -128,7 +128,8 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     <h2 class="text-lg font-bold text-slate-900 font-serif">All Societies Users Directory</h2>
                     <p class="text-xs text-slate-500">View accounts across every society (Developer / Platform Super Admin belongs to no specific society).</p>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <button type="button" onclick="openDevModal()" class="px-3 py-1.5 font-bold bg-indigo-700 hover:bg-indigo-800 text-white rounded-lg cursor-pointer">+ New Developer</button>
                     <select id="user-role-filter" onchange="renderPlatformUsers()" class="px-3 py-1.5 border border-slate-300 rounded-lg bg-white">
                         <option value="">All Roles</option>
                         <option value="1">Super Admin / Developer</option>
@@ -147,9 +148,60 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                             <th class="px-4 py-3">Society Scope</th>
                             <th class="px-4 py-3">Role</th>
                             <th class="px-4 py-3">Status</th>
+                            <th class="px-4 py-3 text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="saas-users-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-xl border border-slate-200 p-6">
+                <h2 class="text-lg font-bold text-slate-900 font-serif mb-1">Broadcast to Society Admins</h2>
+                <p class="text-xs text-slate-500 mb-4">Send an urgent platform notice to all Society Super Admins (or only the currently filtered society).</p>
+                <form onsubmit="event.preventDefault(); sendAdminBroadcast();" class="space-y-3 text-xs">
+                    <input type="text" id="plat-bc-title" required placeholder="Announcement title (e.g. Scheduled Maintenance / APK v2.0.1)" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    <textarea id="plat-bc-msg" rows="3" required placeholder="Message to Society Super Admins..." class="w-full px-3 py-2 border border-slate-300 rounded-lg"></textarea>
+                    <button type="submit" class="px-4 py-2.5 bg-brand-900 hover:bg-brand-800 text-white font-bold rounded-lg cursor-pointer">Send Broadcast</button>
+                </form>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-6 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-lg font-bold text-slate-900 font-serif">System Health &amp; Migrations</h2>
+                        <span class="px-2.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-bold">Platform Runtime</span>
+                    </div>
+                    <div id="plat-health-grid" class="grid grid-cols-2 gap-3 text-xs"></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 pt-4 mt-4 border-t border-slate-100">
+                    <button type="button" onclick="runPlatformMigration()" class="px-3.5 py-2 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-lg cursor-pointer">Run DB Migrations</button>
+                    <a href="<?php echo $base; ?>/api/health.php" target="_blank" class="px-3.5 py-2 text-xs font-semibold border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50">View /api/health.php</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 font-serif">Cross-Society Platform Audit Logs</h2>
+                    <p class="text-xs text-slate-500">Security, billing, and administrative events across all tenant societies.</p>
+                </div>
+                <input type="text" id="audit-search-filter" oninput="renderPlatformAudits()" placeholder="Filter action, email, details..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+            </div>
+            <div class="overflow-x-auto max-h-80 overflow-y-auto">
+                <table class="w-full text-left text-xs whitespace-nowrap">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0">
+                        <tr>
+                            <th class="px-4 py-2.5">Time</th>
+                            <th class="px-4 py-2.5">Society</th>
+                            <th class="px-4 py-2.5">Actor</th>
+                            <th class="px-4 py-2.5">Action</th>
+                            <th class="px-4 py-2.5">Details</th>
+                        </tr>
+                    </thead>
+                    <tbody id="saas-audits-tbody" class="divide-y divide-slate-100"></tbody>
                 </table>
             </div>
         </div>
@@ -179,6 +231,71 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             </form>
         </div>
     </main>
+
+    <!-- Support Ticket Reply Modal -->
+    <div id="tkt-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-900 font-serif">Update Support Ticket</h3>
+                <button type="button" onclick="closeTicketModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">&times;</button>
+            </div>
+            <form onsubmit="event.preventDefault(); submitTicketReply();" class="space-y-3 text-xs">
+                <input type="hidden" id="tm-id">
+                <div id="tm-subject" class="font-bold text-slate-800 bg-slate-50 p-2.5 rounded-lg border border-slate-200"></div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Status</label>
+                    <select id="tm-status" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                        <option value="Open">Open</option>
+                        <option value="In_Progress">In Progress</option>
+                        <option value="Resolved">Resolved</option>
+                        <option value="Closed">Closed</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Platform Response</label>
+                    <textarea id="tm-resp" rows="3" placeholder="Write response to society..." class="w-full px-3 py-2 border border-slate-300 rounded-lg"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeTicketModal()" class="px-4 py-2 rounded-lg border border-slate-300 font-semibold cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-brand-900 text-white font-semibold cursor-pointer">Save Ticket</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Create Developer Modal -->
+    <div id="dev-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-900 font-serif">Create Developer Account</h3>
+                <button type="button" onclick="closeDevModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">&times;</button>
+            </div>
+            <form onsubmit="event.preventDefault(); createDeveloper();" class="space-y-3 text-xs">
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">First Name</label>
+                        <input type="text" id="dm-first" required value="Platform" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Last Name</label>
+                        <input type="text" id="dm-last" required value="Developer" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Email *</label>
+                    <input type="email" id="dm-email" required placeholder="dev2@nexaquare.com" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Password (min 8 chars) *</label>
+                    <input type="password" id="dm-pass" required minlength="8" autocomplete="new-password" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeDevModal()" class="px-4 py-2 rounded-lg border border-slate-300 font-semibold cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-700 text-white font-semibold cursor-pointer">Create Developer</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- Subscription Plan Editor Modal -->
     <div id="plan-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -249,6 +366,8 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         const csrfToken = document.getElementById('csrf_token').value;
         let platformPlans = [];
         let platformUsers = [];
+        let platformTickets = [];
+        let platformAudits = [];
         let selectedSocietyFilter = '';
         document.addEventListener('DOMContentLoaded', loadPlatform);
 
@@ -280,12 +399,16 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 <div class="bg-white p-4 rounded-xl border border-slate-200"><span class="text-xs font-bold text-slate-400 uppercase">Total Societies</span><div class="text-2xl font-black text-slate-900 mt-1">${k.total_societies || 0}</div></div>
                 <div class="bg-white p-4 rounded-xl border border-slate-200"><span class="text-xs font-bold text-slate-400 uppercase">Active Tenants</span><div class="text-2xl font-black text-emerald-700 mt-1">${k.active_societies || 0}</div></div>
                 <div class="bg-white p-4 rounded-xl border border-slate-200"><span class="text-xs font-bold text-slate-400 uppercase">On Trial</span><div class="text-2xl font-black text-amber-600 mt-1">${k.trial_societies || 0}</div></div>
-                <div class="bg-white p-4 rounded-xl border border-slate-200"><span class="text-xs font-bold text-slate-400 uppercase">Estimated MRR</span><div class="text-2xl font-black text-brand-900 mt-1">₹${parseFloat(k.estimated_mrr || 0).toFixed(0)}</div></div>`;
+                <div class="bg-white p-4 rounded-xl border border-slate-200"><span class="text-xs font-bold text-slate-400 uppercase">Estimated MRR</span><div class="text-2xl font-black text-brand-900 mt-1">₹${parseFloat(k.estimated_mrr || 0).toFixed(0)}</div></div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200"><span class="text-xs font-bold text-slate-400 uppercase">Collected SaaS</span><div class="text-2xl font-black text-emerald-700 mt-1">₹${parseFloat(k.collected_revenue || 0).toFixed(0)}</div></div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200"><span class="text-xs font-bold text-slate-400 uppercase">Pending Dues</span><div class="text-2xl font-black text-rose-600 mt-1">₹${parseFloat(k.pending_dues || 0).toFixed(0)}</div></div>`;
 
             const socs = d.societies || [];
             const plans = d.plans || [];
             platformPlans = plans;
             platformUsers = d.users || [];
+            platformTickets = d.tickets || [];
+            platformAudits = d.audit_logs || [];
 
             const globalFilter = document.getElementById('global-soc-filter');
             if (globalFilter) {
@@ -315,16 +438,31 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             }).join('');
 
             const visibleSocs = selectedSocietyFilter ? socs.filter(s => String(s.id) === String(selectedSocietyFilter)) : socs;
-            document.getElementById('saas-socs-tbody').innerHTML = visibleSocs.map(s => `
+            document.getElementById('saas-socs-tbody').innerHTML = visibleSocs.map(s => {
+                const flatPct = Number(s.max_flats) > 0 ? Math.round((Number(s.total_flats || 0) / Number(s.max_flats)) * 100) : 0;
+                const quotaBadge = flatPct >= 90 ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-bold text-[10px]">Near Cap</span>' : '';
+                return `
                 <tr class="hover:bg-slate-50">
                     <td class="px-4 py-3"><div class="font-bold text-slate-900">${escapeHtml(s.society_name)}</div><div class="font-mono text-[11px] text-slate-400">${escapeHtml(s.society_code)} • ${escapeHtml(s.city || '')}</div></td>
                     <td class="px-4 py-3"><strong>${escapeHtml(s.plan_name || 'Enterprise')}</strong><div class="text-slate-400">${escapeHtml(s.billing_cycle || 'Annual')}</div></td>
-                    <td class="px-4 py-3">${s.total_flats || 0} / ${s.max_flats || 5000} Flats • ${s.total_users || 0} Users</td>
+                    <td class="px-4 py-3"><div>${s.total_flats || 0}/${s.max_flats || 5000} Flats${quotaBadge} • ${s.total_users || 0} Users</div><div class="text-[11px] text-slate-400">${s.total_guards || 0}/${s.max_guards || 100} Guards • ${s.total_gates || 0}/${s.max_gates || 30} Gates</div></td>
                     <td class="px-4 py-3"><span class="px-2 py-0.5 rounded font-semibold ${s.status === 'Suspended' || s.subscription_status === 'Expired' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${escapeHtml(s.subscription_status || s.status)}</span></td>
-                    <td class="px-4 py-3 text-right space-x-1"><button onclick="focusSocietyFilter('${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? '' : s.id}')" class="px-2 py-1 rounded border border-brand-200 text-brand-900 font-semibold cursor-pointer">${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? 'Show All' : 'Filter'}</button>${s.id > 1 ? `<button onclick="extendTrial(${s.id}, 14)" class="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold cursor-pointer">+14d Trial</button><button onclick="toggleSuspend(${s.id}, '${s.status === 'Suspended' ? 'Active' : 'Suspended'}')" class="px-2.5 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${s.status === 'Suspended' ? 'Activate' : 'Suspend'}</button>` : '<span class="text-slate-400">Primary</span>'}</td>
-                </tr>`).join('');
+                    <td class="px-4 py-3 text-right space-x-1"><button onclick="focusSocietyFilter('${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? '' : s.id}')" class="px-2 py-1 rounded border border-brand-200 text-brand-900 font-semibold cursor-pointer">${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? 'Show All' : 'Filter'}</button>${s.id > 1 ? `<button onclick="extendTrial(${s.id}, 14)" class="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold cursor-pointer">+14d Trial</button><button onclick="toggleSuspend(${s.id}, '${s.status === 'Suspended' ? 'Active' : 'Suspended'}')" class="px-2.5 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${s.status === 'Suspended' ? 'Activate' : 'Suspend'}</button><button onclick="deleteSociety(${s.id}, '${escapeHtml(s.society_name).replace(/'/g, '')}')" class="px-2 py-1 rounded border border-rose-200 text-rose-700 font-semibold cursor-pointer">Delete</button>` : '<span class="text-slate-400">Primary</span>'}</td>
+                </tr>`;
+            }).join('');
 
             renderPlatformUsers();
+            renderPlatformAudits();
+
+            const h = d.system_health || {};
+            const healthEl = document.getElementById('plat-health-grid');
+            if (healthEl) {
+                healthEl.innerHTML = `
+                    <div class="p-3 bg-slate-50 rounded-lg border border-slate-200"><div class="text-slate-400">PHP Version</div><div class="font-bold text-slate-900 mt-0.5">${escapeHtml(h.php_version || '')}</div></div>
+                    <div class="p-3 bg-slate-50 rounded-lg border border-slate-200"><div class="text-slate-400">Timezone</div><div class="font-bold text-slate-900 mt-0.5">${escapeHtml(h.timezone || 'Asia/Kolkata')}</div></div>
+                    <div class="p-3 bg-slate-50 rounded-lg border border-slate-200"><div class="text-slate-400">Uploads Disk</div><div class="font-bold text-slate-900 mt-0.5">${h.uploads_mb ?? 0} MB</div></div>
+                    <div class="p-3 bg-slate-50 rounded-lg border border-slate-200"><div class="text-slate-400">Platform Razorpay</div><div class="font-bold mt-0.5 ${h.razorpay_configured ? 'text-emerald-700' : 'text-amber-700'}">${h.razorpay_configured ? 'Configured' : 'Manual UTR'}</div></div>`;
+            }
 
             const invs = d.saas_invoices || [];
             document.getElementById('saas-inv-list').innerHTML = invs.length ? invs.map(i => `
@@ -335,9 +473,12 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 
             const tkts = d.tickets || [];
             document.getElementById('saas-tkt-list').innerHTML = tkts.length ? tkts.map(t => `
-                <div class="p-3 border border-slate-100 rounded-lg flex justify-between items-center">
-                    <div><strong>${escapeHtml(t.subject)}</strong> • ${escapeHtml(t.society_name)} (${escapeHtml(t.status)})</div>
-                    ${t.status !== 'Resolved' ? `<button onclick="resolveTkt(${t.id})" class="px-2 py-1 bg-brand-900 text-white rounded cursor-pointer">Resolve</button>` : '<span class="text-emerald-700">Resolved</span>'}
+                <div class="p-3 border border-slate-100 rounded-lg flex justify-between items-center gap-2">
+                    <div>
+                        <div><strong>${escapeHtml(t.subject)}</strong> • ${escapeHtml(t.society_name)} <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">${escapeHtml(t.status)}</span></div>
+                        ${t.platform_response ? `<div class="text-[11px] text-slate-500 mt-0.5">Reply: ${escapeHtml(t.platform_response)}</div>` : ''}
+                    </div>
+                    <button onclick="openTicketModal(${t.id})" class="px-2.5 py-1 bg-brand-900 text-white rounded cursor-pointer shrink-0">Reply / Update</button>
                 </div>`).join('') : '<p class="text-slate-400">Zero open platform support tickets.</p>';
 
             if (d.adsense) {
@@ -364,13 +505,129 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 const isPlat = Number(u.is_platform_admin) === 1;
                 const socLabel = u.society_id ? `${escapeHtml(u.society_name || 'Society #' + u.society_id)} (${escapeHtml(u.society_code || '')})` : '<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 font-bold">Platform (Global / No Society)</span>';
                 const roleLabel = isPlat ? 'Developer / Platform Super Admin' : escapeHtml(u.role_name || ('Role #' + u.role_id));
+                const nextSt = u.status === 'active' ? 'suspended' : 'active';
                 return `<tr class="hover:bg-slate-50">
                     <td class="px-4 py-2.5"><div class="font-bold text-slate-900">${escapeHtml(u.full_name || u.email)}</div><div class="text-[11px] text-slate-500">${escapeHtml(u.email)}</div></td>
                     <td class="px-4 py-2.5">${socLabel}</td>
                     <td class="px-4 py-2.5 font-semibold">${roleLabel}</td>
-                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded font-semibold ${u.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${escapeHtml(u.status)}</span></td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded font-semibold ${u.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${escapeHtml(u.status)}</span></td>
+                    <td class="px-4 py-2.5 text-right space-x-1">
+                        <button type="button" onclick="toggleUserStatus(${u.id}, '${nextSt}')" class="px-2 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${u.status === 'active' ? 'Suspend' : 'Activate'}</button>
+                        <button type="button" onclick="resetUserPassword(${u.id}, '${escapeHtml(u.email).replace(/'/g, '')}')" class="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold cursor-pointer">Reset PW</button>
+                    </td>
                 </tr>`;
-            }).join('') : '<tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">No users match the selected filters.</td></tr>';
+            }).join('') : '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">No users match the selected filters.</td></tr>';
+        }
+
+        function renderPlatformAudits() {
+            const tbody = document.getElementById('saas-audits-tbody');
+            if (!tbody) return;
+            const q = (document.getElementById('audit-search-filter')?.value || '').trim().toLowerCase();
+            const rows = platformAudits.filter(a => {
+                if (!q) return true;
+                return `${a.action || ''} ${a.actor_email || ''} ${a.details || ''} ${a.society_name || ''}`.toLowerCase().includes(q);
+            });
+            tbody.innerHTML = rows.length ? rows.map(a => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-2 text-slate-500">${escapeHtml(a.created_at || '')}</td>
+                    <td class="px-4 py-2 font-semibold">${escapeHtml(a.society_name || ('#' + a.society_id))}</td>
+                    <td class="px-4 py-2 text-slate-600">${escapeHtml(a.actor_email || 'System')}</td>
+                    <td class="px-4 py-2 font-mono text-[11px] text-brand-900">${escapeHtml(a.action || '')}</td>
+                    <td class="px-4 py-2 max-w-md whitespace-normal text-slate-600">${escapeHtml(a.details || '')}</td>
+                </tr>`).join('') : '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">No audit events found.</td></tr>';
+        }
+
+        async function toggleUserStatus(userId, status) {
+            const res = await fetch(appPath('/api/platform_admin.php'), { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ csrf_token: csrfToken, action: 'toggle_user_status', user_id: userId, status }) });
+            const r = await res.json();
+            showToast(r.message || 'Updated', res.ok ? 'success' : 'error');
+            if (res.ok) loadPlatform();
+        }
+
+        async function resetUserPassword(userId, email) {
+            const newPassword = prompt(`Enter new temporary password (min 8 chars) for ${email}:`);
+            if (!newPassword) return;
+            const res = await fetch(appPath('/api/platform_admin.php'), { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ csrf_token: csrfToken, action: 'reset_user_password', user_id: userId, new_password: newPassword }) });
+            const r = await res.json();
+            showToast(r.message || 'Updated', res.ok ? 'success' : 'error');
+        }
+
+        function openDevModal() { document.getElementById('dev-modal').classList.remove('hidden'); }
+        function closeDevModal() { document.getElementById('dev-modal').classList.add('hidden'); }
+
+        async function createDeveloper() {
+            const res = await fetch(appPath('/api/platform_admin.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    csrf_token: csrfToken, action: 'create_developer',
+                    first_name: document.getElementById('dm-first').value.trim(),
+                    last_name: document.getElementById('dm-last').value.trim(),
+                    email: document.getElementById('dm-email').value.trim(),
+                    password: document.getElementById('dm-pass').value
+                })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Created', res.ok ? 'success' : 'error');
+            if (res.ok) { closeDevModal(); loadPlatform(); }
+        }
+
+        async function deleteSociety(societyId, name) {
+            if (!confirm(`Permanently delete society "${name}" and all its tenant data? This cannot be undone.`)) return;
+            const res = await fetch(appPath('/api/platform_admin.php'), { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ csrf_token: csrfToken, action: 'delete_society', society_id: societyId }) });
+            const r = await res.json();
+            showToast(r.message || 'Deleted', res.ok ? 'success' : 'error');
+            if (res.ok) { selectedSocietyFilter = ''; loadPlatform(); }
+        }
+
+        function openTicketModal(ticketId) {
+            const t = platformTickets.find(x => Number(x.id) === Number(ticketId));
+            if (!t) return;
+            document.getElementById('tm-id').value = t.id;
+            document.getElementById('tm-subject').textContent = `${t.subject} — ${t.society_name}`;
+            document.getElementById('tm-status').value = t.status || 'Resolved';
+            document.getElementById('tm-resp').value = t.platform_response || '';
+            document.getElementById('tkt-modal').classList.remove('hidden');
+        }
+        function closeTicketModal() { document.getElementById('tkt-modal').classList.add('hidden'); }
+
+        async function submitTicketReply() {
+            const res = await fetch(appPath('/api/platform_admin.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    csrf_token: csrfToken, action: 'update_ticket',
+                    ticket_id: Number(document.getElementById('tm-id').value),
+                    status: document.getElementById('tm-status').value,
+                    platform_response: document.getElementById('tm-resp').value.trim()
+                })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Updated', res.ok ? 'success' : 'error');
+            if (res.ok) { closeTicketModal(); loadPlatform(); }
+        }
+
+        async function sendAdminBroadcast() {
+            const res = await fetch(appPath('/api/platform_admin.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    csrf_token: csrfToken, action: 'broadcast_admins',
+                    society_id: selectedSocietyFilter || '',
+                    title: document.getElementById('plat-bc-title').value.trim(),
+                    message: document.getElementById('plat-bc-msg').value.trim()
+                })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Sent', res.ok ? 'success' : 'error');
+            if (res.ok) {
+                document.getElementById('plat-bc-title').value = '';
+                document.getElementById('plat-bc-msg').value = '';
+            }
+        }
+
+        async function runPlatformMigration() {
+            const res = await fetch(appPath('/api/migrate.php'), { method: 'POST' });
+            const r = await res.json();
+            showToast(r.message || 'Migration check complete', res.ok && r.status === 'success' ? 'success' : 'error');
+            if (res.ok) loadPlatform();
         }
 
         async function savePlatformAdsense() {
