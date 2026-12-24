@@ -116,6 +116,31 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 <div id="saas-tkt-list" class="space-y-2 text-xs">Loading...</div>
             </div>
         </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 font-serif">Platform Google AdSense (Free Plan Only)</h2>
+                    <p class="text-xs text-slate-500">Only Developer / Platform Super Admin can configure AdSense. When enabled, ads appear only for societies on the Free Community plan.</p>
+                </div>
+                <span class="px-2.5 py-1 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">Free Tier Monetization</span>
+            </div>
+            <form onsubmit="event.preventDefault(); savePlatformAdsense();" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end text-xs">
+                <label class="inline-flex items-center gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg font-bold text-slate-800 cursor-pointer">
+                    <input type="checkbox" id="plat-ads-en" class="w-4 h-4">
+                    <span>Enable AdSense</span>
+                </label>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Publisher ID</label>
+                    <input type="text" id="plat-ads-pub" placeholder="ca-pub-XXXXXXXXXXXXXXXX" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Ad Slot ID</label>
+                    <input type="text" id="plat-ads-slot" placeholder="1234567890" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </div>
+                <button type="submit" class="py-2.5 px-4 bg-brand-900 text-white font-bold rounded-lg cursor-pointer">Save AdSense Settings</button>
+            </form>
+        </div>
     </main>
 
     <!-- Subscription Plan Editor Modal -->
@@ -243,6 +268,26 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     <div><strong>${escapeHtml(t.subject)}</strong> • ${escapeHtml(t.society_name)} (${escapeHtml(t.status)})</div>
                     ${t.status !== 'Resolved' ? `<button onclick="resolveTkt(${t.id})" class="px-2 py-1 bg-brand-900 text-white rounded cursor-pointer">Resolve</button>` : '<span class="text-emerald-700">Resolved</span>'}
                 </div>`).join('') : '<p class="text-slate-400">Zero open platform support tickets.</p>';
+
+            if (d.adsense) {
+                document.getElementById('plat-ads-en').checked = Boolean(Number(d.adsense.adsense_enabled));
+                document.getElementById('plat-ads-pub').value = d.adsense.adsense_publisher_id || '';
+                document.getElementById('plat-ads-slot').value = d.adsense.adsense_slot_id || '';
+            }
+        }
+
+        async function savePlatformAdsense() {
+            const res = await fetch(appPath('/api/platform_admin.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    csrf_token: csrfToken, action: 'save_platform_adsense',
+                    adsense_enabled: document.getElementById('plat-ads-en').checked ? 1 : 0,
+                    adsense_publisher_id: document.getElementById('plat-ads-pub').value.trim(),
+                    adsense_slot_id: document.getElementById('plat-ads-slot').value.trim()
+                })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Saved', res.ok ? 'success' : 'error');
         }
 
         async function assignSub() {

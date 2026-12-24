@@ -52,6 +52,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             }
         }
 
+        $adsenseRow = $conn->query("SELECT ads_enabled AS adsense_enabled, adsense_publisher_id, adsense_slot_id FROM sms_ad_settings ORDER BY id ASC LIMIT 1")->fetch() ?: [
+            'adsense_enabled' => 0,
+            'adsense_publisher_id' => '',
+            'adsense_slot_id' => ''
+        ];
+
         jsonSuccess([
             'kpis' => [
                 'total_societies' => count($societies),
@@ -62,7 +68,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             'societies' => $societies,
             'plans' => $plans,
             'saas_invoices' => $invoices,
-            'tickets' => $tickets
+            'tickets' => $tickets,
+            'adsense' => $adsenseRow
         ]);
     } catch (Throwable $e) {
         logAndFail($e, 'Unable to load SaaS platform console.');
@@ -202,6 +209,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ->execute([':d' => $days, ':sid' => $sid]);
             logAudit($conn, $sid, $actorId, 'platform_trial_extended', "Extended trial by {$days} days for society #{$sid}");
             jsonSuccess(['message' => "Extended trial by {$days} days."]);
+        } elseif ($action === 'save_platform_adsense') {
+            $enabled = !empty($data['adsense_enabled']) ? 1 : 0;
+            $pubId = trim((string)($data['adsense_publisher_id'] ?? ''));
+            $slotId = trim((string)($data['adsense_slot_id'] ?? ''));
+            $primarySid = (int)($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1);
+            $conn->prepare(
+                "INSERT INTO sms_ad_settings (society_id, ads_enabled, adsense_publisher_id, adsense_slot_id, allow_resident_ads)
+                 VALUES (:sid, :en, :pub, :slot, 1)
+                 ON DUPLICATE KEY UPDATE
+                 ads_enabled = VALUES(ads_enabled),
+                 adsense_publisher_id = VALUES(adsense_publisher_id),
+                 adsense_slot_id = VALUES(adsense_slot_id)"
+            )->execute([':sid' => $primarySid, ':en' => $enabled, ':pub' => $pubId ?: null, ':slot' => $slotId ?: null]);
+            logAudit($conn, $primarySid, $actorId, 'platform_adsense_updated', "Updated platform AdSense (enabled={$enabled})");
+            jsonSuccess(['message' => 'Platform Google AdSense settings saved (applies to Free Plan societies only).']);
         } else {
             jsonError('Invalid platform action.', 400);
         }

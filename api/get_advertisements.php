@@ -2,6 +2,7 @@
 // /society_app/api/get_advertisements.php
 
 require_once __DIR__ . '/../includes/api_bootstrap.php';
+require_once __DIR__ . '/../includes/saas_guard.php';
 
 initApi(['GET']);
 
@@ -99,22 +100,21 @@ try {
         $filteredAds = array_values($filteredAds);
     }
 
-    // 2. Fetch AdSense config
-    $setStmt = $conn->prepare(
-        "SELECT ads_enabled AS adsense_enabled, adsense_publisher_id, adsense_slot_id
-         FROM sms_ad_settings
-         WHERE society_id = :society_id OR society_id IS NULL
-         ORDER BY id DESC LIMIT 1"
-    );
-    $setStmt->execute([':society_id' => $societyId]);
-    $settings = $setStmt->fetch();
-
+    // 2. Fetch Platform AdSense config (ONLY shown to Free Plan societies)
     $adsense = null;
-    if ($settings && !empty($settings['adsense_enabled'])) {
-        $adsense = [
-            'publisher_id' => $settings['adsense_publisher_id'],
-            'slot_id' => $settings['adsense_slot_id']
-        ];
+    $subCtx = getSocietySubscriptionContext($conn, $societyId);
+    if (($subCtx['plan_slug'] ?? '') === 'free') {
+        $settings = $conn->query(
+            "SELECT ads_enabled AS adsense_enabled, adsense_publisher_id, adsense_slot_id
+             FROM sms_ad_settings
+             ORDER BY id ASC LIMIT 1"
+        )->fetch();
+        if ($settings && !empty($settings['adsense_enabled']) && !empty($settings['adsense_publisher_id'])) {
+            $adsense = [
+                'publisher_id' => $settings['adsense_publisher_id'],
+                'slot_id' => $settings['adsense_slot_id']
+            ];
+        }
     }
 
     jsonSuccess([

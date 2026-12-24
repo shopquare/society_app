@@ -139,40 +139,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             </a>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <!-- Google AdSense Settings -->
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                <div class="flex items-center justify-between mb-4">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xl">💰</span>
-                        <h2 class="text-lg font-bold text-slate-900 font-serif">Google AdSense</h2>
-                    </div>
-                    <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded border border-slate-200 font-medium">Monetization</span>
-                </div>
-                <p class="text-xs text-slate-500 mb-4">Display Google AdSense banner advertisements on resident dashboard and marketplace. Advertisements are strictly excluded from all emergency, login, and security gate screens.</p>
-
-                <form id="adsense-form" onsubmit="event.preventDefault(); saveAdsenseSettings();" class="space-y-4 text-xs">
-                    <div class="flex items-center gap-2 p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                        <input type="checkbox" id="adsense_enabled" class="rounded text-brand-900 focus:ring-brand-900 w-4 h-4">
-                        <label for="adsense_enabled" class="font-bold text-slate-800 cursor-pointer">Enable Google AdSense</label>
-                    </div>
-
-                    <div>
-                        <label for="adsense_pub_id" class="block font-medium text-slate-700 mb-1">Publisher ID</label>
-                        <input type="text" id="adsense_pub_id" placeholder="ca-pub-XXXXXXXXXXXXXXXX" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg">
-                    </div>
-
-                    <div>
-                        <label for="adsense_slot_id" class="block font-medium text-slate-700 mb-1">Ad Slot ID</label>
-                        <input type="text" id="adsense_slot_id" placeholder="1234567890" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg">
-                    </div>
-
-                    <button type="submit" id="btn-save-adsense" class="w-full py-2 bg-brand-900 hover:bg-brand-800 text-white font-bold rounded-lg shadow-sm transition cursor-pointer">
-                        Save AdSense Settings
-                    </button>
-                </form>
-            </div>
-
+        <div class="grid grid-cols-1 gap-6">
             <!-- Resident Paid Advertisements & Payment Verification -->
             <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between">
                 <div>

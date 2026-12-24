@@ -61,6 +61,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = trim((string)($data['action'] ?? ''));
 
     if ($action === 'update_adsense') {
+        if (!isPlatformSuperAdmin()) {
+            jsonError('Forbidden: Google AdSense is managed by the Platform Super Admin only.', 403);
+        }
         $enabled = !empty($data['adsense_enabled']) ? 1 : 0;
         $pubId = trim((string)($data['adsense_publisher_id'] ?? ''));
         $slotId = trim((string)($data['adsense_slot_id'] ?? ''));
