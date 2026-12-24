@@ -354,3 +354,89 @@ function closePhotoLightbox() {
         if (img) img.src = '';
     }
 }
+
+/**
+ * Global Duplicate-Submit & Double-Click Guard across all forms and mutating fetch() calls.
+ */
+(function initGlobalSubmitGuard() {
+    if (typeof window === 'undefined' || window.__sgSubmitGuardInit) return;
+    window.__sgSubmitGuardInit = true;
+
+    let lastActionBtn = null;
+    let lastActionTs = 0;
+    const inFlightMutations = new Map();
+
+    document.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('button, input[type="submit"]') : null;
+        if (!btn) return;
+        if (btn.dataset.sgInFlight === '1') {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            return;
+        }
+        lastActionBtn = btn;
+        lastActionTs = Date.now();
+    }, true);
+
+    document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (!form || form.tagName !== 'FORM') return;
+        const submitBtn = e.submitter || form.querySelector('button[type="submit"], input[type="submit"], button:not([type])');
+        if (submitBtn) {
+            if (submitBtn.dataset.sgInFlight === '1') {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                return;
+            }
+            lastActionBtn = submitBtn;
+            lastActionTs = Date.now();
+            // For native non-JS POST forms (e.g. logout), prevent double native submit
+            if (!form.hasAttribute('onsubmit') && (form.method || '').toUpperCase() === 'POST') {
+                submitBtn.dataset.sgInFlight = '1';
+                setTimeout(() => { submitBtn.disabled = true; }, 0);
+            }
+        }
+    }, true);
+
+    if (typeof window.fetch === 'function') {
+        const nativeFetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+            const method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+            if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+                return nativeFetch(input, init);
+            }
+
+            const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+            const bodyKey = (init && typeof init.body === 'string') ? init.body.slice(0, 512) : '';
+            const reqKey = `${method}|${url}|${bodyKey}`;
+
+            if (inFlightMutations.has(reqKey)) {
+                return inFlightMutations.get(reqKey);
+            }
+
+            const btn = (lastActionBtn && (Date.now() - lastActionTs) < 1500 && document.contains(lastActionBtn))
+                ? lastActionBtn
+                : null;
+            const prevDisabled = btn ? btn.disabled : false;
+            if (btn && !btn.hasAttribute('data-allow-multi')) {
+                btn.dataset.sgInFlight = '1';
+                btn.disabled = true;
+                btn.classList.add('opacity-70');
+            }
+
+            const p = nativeFetch(input, init).finally(() => {
+                inFlightMutations.delete(reqKey);
+                if (btn && document.contains(btn)) {
+                    delete btn.dataset.sgInFlight;
+                    btn.classList.remove('opacity-70');
+                    if (!prevDisabled) {
+                        btn.disabled = false;
+                    }
+                }
+            });
+
+            inFlightMutations.set(reqKey, p);
+            return p;
+        };
+    }
+})();
