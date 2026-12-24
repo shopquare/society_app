@@ -102,6 +102,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $auditStmt->execute();
         $auditLogs = $auditStmt->fetchAll();
 
+        $delivWhere = $filterSid > 0 ? "WHERE COALESCE(nd.society_id, n.society_id) = :fsid" : "";
+        $delivStmt = $conn->prepare(
+            "SELECT nd.id, COALESCE(nd.society_id, n.society_id) AS society_id, nd.channel, nd.priority, nd.status,
+                    nd.attempts, nd.provider_response, nd.sent_at, nd.created_at,
+                    n.title, n.category, u.email AS recipient_email, s.society_name
+             FROM sms_notification_deliveries nd
+             INNER JOIN sms_notifications n ON nd.notification_id = n.id
+             LEFT JOIN sms_users u ON nd.user_id = u.id
+             LEFT JOIN sms_societies s ON COALESCE(nd.society_id, n.society_id) = s.id
+             {$delivWhere}
+             ORDER BY nd.created_at DESC
+             LIMIT 120"
+        );
+        if ($filterSid > 0) {
+            $delivStmt->bindValue(':fsid', $filterSid, PDO::PARAM_INT);
+        }
+        $delivStmt->execute();
+        $deliveries = $delivStmt->fetchAll();
+
         $mrr = 0.0;
         foreach ($societies as $soc) {
             if (in_array($soc['subscription_status'], ['Active', 'Grace_Period'], true)) {
@@ -148,6 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             'tickets' => $tickets,
             'users' => $users,
             'audit_logs' => $auditLogs,
+            'deliveries' => $deliveries,
             'system_health' => [
                 'php_version' => PHP_VERSION,
                 'timezone' => date_default_timezone_get(),

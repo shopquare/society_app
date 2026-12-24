@@ -204,6 +204,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             . "</div></div></div>";
 
         $mailResult = sendEmailMessage($email, $adminFullName, "Welcome to SecureGate — {$societyName} ({$societyCode})", $adminHtml, true);
+        logAudit($conn, $newSocId, $newAdminId, 'EMAIL_ONBOARDING_ADMIN', 'email', $newAdminId, ['to' => $email, 'status' => $mailResult['status'] ?? 'Unknown', 'detail' => $mailResult['detail'] ?? '']);
 
         // Notify Platform Developer(s) of new society onboarding
         $devEmails = $conn->query("SELECT email FROM sms_users WHERE is_platform_admin = 1 AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN) ?: [];

@@ -186,6 +186,50 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
+                    <h2 class="text-lg font-bold text-slate-900 font-serif">Email &amp; Notification Delivery Logs</h2>
+                    <p class="text-xs text-slate-500">Verify sent, failed, or skipped emails, push notifications, and alerts across all societies.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <select id="deliv-channel-filter" onchange="renderDeliveries()" class="px-3 py-1.5 border border-slate-300 rounded-lg bg-white">
+                        <option value="">All Channels</option>
+                        <option value="email">Email</option>
+                        <option value="android">Android Push</option>
+                        <option value="web_push">Web Push</option>
+                        <option value="in_app">In-App</option>
+                        <option value="whatsapp">WhatsApp</option>
+                        <option value="sms">SMS</option>
+                    </select>
+                    <select id="deliv-status-filter" onchange="renderDeliveries()" class="px-3 py-1.5 border border-slate-300 rounded-lg bg-white">
+                        <option value="">All Statuses</option>
+                        <option value="Sent">Sent</option>
+                        <option value="Failed">Failed</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Skipped">Skipped</option>
+                    </select>
+                    <input type="text" id="deliv-search-filter" oninput="renderDeliveries()" placeholder="Search recipient, title, response..." class="px-3 py-1.5 border border-slate-300 rounded-lg bg-white">
+                </div>
+            </div>
+            <div class="overflow-x-auto max-h-80 overflow-y-auto">
+                <table class="w-full text-left text-xs whitespace-nowrap">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0">
+                        <tr>
+                            <th class="px-4 py-2.5">Time</th>
+                            <th class="px-4 py-2.5">Society</th>
+                            <th class="px-4 py-2.5">Recipient</th>
+                            <th class="px-4 py-2.5">Channel</th>
+                            <th class="px-4 py-2.5">Title</th>
+                            <th class="px-4 py-2.5">Status</th>
+                            <th class="px-4 py-2.5">Provider Response</th>
+                        </tr>
+                    </thead>
+                    <tbody id="saas-deliveries-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
                     <h2 class="text-lg font-bold text-slate-900 font-serif">Cross-Society Platform Audit Logs</h2>
                     <p class="text-xs text-slate-500">Security, billing, and administrative events across all tenant societies.</p>
                 </div>
@@ -369,6 +413,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         let platformUsers = [];
         let platformTickets = [];
         let platformAudits = [];
+        let platformDeliveries = [];
         let selectedSocietyFilter = '';
         document.addEventListener('DOMContentLoaded', loadPlatform);
 
@@ -410,6 +455,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             platformUsers = d.users || [];
             platformTickets = d.tickets || [];
             platformAudits = d.audit_logs || [];
+            platformDeliveries = d.deliveries || [];
 
             const globalFilter = document.getElementById('global-soc-filter');
             if (globalFilter) {
@@ -453,6 +499,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             }).join('');
 
             renderPlatformUsers();
+            renderDeliveries();
             renderPlatformAudits();
 
             const h = d.system_health || {};
@@ -519,6 +566,35 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     </td>
                 </tr>`;
             }).join('') : '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">No users match the selected filters.</td></tr>';
+        }
+
+        function renderDeliveries() {
+            const tbody = document.getElementById('saas-deliveries-tbody');
+            if (!tbody) return;
+            const ch = document.getElementById('deliv-channel-filter')?.value || '';
+            const st = document.getElementById('deliv-status-filter')?.value || '';
+            const q = (document.getElementById('deliv-search-filter')?.value || '').trim().toLowerCase();
+            const rows = platformDeliveries.filter(r => {
+                if (ch && String(r.channel) !== ch) return false;
+                if (st && String(r.status) !== st) return false;
+                if (q) {
+                    const hay = `${r.recipient_email || ''} ${r.title || ''} ${r.provider_response || ''} ${r.society_name || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+            tbody.innerHTML = rows.length ? rows.map(r => {
+                const stCls = r.status === 'Sent' ? 'bg-emerald-50 text-emerald-700' : (r.status === 'Failed' ? 'bg-rose-50 text-rose-700' : (r.status === 'Skipped' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'));
+                return `<tr class="hover:bg-slate-50">
+                    <td class="px-4 py-2 text-slate-500">${escapeHtml(r.sent_at || r.created_at || '')}</td>
+                    <td class="px-4 py-2 font-semibold">${escapeHtml(r.society_name || (r.society_id ? '#' + r.society_id : 'Global'))}</td>
+                    <td class="px-4 py-2 text-slate-700">${escapeHtml(r.recipient_email || 'N/A')}</td>
+                    <td class="px-4 py-2 font-mono text-[11px] uppercase">${escapeHtml(r.channel || '')}</td>
+                    <td class="px-4 py-2 max-w-xs whitespace-normal text-slate-800">${escapeHtml(r.title || '')}</td>
+                    <td class="px-4 py-2"><span class="px-2 py-0.5 rounded font-semibold ${stCls}">${escapeHtml(r.status || '')}</span></td>
+                    <td class="px-4 py-2 max-w-xs whitespace-normal text-slate-500">${escapeHtml(r.provider_response || '')}</td>
+                </tr>`;
+            }).join('') : '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">No email or notification delivery logs found.</td></tr>';
         }
 
         function renderPlatformAudits() {
