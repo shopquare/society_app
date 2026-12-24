@@ -86,11 +86,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label for="razorpay_key_id" class="block text-xs font-medium text-slate-700 mb-1">Society Razorpay Key ID</label>
-                                    <input type="text" id="razorpay_key_id" placeholder="rzp_live_..." class="w-full px-3 py-2 text-xs bg-white rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:border-brand-900 font-mono">
+                                    <input type="text" id="razorpay_key_id" autocomplete="off" data-lpignore="true" placeholder="rzp_live_..." class="w-full px-3 py-2 text-xs bg-white rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:border-brand-900 font-mono">
                                 </div>
                                 <div>
                                     <label for="razorpay_key_secret" class="block text-xs font-medium text-slate-700 mb-1">Society Razorpay Key Secret</label>
-                                    <input type="password" id="razorpay_key_secret" placeholder="Leave blank to keep existing secret" class="w-full px-3 py-2 text-xs bg-white rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:border-brand-900 font-mono">
+                                    <input type="password" id="razorpay_key_secret" autocomplete="new-password" data-lpignore="true" placeholder="Leave blank to keep existing secret" class="w-full px-3 py-2 text-xs bg-white rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:border-brand-900 font-mono">
                                 </div>
                             </div>
                             <label class="inline-flex items-center gap-1.5 text-xs text-slate-600"><input type="checkbox" id="clear_razorpay"> Disconnect Society Razorpay (revert to Manual UTR)</label>
