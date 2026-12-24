@@ -41,6 +41,18 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         </div>
 
         <div class="p-8 pt-8">
+            <?php
+                $regSuccessMsg = (!empty($_GET['registered']) && !empty($_GET['msg']))
+                    ? trim((string)$_GET['msg'])
+                    : '';
+            ?>
+            <?php if ($regSuccessMsg !== ''): ?>
+            <div id="success-alert" role="status" class="mb-6 p-4 bg-emerald-50 border-l-4 border-emerald-500 rounded-r-md flex items-start gap-3 text-sm">
+                <svg class="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <div class="text-emerald-900 font-medium"><?php echo htmlspecialchars($regSuccessMsg, ENT_QUOTES, 'UTF-8'); ?></div>
+            </div>
+            <?php endif; ?>
+
             <div id="error-alert" role="alert" class="hidden mb-6 p-4 bg-red-50 border-l-4 border-red-500 rounded-r-md flex items-start gap-3 text-sm">
                 <svg class="w-5 h-5 text-red-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                 <div class="text-red-800 font-medium" id="error-text">Invalid email or password.</div>

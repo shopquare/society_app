@@ -167,8 +167,12 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             const r = await res.json();
             box.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200', 'bg-rose-50', 'text-rose-800', 'border-rose-200');
             if (res.ok) {
+                const successMsg = r.message || 'Account created! Please sign in.';
                 box.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
-                box.innerText = r.message || 'Society onboarded! You can now sign in at /login.';
+                box.innerText = `${successMsg} Redirecting to login...`;
+                setTimeout(() => {
+                    window.location.href = appPath(`/login?registered=1&msg=${encodeURIComponent(successMsg)}`);
+                }, 1200);
             } else {
                 box.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
                 box.innerText = r.message || 'Registration failed.';

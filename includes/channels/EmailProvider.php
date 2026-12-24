@@ -9,9 +9,10 @@ function sendEmailMessage(string $toEmail, string $toName, string $subject, stri
     }
 
     $smtpHost = trim((string)envValue('SMTP_HOST', ''));
-    $fromEmail = trim((string)envValue('SMTP_FROM', 'noreply@securegate.local'));
+    $fromEmail = trim((string)envValue('SMTP_FROM', 'noreply@nexaquare.com'));
+    $appEnv = strtolower(trim((string)envValue('APP_ENV', 'local')));
 
-    if ($smtpHost === '') {
+    if ($smtpHost === '' && $appEnv !== 'production') {
         return ['status' => 'Skipped', 'detail' => 'SMTP_HOST unconfigured (sandbox dry-run OK for ' . $toEmail . ')'];
     }
 

@@ -5,6 +5,7 @@
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/audit_logger.php';
 require_once __DIR__ . '/../includes/razorpay_helper.php';
+require_once __DIR__ . '/../includes/channels/EmailProvider.php';
 
 initApi(['GET', 'POST']);
 
@@ -23,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireValidCsrfToken($data['csrf_token'] ?? '');
 
     $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-    checkRateLimit("register_society_{$ip}", 5, 3600);
+    checkRateLimit("register_society_{$ip}", 15, 3600);
 
     $societyName = trim((string)($data['society_name'] ?? ''));
     $societyCode = strtoupper(preg_replace('/[^A-Z0-9_-]/i', '', trim((string)($data['society_code'] ?? ''))));
@@ -157,14 +158,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $conn->commit();
         logAudit($conn, $newSocId, $newAdminId, 'SOCIETY_ONBOARDED', 'society', $newSocId, ['plan' => $planRow['plan_name'], 'mode' => $isPaidPlan ? 'razorpay' : 'free']);
 
+        $loginUrl = ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://')
+            . ($_SERVER['HTTP_HOST'] ?? 'society.nexaquare.com')
+            . appBasePath() . '/login';
+        $mailBody = "Your society workspace has been created on SecureGate.\r\n\r\n"
+            . "Society Name: {$societyName}\r\n"
+            . "Unique Society Code: {$societyCode}\r\n"
+            . "Subscription Plan: {$planRow['plan_name']} ({$billingCycle})\r\n"
+            . "Admin Login Email: {$email}\r\n"
+            . "Sign In URL: {$loginUrl}\r\n\r\n"
+            . "Share your Unique Society Code ({$societyCode}) with residents and guards so they can register under your society.";
+        $mailResult = sendEmailMessage($email, trim("{$firstName} {$lastName}"), "Welcome to SecureGate — {$societyName} ({$societyCode})", $mailBody);
+
         $msg = $isPaidPlan
-            ? "Payment verified! Society '{$societyName}' is now Active on {$planRow['plan_name']} (Code: {$societyCode})."
-            : "Welcome to SecureGate! Society '{$societyName}' is now Active on {$planRow['plan_name']} (Code: {$societyCode}).";
+            ? "Payment verified! Society '{$societyName}' is now Active on {$planRow['plan_name']} (Code: {$societyCode}). Please sign in."
+            : "Account created! Society '{$societyName}' is now Active on {$planRow['plan_name']} (Code: {$societyCode}). Please sign in.";
 
         jsonSuccess([
             'message' => $msg,
             'society_id' => $newSocId,
-            'society_code' => $societyCode
+            'society_code' => $societyCode,
+            'email_status' => $mailResult['status'] ?? 'Skipped'
         ], 201);
     } catch (Throwable $e) {
         if ($conn->inTransaction()) $conn->rollBack();
