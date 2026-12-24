@@ -5,6 +5,7 @@
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/audit_logger.php';
 require_once __DIR__ . '/../includes/notification_service.php';
+require_once __DIR__ . '/../includes/channels/EmailProvider.php';
 
 initApi(['GET', 'POST']);
 requireApiPermission('saas.platform');
@@ -151,7 +152,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 'php_version' => PHP_VERSION,
                 'timezone' => date_default_timezone_get(),
                 'uploads_mb' => round($uploadsBytes / 1048576, 2),
-                'razorpay_configured' => trim((string)envValue('RAZORPAY_KEY_ID', '')) !== '' && trim((string)envValue('RAZORPAY_KEY_SECRET', '')) !== ''
+                'razorpay_configured' => trim((string)envValue('RAZORPAY_KEY_ID', '')) !== '' && trim((string)envValue('RAZORPAY_KEY_SECRET', '')) !== '',
+                'smtp_configured' => trim((string)envValue('SMTP_HOST', '')) !== '' && trim((string)envValue('SMTP_USER', '')) !== ''
             ],
             'adsense' => $adsenseRow
         ]);
@@ -433,6 +435,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $primarySid = $targetSid > 0 ? $targetSid : (int)($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1);
             logAudit($conn, $primarySid, $actorId, 'platform_admin_broadcast', "Broadcast '{$title}' to {$sent} society admin(s)");
             jsonSuccess(['message' => "Announcement delivered to {$sent} Society Admin(s)."]);
+        } elseif ($action === 'send_test_email') {
+            $to = trim((string)($data['to_email'] ?? ''));
+            if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+                jsonError('Please enter a valid recipient email address.', 400);
+            }
+            $res = sendEmailMessage(
+                $to,
+                'Platform Developer',
+                'SecureGate SMTP Test — ' . date('d M Y H:i:s'),
+                '<p>This is a live test email from <strong>SecureGate</strong> (' . htmlspecialchars((string)($_SERVER['HTTP_HOST'] ?? 'society.nexaquare.com'), ENT_QUOTES, 'UTF-8') . ').</p><p>Your outbound email transport is working.</p>',
+                true
+            );
+            if ($res['status'] !== 'Sent') {
+                jsonError($res['detail'] ?? 'Email send failed.', 500);
+            }
+            jsonSuccess(['message' => "Test email sent to {$to} ({$res['detail']})."]);
         } else {
             jsonError('Invalid platform action.', 400);
         }

@@ -177,6 +177,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 </div>
                 <div class="flex flex-wrap items-center gap-2 pt-4 mt-4 border-t border-slate-100">
                     <button type="button" onclick="runPlatformMigration()" class="px-3.5 py-2 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-lg cursor-pointer">Run DB Migrations</button>
+                    <button type="button" onclick="sendTestEmail()" class="px-3.5 py-2 text-xs font-bold bg-brand-900 hover:bg-brand-800 text-white rounded-lg cursor-pointer">Send Test Email</button>
                     <a href="<?php echo $base; ?>/api/health.php" target="_blank" class="px-3.5 py-2 text-xs font-semibold border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50">View /api/health.php</a>
                 </div>
             </div>
@@ -461,7 +462,8 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     <div class="p-3 bg-slate-50 rounded-lg border border-slate-200"><div class="text-slate-400">PHP Version</div><div class="font-bold text-slate-900 mt-0.5">${escapeHtml(h.php_version || '')}</div></div>
                     <div class="p-3 bg-slate-50 rounded-lg border border-slate-200"><div class="text-slate-400">Timezone</div><div class="font-bold text-slate-900 mt-0.5">${escapeHtml(h.timezone || 'Asia/Kolkata')}</div></div>
                     <div class="p-3 bg-slate-50 rounded-lg border border-slate-200"><div class="text-slate-400">Uploads Disk</div><div class="font-bold text-slate-900 mt-0.5">${h.uploads_mb ?? 0} MB</div></div>
-                    <div class="p-3 bg-slate-50 rounded-lg border border-slate-200"><div class="text-slate-400">Platform Razorpay</div><div class="font-bold mt-0.5 ${h.razorpay_configured ? 'text-emerald-700' : 'text-amber-700'}">${h.razorpay_configured ? 'Configured' : 'Manual UTR'}</div></div>`;
+                    <div class="p-3 bg-slate-50 rounded-lg border border-slate-200"><div class="text-slate-400">Platform Razorpay</div><div class="font-bold mt-0.5 ${h.razorpay_configured ? 'text-emerald-700' : 'text-amber-700'}">${h.razorpay_configured ? 'Configured' : 'Manual UTR'}</div></div>
+                    <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 col-span-2"><div class="text-slate-400">Outbound Email (SMTP)</div><div class="font-bold mt-0.5 ${h.smtp_configured ? 'text-emerald-700' : 'text-amber-700'}">${h.smtp_configured ? 'Authenticated SMTP Configured' : 'Using PHP mail() fallback — add SMTP_HOST/USER/PASS in .env'}</div></div>`;
             }
 
             const invs = d.saas_invoices || [];
@@ -628,6 +630,17 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             const r = await res.json();
             showToast(r.message || 'Migration check complete', res.ok && r.status === 'success' ? 'success' : 'error');
             if (res.ok) loadPlatform();
+        }
+
+        async function sendTestEmail() {
+            const toEmail = prompt('Enter recipient email to test SMTP delivery:');
+            if (!toEmail) return;
+            const res = await fetch(appPath('/api/platform_admin.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ csrf_token: csrfToken, action: 'send_test_email', to_email: toEmail.trim() })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Done', res.ok ? 'success' : 'error');
         }
 
         async function savePlatformAdsense() {

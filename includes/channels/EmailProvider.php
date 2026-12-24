@@ -1,6 +1,136 @@
 <?php
 // includes/channels/EmailProvider.php
-// Outbound SMTP / Shared-Hosting Email Dispatch Adapter
+// Outbound SMTP (Authenticated SSL/TLS) & Shared-Hosting Email Dispatch Adapter
+
+function sendSmtpEmail(
+    string $host,
+    int $port,
+    string $user,
+    string $pass,
+    string $fromEmail,
+    string $toEmail,
+    string $subject,
+    string $body,
+    bool $isHtml = false,
+    string $encryption = 'ssl'
+): array {
+    $enc = strtolower(trim($encryption));
+    $target = ($enc === 'ssl' || $port === 465) ? "ssl://{$host}:{$port}" : "tcp://{$host}:{$port}";
+    $errno = 0;
+    $errstr = '';
+    $fp = @stream_socket_client($target, $errno, $errstr, 12);
+    if (!$fp) {
+        return ['status' => 'Failed', 'detail' => "SMTP connect failed ({$errno}): {$errstr}"];
+    }
+    stream_set_timeout($fp, 12);
+
+    $readResp = static function ($sock): array {
+        $lines = '';
+        while (($line = fgets($sock, 515)) !== false) {
+            $lines .= $line;
+            if (strlen($line) < 4 || $line[3] === ' ') {
+                break;
+            }
+        }
+        $code = (int)substr(trim($lines), 0, 3);
+        return [$code, trim($lines)];
+    };
+
+    $sendCmd = static function ($sock, string $cmd) use ($readResp): array {
+        fwrite($sock, $cmd . "\r\n");
+        return $readResp($sock);
+    };
+
+    [$code, $msg] = $readResp($fp);
+    if ($code !== 220) {
+        fclose($fp);
+        return ['status' => 'Failed', 'detail' => "SMTP greeting error ({$code}): {$msg}"];
+    }
+
+    $ehloHost = preg_replace('/[^a-zA-Z0-9.-]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'society.nexaquare.com')) ?: 'localhost';
+    [$code, $msg] = $sendCmd($fp, "EHLO {$ehloHost}");
+    if ($code !== 250) {
+        fclose($fp);
+        return ['status' => 'Failed', 'detail' => "SMTP EHLO failed ({$code}): {$msg}"];
+    }
+
+    if ($enc === 'tls' && $port !== 465) {
+        [$code, $msg] = $sendCmd($fp, 'STARTTLS');
+        if ($code !== 220) {
+            fclose($fp);
+            return ['status' => 'Failed', 'detail' => "SMTP STARTTLS failed ({$code}): {$msg}"];
+        }
+        if (!@stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+            fclose($fp);
+            return ['status' => 'Failed', 'detail' => 'SMTP TLS handshake failed'];
+        }
+        [$code, $msg] = $sendCmd($fp, "EHLO {$ehloHost}");
+        if ($code !== 250) {
+            fclose($fp);
+            return ['status' => 'Failed', 'detail' => "SMTP EHLO after TLS failed ({$code}): {$msg}"];
+        }
+    }
+
+    if ($user !== '' && $pass !== '') {
+        [$code, $msg] = $sendCmd($fp, 'AUTH LOGIN');
+        if ($code !== 334) {
+            fclose($fp);
+            return ['status' => 'Failed', 'detail' => "SMTP AUTH LOGIN failed ({$code}): {$msg}"];
+        }
+        [$code, $msg] = $sendCmd($fp, base64_encode($user));
+        if ($code !== 334) {
+            fclose($fp);
+            return ['status' => 'Failed', 'detail' => "SMTP username rejected ({$code}): {$msg}"];
+        }
+        [$code, $msg] = $sendCmd($fp, base64_encode($pass));
+        if ($code !== 235) {
+            fclose($fp);
+            return ['status' => 'Failed', 'detail' => "SMTP password rejected ({$code}): {$msg}"];
+        }
+    }
+
+    [$code, $msg] = $sendCmd($fp, "MAIL FROM:<{$fromEmail}>");
+    if ($code !== 250) {
+        fclose($fp);
+        return ['status' => 'Failed', 'detail' => "SMTP MAIL FROM failed ({$code}): {$msg}"];
+    }
+
+    [$code, $msg] = $sendCmd($fp, "RCPT TO:<{$toEmail}>");
+    if (!in_array($code, [250, 251], true)) {
+        fclose($fp);
+        return ['status' => 'Failed', 'detail' => "SMTP RCPT TO failed ({$code}): {$msg}"];
+    }
+
+    [$code, $msg] = $sendCmd($fp, 'DATA');
+    if ($code !== 354) {
+        fclose($fp);
+        return ['status' => 'Failed', 'detail' => "SMTP DATA failed ({$code}): {$msg}"];
+    }
+
+    $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    $contentType = $isHtml ? 'text/html; charset=UTF-8' : 'text/plain; charset=UTF-8';
+    $rawHeaders = implode("\r\n", [
+        "From: SecureGate <{$fromEmail}>",
+        "To: <{$toEmail}>",
+        "Reply-To: {$fromEmail}",
+        "Subject: {$encodedSubject}",
+        'MIME-Version: 1.0',
+        "Content-Type: {$contentType}",
+        'Date: ' . date('r')
+    ]);
+    $safeBody = preg_replace('/^\./m', '..', str_replace(["\r\n", "\r"], "\n", $body));
+    $safeBody = str_replace("\n", "\r\n", $safeBody);
+
+    fwrite($fp, $rawHeaders . "\r\n\r\n" . $safeBody . "\r\n.\r\n");
+    [$code, $msg] = $readResp($fp);
+    $sendCmd($fp, 'QUIT');
+    fclose($fp);
+
+    if ($code === 250) {
+        return ['status' => 'Sent', 'detail' => 'Email delivered via authenticated SMTP'];
+    }
+    return ['status' => 'Failed', 'detail' => "SMTP send rejected ({$code}): {$msg}"];
+}
 
 function sendEmailMessage(string $toEmail, string $toName, string $subject, string $body, bool $isHtml = false): array {
     $toEmail = trim($toEmail);
@@ -9,10 +139,26 @@ function sendEmailMessage(string $toEmail, string $toName, string $subject, stri
     }
 
     $smtpHost = trim((string)envValue('SMTP_HOST', ''));
-    $fromEmail = trim((string)envValue('SMTP_FROM', 'noreply@nexaquare.com'));
+    $smtpPort = (int)envValue('SMTP_PORT', '465');
+    $smtpUser = trim((string)envValue('SMTP_USER', ''));
+    $smtpPass = (string)envValue('SMTP_PASS', '');
+    $smtpEnc = trim((string)envValue('SMTP_ENCRYPTION', 'ssl'));
+    $fromEmail = trim((string)envValue('SMTP_FROM', $smtpUser ?: 'noreply@nexaquare.com'));
     $appEnv = strtolower(trim((string)envValue('APP_ENV', 'local')));
 
-    if ($smtpHost === '' && $appEnv !== 'production') {
+    $formattedBody = $isHtml
+        ? $body
+        : ("Hello " . ($toName ?: 'Resident') . ",\r\n\r\n" . $body . "\r\n\r\n-- SecureGate Notification Service");
+
+    if ($smtpHost !== '') {
+        $res = sendSmtpEmail($smtpHost, $smtpPort > 0 ? $smtpPort : 465, $smtpUser, $smtpPass, $fromEmail, $toEmail, $subject, $formattedBody, $isHtml, $smtpEnc);
+        if ($res['status'] !== 'Sent') {
+            error_log('EmailProvider SMTP error: ' . ($res['detail'] ?? 'unknown'));
+        }
+        return $res;
+    }
+
+    if ($appEnv !== 'production') {
         return ['status' => 'Skipped', 'detail' => 'SMTP_HOST unconfigured (sandbox dry-run OK for ' . $toEmail . ')'];
     }
 
@@ -23,13 +169,11 @@ function sendEmailMessage(string $toEmail, string $toName, string $subject, stri
         'From: SecureGate <' . $fromEmail . '>',
         'Reply-To: ' . $fromEmail
     ];
-    $formattedBody = $isHtml
-        ? $body
-        : ("Hello " . ($toName ?: 'Resident') . ",\r\n\r\n" . $body . "\r\n\r\n-- SecureGate Notification Service");
 
     $ok = @mail($toEmail, $subject, $formattedBody, implode("\r\n", $headers));
     if ($ok) {
-        return ['status' => 'Sent', 'detail' => 'Email handed off via mail/SMTP transport'];
+        return ['status' => 'Sent', 'detail' => 'Email handed off via PHP mail()'];
     }
-    return ['status' => 'Failed', 'detail' => 'PHP mail/SMTP transport rejected message'];
+    error_log('EmailProvider mail() failed for ' . $toEmail);
+    return ['status' => 'Failed', 'detail' => 'PHP mail() rejected message; configure SMTP_HOST/SMTP_USER/SMTP_PASS in .env'];
 }
