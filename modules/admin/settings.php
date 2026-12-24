@@ -178,9 +178,13 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 <input type="text" id="api-key-name" required placeholder="Key Label (e.g., Tally Sync / Boom Barrier)" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg">
                 <button type="submit" class="px-4 py-2 bg-brand-900 text-white font-bold rounded-lg cursor-pointer">+ Generate API Key</button>
             </form>
-            <div id="api-key-secret-box" class="hidden p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
-                <div class="font-bold">New API Key (copy now — shown once):</div>
+            <div id="api-key-secret-box" class="hidden p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="font-bold">New API Key (copy now — shown once):</div>
+                    <button type="button" onclick="copyNewApiKey()" class="px-2.5 py-1 text-[11px] font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded cursor-pointer">Copy Key</button>
+                </div>
                 <div class="font-mono break-all select-all bg-white p-2 rounded border border-emerald-200" id="api-key-secret-val"></div>
+                <p class="text-[11px] text-emerald-800">Keep this key secret — it is only shown once. If it is ever exposed, click <strong>Revoke</strong> below and generate a new one.</p>
             </div>
             <div id="api-keys-list" class="space-y-2 text-xs">Loading API keys...</div>
         </div>
@@ -209,7 +213,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 const res = await fetch(appPath('/api/admin_api_keys.php'));
                 const r = await res.json();
                 if (!res.ok || r.status !== 'success') return;
-                const keys = (r.data && r.data.keys) || [];
+                const keys = r.keys || (r.data && r.data.keys) || [];
                 document.getElementById('api-keys-list').innerHTML = keys.length ? keys.map(k => `
                     <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2">
                         <div>
@@ -239,7 +243,15 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             }
         }
 
+        function copyNewApiKey() {
+            const val = document.getElementById('api-key-secret-val').textContent.trim();
+            if (!val) return;
+            navigator.clipboard?.writeText(val).then(() => showToast('API key copied to clipboard.', 'success')).catch(() => showToast('Select and copy the key manually.', 'info'));
+        }
+
         async function revokeApiKey(keyId) {
+            const ok = await showConfirmDialog({ title: 'Revoke API Key', message: 'Revoking this key will immediately disconnect any integration using it. Continue?', confirmText: 'Revoke Key', danger: true });
+            if (!ok) return;
             const res = await fetch(appPath('/api/admin_api_keys.php'), {
                 method: 'POST', headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({ csrf_token: csrfToken, action: 'revoke_key', key_id: keyId })
