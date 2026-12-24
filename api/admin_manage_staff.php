@@ -52,10 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         if ($action === 'add_daily_staff') {
-            $subCtx = getSocietySubscriptionContext($conn, $societyId);
-            if ($subCtx['plan_slug'] === 'free' || !$subCtx['is_writable']) {
-                jsonError("Daily Help / Staff Passes require a paid plan (Basic Guard or higher). Please upgrade your {$subCtx['plan_name']} plan.", 403);
-            }
+            requireSocietyFeature($conn, $societyId, 'service_directory', 'Daily Help / Staff Passes');
             $name = trim((string)($data['staff_name'] ?? ''));
             $role = trim((string)($data['role'] ?? 'Housekeeping'));
             $phone = normalizeIndianPhoneNumber((string)($data['phone_number'] ?? ''));
@@ -73,10 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             logAudit($conn, $societyId, $actorId, 'ADD_DAILY_STAFF', 'daily_staff', null, ['name' => $name, 'role' => $role]);
             jsonSuccess(['message' => "Staff member added with gate pass {$passCode}.", 'pass_code' => $passCode], 201);
         } elseif ($action === 'toggle_staff_status') {
-            $subCtx = getSocietySubscriptionContext($conn, $societyId);
-            if ($subCtx['plan_slug'] === 'free' || !$subCtx['is_writable']) {
-                jsonError("Daily Help / Staff Passes require a paid plan (Basic Guard or higher). Please upgrade your {$subCtx['plan_name']} plan.", 403);
-            }
+            requireSocietyFeature($conn, $societyId, 'service_directory', 'Daily Help / Staff Passes');
             $id = (int)($data['staff_id'] ?? 0);
             if ($id <= 0) jsonError('Staff ID required.', 400);
             $sChk = $conn->prepare("SELECT id FROM sms_daily_staff WHERE id = :id AND society_id = :sid LIMIT 1");

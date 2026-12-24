@@ -6,7 +6,7 @@ requirePermission('guards.manage');
 $csrfToken = generateCsrfToken();
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 $staffSubCtx = getSocietySubscriptionContext($conn, (int)$_SESSION['society_id']);
-$dailyStaffLocked = ($staffSubCtx['plan_slug'] === 'free' || empty($staffSubCtx['is_writable']));
+$dailyStaffLocked = !hasSocietyFeature($conn, (int)$_SESSION['society_id'], 'service_directory');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -39,7 +39,7 @@ $dailyStaffLocked = ($staffSubCtx['plan_slug'] === 'free' || empty($staffSubCtx[
                     <?php if ($dailyStaffLocked): ?>
                     <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5">
                         <div class="font-bold flex items-center gap-1.5"><span>🔒</span> Upgrade Required</div>
-                        <p>Daily Help / Staff Passes require a paid plan (Basic Guard or higher). Please upgrade your <strong><?php echo htmlspecialchars((string)$staffSubCtx['plan_name'], ENT_QUOTES, 'UTF-8'); ?></strong> plan to issue staff passes.</p>
+                        <p>Daily Help / Staff Passes require the <strong>Service Directory</strong> feature, which is not enabled on your <strong><?php echo htmlspecialchars((string)$staffSubCtx['plan_name'], ENT_QUOTES, 'UTF-8'); ?></strong> plan.</p>
                     </div>
                     <?php else: ?>
                     <form onsubmit="event.preventDefault(); addDailyStaff();" class="space-y-3 text-sm">
