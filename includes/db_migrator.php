@@ -52,7 +52,7 @@ function isDatabaseInitialized(PDO $conn): bool {
  */
 function runDatabaseMigration(PDO $conn, ?string $sqlFilePath = null): array {
     if ($sqlFilePath === null) {
-        $prodBlank = dirname(__DIR__) . '/docs/production_blank_with_developer.sql';
+        $prodBlank = dirname(__DIR__) . '/config/production_blank_with_developer.sql';
         $filePath = (!shouldSeedDemoData() && is_file($prodBlank))
             ? $prodBlank
             : dirname(__DIR__) . '/config/db.sql';
