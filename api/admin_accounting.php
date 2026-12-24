@@ -109,10 +109,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conn->prepare("UPDATE sms_vendors SET vendor_name=:vn, service_category=:sc, contact_person=:cp, phone_number=:ph, gst_or_pan=:gst WHERE id=:id AND society_id=:sid")
                     ->execute([':vn' => $name, ':sc' => $cat, ':cp' => $cp ?: null, ':ph' => $phone, ':gst' => $gst ?: null, ':id' => $id, ':sid' => $societyId]);
             } else {
+                $dupChk = $conn->prepare("SELECT id FROM sms_vendors WHERE society_id = :sid AND LOWER(vendor_name) = LOWER(:vn) AND phone_number = :ph LIMIT 1");
+                $dupChk->execute([':sid' => $societyId, ':vn' => $name, ':ph' => $phone]);
+                if ($dupChk->fetch()) {
+                    jsonError('This vendor is already registered.', 409);
+                }
                 $conn->prepare("INSERT INTO sms_vendors (society_id, vendor_name, service_category, contact_person, phone_number, gst_or_pan) VALUES (:sid, :vn, :sc, :cp, :ph, :gst)")
                     ->execute([':sid' => $societyId, ':vn' => $name, ':sc' => $cat, ':cp' => $cp ?: null, ':ph' => $phone, ':gst' => $gst ?: null]);
             }
             jsonSuccess(['message' => 'Vendor details saved.']);
+        } elseif ($action === 'delete_vendor') {
+            requireApiPermission('vendors.manage');
+            $id = (int)($data['vendor_id'] ?? 0);
+            if ($id <= 0) jsonError('Valid vendor ID required.', 400);
+            $vChk = $conn->prepare("SELECT id FROM sms_vendors WHERE id = :id AND society_id = :sid LIMIT 1");
+            $vChk->execute([':id' => $id, ':sid' => $societyId]);
+            if (!$vChk->fetch()) jsonError('Vendor not found in your society.', 404);
+            $payChk = $conn->prepare("SELECT COUNT(*) FROM sms_vendor_payments WHERE vendor_id = :vid AND society_id = :sid");
+            $payChk->execute([':vid' => $id, ':sid' => $societyId]);
+            if ((int)$payChk->fetchColumn() > 0) {
+                jsonError('Cannot delete vendor with existing invoice or payment records.', 409);
+            }
+            $conn->prepare("DELETE FROM sms_vendors WHERE id = :id AND society_id = :sid")->execute([':id' => $id, ':sid' => $societyId]);
+            logAudit($conn, $societyId, $actorId, 'DELETE_VENDOR', 'vendor', $id, []);
+            jsonSuccess(['message' => 'Vendor deleted.']);
         } elseif ($action === 'record_vendor_payment') {
             requireApiPermission('vendors.manage');
             $vid = (int)($data['vendor_id'] ?? 0);
