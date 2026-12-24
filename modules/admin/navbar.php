@@ -76,11 +76,16 @@ $navGroups = [
                     </div>
                     <div class="leading-tight">
                         <span class="font-serif text-base sm:text-lg font-bold text-white tracking-wide block">SecureGate</span>
-                        <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold hidden sm:block">Admin Portal</span>
+                        <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold hidden sm:block"><?php echo isPlatformSuperAdmin() ? 'Developer Console' : 'Admin Portal'; ?></span>
                     </div>
                 </a>
 
                 <div class="hidden lg:flex items-center space-x-1 ml-2">
+                    <?php if (isPlatformSuperAdmin()): ?>
+                        <a href="<?php echo $navBase; ?>/platform/dashboard"
+                           aria-current="page"
+                           class="px-3 py-2 rounded-lg text-sm font-medium text-white bg-slate-800 ring-1 ring-white/10">SaaS Platform Console</a>
+                    <?php else: ?>
                     <?php foreach ($navGroups as $grp):
                         $visibleItems = array_filter($grp['items'], fn($it) => hasPermission($it['perm']));
                         if (empty($visibleItems)) continue;
@@ -114,6 +119,7 @@ $navGroups = [
                         <a href="<?php echo $navBase; ?>/admin/advertisements"
                            <?php echo $activeTab === 'advertisements' ? 'aria-current="page"' : ''; ?>
                            class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-amber-300 hover:text-amber-200 hover:bg-slate-800/70 transition-colors <?php echo $activeTab === 'advertisements' ? 'bg-slate-800 ring-1 ring-amber-400/30' : ''; ?>">Company Ads</a>
+                    <?php endif; ?>
                     <?php endif; ?>
                 </div>
             </div>

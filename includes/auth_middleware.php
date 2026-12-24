@@ -30,6 +30,10 @@ function getRoleDashboardPath($roleId): string {
     $base = appBasePath();
     switch ((int)$roleId) {
         case 1:
+            if (!empty($_SESSION['is_platform_admin'])) {
+                return $base . '/platform/dashboard';
+            }
+            return $base . '/admin/dashboard';
         case 2:
             return $base . '/admin/dashboard';
         case 4:

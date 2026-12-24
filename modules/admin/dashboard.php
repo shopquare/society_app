@@ -5,6 +5,10 @@ if (!isset($_SESSION['logged_in']) || !hasRole([1, 2])) {
     header('Location: ' . appBasePath() . '/login');
     exit();
 }
+if (function_exists('isPlatformSuperAdmin') && isPlatformSuperAdmin()) {
+    header('Location: ' . appBasePath() . '/platform/dashboard');
+    exit();
+}
 
 $csrfToken = generateCsrfToken();
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
