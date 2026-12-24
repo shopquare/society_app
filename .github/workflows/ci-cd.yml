@@ -308,16 +308,17 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
           chmod +x gradlew
-          ./gradlew assembleSecuregateRelease assembleSocietyhubRelease --no-daemon -Dorg.gradle.java.home="$JAVA_HOME"
+          ./gradlew assembleSecuregateRelease assembleSocietyhubRelease bundleSecuregateRelease --no-daemon -Dorg.gradle.java.home="$JAVA_HOME"
           mkdir -p "$RUNNER_TEMP/apks"
           cp app/build/outputs/apk/securegate/release/*-release.apk "$RUNNER_TEMP/apks/SecureGate.apk"
           cp app/build/outputs/apk/societyhub/release/*-release.apk "$RUNNER_TEMP/apks/SocietyHub.apk"
+          cp app/build/outputs/bundle/securegateRelease/*-release.aab "$RUNNER_TEMP/apks/app-securegate-release.aab"
 
       - name: Clean up temporary keystore
         if: always() && github.ref == 'refs/heads/main'
         run: rm -f "$RUNNER_TEMP/release.jks"
 
-      - name: Upload Signed Release APKs (main branch)
+      - name: Upload Signed Release APKs & Play Bundle (main branch)
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
@@ -325,8 +326,9 @@ jobs:
           path: |
             ${{ runner.temp }}/apks/SecureGate.apk
             ${{ runner.temp }}/apks/SocietyHub.apk
+            ${{ runner.temp }}/apks/app-securegate-release.aab
 
-      - name: Publish Signed APKs to GitHub Release (v2.0.0)
+      - name: Publish Signed APKs & Play Bundle to GitHub Release (v2.0.0)
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
@@ -334,6 +336,7 @@ jobs:
           files: |
             ${{ runner.temp }}/apks/SecureGate.apk
             ${{ runner.temp }}/apks/SocietyHub.apk
+            ${{ runner.temp }}/apks/app-securegate-release.aab
           token: ${{ secrets.GITHUB_TOKEN }}
 
   health-check-dev:
