@@ -54,7 +54,8 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     <li><strong>Account &amp; Profile Information:</strong> Name, email address, phone number, flat/unit number, and society membership role (Resident, Committee, Guard, or Admin).</li>
                     <li><strong>Visitor &amp; Gate Security Logs:</strong> Visitor name, phone number, purpose, vehicle number, entry/exit timestamps, and visitor verification photos captured by gate security guards using the device camera.</li>
                     <li><strong>Device &amp; Push Notification Tokens:</strong> Firebase Cloud Messaging (FCM) tokens and session cookies required to deliver real-time visitor arrival alerts, emergency SOS alerts, and maintain authenticated sessions.</li>
-                    <li><strong>Billing &amp; Maintenance Records:</strong> Maintenance invoice details, payment status, and transaction reference IDs (processed via your society's configured Razorpay gateway or manual UPI/UTR verification). We do not store raw credit/debit card numbers.</li>
+                    <li><strong>Billing, Razorpay &amp; UPI Records:</strong> Maintenance invoice details, SaaS subscription billing, payment status, and transaction/UTR reference IDs processed via <strong>Razorpay</strong>, <strong>UPI</strong>, or manual bank transfer verification. We do not store raw credit/debit card numbers, CVV, or UPI PINs.</li>
+                    <li><strong>Advertising &amp; Usage Data (Free Tier):</strong> For societies on the Free Community plan where advertisements are enabled, basic device/session context and ad interaction metrics (impressions/clicks) may be processed to display and measure advertisements, including via <strong>Google AdSense</strong>.</li>
                 </ul>
             </section>
 
@@ -68,17 +69,26 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             </section>
 
             <section class="space-y-2">
-                <h2 class="text-lg font-bold text-slate-900 font-serif">4. Data Sharing &amp; Tenant Isolation</h2>
-                <p>Your society's data is strictly isolated per housing society. Visitor photos, gate logs, and resident records are accessible only to authorized members, guards, and committee administrators of your registered society. We do not sell personal data to third parties.</p>
+                <h2 class="text-lg font-bold text-slate-900 font-serif">4. How We Use Information, Advertisements &amp; Google AdSense</h2>
+                <ul class="list-disc pl-5 space-y-1.5">
+                    <li><strong>Service Delivery &amp; Improvement:</strong> We use collected information to operate gate security workflows, deliver push notifications, process maintenance/SaaS payments, prevent fraud, and improve our app features, performance, and user experience.</li>
+                    <li><strong>Advertisements &amp; Google AdSense (Free Plan):</strong> Societies using the Free Community plan may display advertisements, including <strong>Google AdSense</strong> banners and verified brand/local campaigns, on resident dashboard and marketplace screens. Personal and usage information may be used to support, personalize, and measure advertisements and improve our services. Google and its partners may use cookies or device identifiers in accordance with Google's Privacy Policy.</li>
+                    <li><strong>Safety Exclusion:</strong> Advertisements are never shown on login, registration, emergency SOS, or guard gatekeeper terminal screens.</li>
+                </ul>
             </section>
 
             <section class="space-y-2">
-                <h2 class="text-lg font-bold text-slate-900 font-serif">5. Data Security &amp; Retention</h2>
+                <h2 class="text-lg font-bold text-slate-900 font-serif">5. Data Sharing &amp; Tenant Isolation</h2>
+                <p>Your society's data is strictly isolated per housing society. Visitor photos, gate logs, and resident records are accessible only to authorized members, guards, and committee administrators of your registered society. Payment processing is handled securely with Razorpay/UPI partners, and ad delivery on Free plans may interact with Google AdSense. We do not sell your private gate or resident records.</p>
+            </section>
+
+            <section class="space-y-2">
+                <h2 class="text-lg font-bold text-slate-900 font-serif">6. Data Security &amp; Retention</h2>
                 <p>All communication between the SecureGate app and our servers is encrypted in transit using HTTPS/TLS. Passwords are stored using secure bcrypt hashing, and private visitor photos and society documents are protected by signed access controls. Data is retained while your society account remains active or as required by society security/audit rules.</p>
             </section>
 
             <section class="space-y-2">
-                <h2 class="text-lg font-bold text-slate-900 font-serif">6. Account Deletion &amp; Contact</h2>
+                <h2 class="text-lg font-bold text-slate-900 font-serif">7. Account Deletion &amp; Contact</h2>
                 <p>Residents and staff can request account deactivation or data deletion through their Society Administrator, or by contacting our platform team directly at <a href="mailto:developer@nexaquare.com" class="text-brand-900 font-semibold underline">developer@nexaquare.com</a>.</p>
             </section>
         </article>
