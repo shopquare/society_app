@@ -2110,7 +2110,7 @@ INSERT IGNORE INTO `sms_roles` (`id`, `role_name`, `description`) VALUES
 (3, 'resident', 'Resident (Owner / Tenant)'),
 (4, 'guard', 'Gate Security Guard');
 
-INSERT IGNORE INTO `sms_permissions` (`id`, `perm_key`, `module_group`, `description`) VALUES
+INSERT IGNORE INTO `sms_permissions` (`id`, `perm_key`, `module_name`, `description`) VALUES
 (1,'gates.view','Security','View gates, guard assignments, and gate-wise statistics'),
 (2,'gates.manage','Security','Create, edit, activate/deactivate gates and assign guards'),
 (3,'handovers.view','Security','View shift handover logs and unresolved incidents'),
@@ -2146,7 +2146,7 @@ INSERT IGNORE INTO `sms_subscription_plans` (`id`, `plan_slug`, `plan_name`, `mo
 (1, 'free', 'Free Community', 0.00, 0.00, 25, 2, 1, '{"multi_gate":false,"community_suite":false,"financial_v2":false,"service_directory":false,"document_vault":false,"whatsapp_alerts":false,"api_access":false,"company_ads":false}', 1),
 (2, 'basic', 'Basic Guard', 999.00, 9990.00, 75, 4, 2, '{"multi_gate":true,"community_suite":true,"financial_v2":false,"service_directory":true,"document_vault":false,"whatsapp_alerts":false,"api_access":false,"company_ads":false}', 1);
 
-INSERT IGNORE INTO `sms_service_categories` (`id`, `category_name`, `slug`, `icon`, `sort_order`, `is_active`) VALUES
+INSERT IGNORE INTO `sms_service_categories` (`id`, `name`, `slug`, `icon`, `display_order`, `is_active`) VALUES
 (1, 'Plumbers', 'plumbers', '🚰', 1, 1),
 (2, 'Electricians', 'electricians', '⚡', 2, 1),
 (3, 'AC Repair', 'ac-repair', '❄️', 3, 1);
