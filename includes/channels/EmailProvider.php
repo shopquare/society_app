@@ -116,12 +116,14 @@ function sendSmtpEmail(
         "Subject: {$encodedSubject}",
         'MIME-Version: 1.0',
         "Content-Type: {$contentType}",
+        'Content-Transfer-Encoding: base64',
         'Date: ' . date('r')
     ]);
-    $safeBody = preg_replace('/^\./m', '..', str_replace(["\r\n", "\r"], "\n", $body));
-    $safeBody = str_replace("\n", "\r\n", $safeBody);
+    $normalizedBody = str_replace(["\r\n", "\r"], "\n", $body);
+    $normalizedBody = str_replace("\n", "\r\n", $normalizedBody);
+    $encodedBody = rtrim(chunk_split(base64_encode($normalizedBody), 76, "\r\n"));
 
-    fwrite($fp, $rawHeaders . "\r\n\r\n" . $safeBody . "\r\n.\r\n");
+    fwrite($fp, $rawHeaders . "\r\n\r\n" . $encodedBody . "\r\n.\r\n");
     [$code, $msg] = $readResp($fp);
     $sendCmd($fp, 'QUIT');
     fclose($fp);

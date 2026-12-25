@@ -175,32 +175,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $eLogin = htmlspecialchars($loginUrl, ENT_QUOTES, 'UTF-8');
         $ePlat = htmlspecialchars($platformUrl, ENT_QUOTES, 'UTF-8');
 
-        $paySummaryHtml = $isPaidPlan
-            ? "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Payment Status</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#047857;'>Paid &mdash; &#8377;" . number_format((float)$planPrice, 2) . " (Razorpay)</td></tr>"
-              . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Invoice Number</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-family:monospace;'>" . htmlspecialchars((string)($invNo ?? ''), ENT_QUOTES, 'UTF-8') . "</td></tr>"
-              . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Razorpay Payment ID</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-family:monospace;'>" . htmlspecialchars((string)$rzpPaymentId, ENT_QUOTES, 'UTF-8') . "</td></tr>"
-            : "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Payment Status</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#047857;'>Free Tier Activated (&#8377;0.00)</td></tr>";
+        $tdL = "padding:9px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;width:38%;vertical-align:top;word-wrap:break-word;";
+        $tdV = "padding:9px 10px;border-bottom:1px solid #e2e8f0;width:62%;vertical-align:top;word-wrap:break-word;overflow-wrap:anywhere;";
 
-        $adminHtml = "<div style='font-family:Inter,Arial,sans-serif;background:#f8fafc;padding:24px;color:#0f172a;'>"
-            . "<div style='max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;'>"
-            . "<div style='background:#0f172a;color:#ffffff;padding:20px 24px;'>"
-            . "<div style='font-size:20px;font-weight:700;'>SecureGate</div>"
-            . "<div style='font-size:12px;color:#cbd5e1;margin-top:2px;'>Society Security &amp; Community Platform</div>"
-            . "</div>"
-            . "<div style='padding:24px;font-size:14px;line-height:1.6;'>"
-            . "<p style='margin-top:0;'>Dear <strong>{$eName}</strong>,</p>"
-            . "<p>Welcome to <strong>SecureGate</strong>! Your society workspace has been successfully created and activated.</p>"
-            . "<table style='width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;border:1px solid #e2e8f0;'>"
-            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;width:40%;'>Society Name</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:700;'>{$eSoc}</td></tr>"
-            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Unique Society Code</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-family:monospace;font-weight:700;color:#1e3a8a;'>{$eCode}</td></tr>"
-            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Location</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;'>{$eLoc}</td></tr>"
-            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Selected Plan</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:700;'>{$ePlan} ({$eCycle})</td></tr>"
+        $paySummaryHtml = $isPaidPlan
+            ? "<tr><td style='{$tdL}'>Payment Status</td><td style='{$tdV}font-weight:700;color:#047857;'>Paid &mdash; &#8377;" . number_format((float)$planPrice, 2) . " (Razorpay)</td></tr>\n"
+              . "<tr><td style='{$tdL}'>Invoice No</td><td style='{$tdV}font-family:monospace;'>" . htmlspecialchars((string)($invNo ?? ''), ENT_QUOTES, 'UTF-8') . "</td></tr>\n"
+              . "<tr><td style='{$tdL}'>Payment ID</td><td style='{$tdV}font-family:monospace;'>" . htmlspecialchars((string)$rzpPaymentId, ENT_QUOTES, 'UTF-8') . "</td></tr>\n"
+            : "<tr><td style='{$tdL}'>Payment Status</td><td style='{$tdV}font-weight:700;color:#047857;'>Free Tier (&#8377;0.00)</td></tr>\n";
+
+        $adminHtml = "<div style='font-family:Inter,Arial,sans-serif;background:#f8fafc;padding:12px;color:#0f172a;margin:0;'>\n"
+            . "<div style='max-width:600px;width:100%;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;'>\n"
+            . "<div style='background:#0f172a;color:#ffffff;padding:18px 20px;'>\n"
+            . "<div style='font-size:20px;font-weight:700;'>SecureGate</div>\n"
+            . "<div style='font-size:12px;color:#cbd5e1;margin-top:2px;'>Society Security &amp; Community Platform</div>\n"
+            . "</div>\n"
+            . "<div style='padding:18px 16px;font-size:14px;line-height:1.5;'>\n"
+            . "<p style='margin-top:0;'>Dear <strong>{$eName}</strong>,</p>\n"
+            . "<p>Welcome to <strong>SecureGate</strong>! Your society workspace has been successfully created and activated.</p>\n"
+            . "<table style='width:100%;table-layout:fixed;border-collapse:collapse;margin:16px 0;font-size:13px;border:1px solid #e2e8f0;'>\n"
+            . "<tr><td style='{$tdL}'>Society Name</td><td style='{$tdV}font-weight:700;'>{$eSoc}</td></tr>\n"
+            . "<tr><td style='{$tdL}'>Society Code</td><td style='{$tdV}font-family:monospace;font-weight:700;color:#1e3a8a;'>{$eCode}</td></tr>\n"
+            . "<tr><td style='{$tdL}'>Location</td><td style='{$tdV}'>{$eLoc}</td></tr>\n"
+            . "<tr><td style='{$tdL}'>Selected Plan</td><td style='{$tdV}font-weight:700;'>{$ePlan} ({$eCycle})</td></tr>\n"
             . $paySummaryHtml
-            . "<tr><td style='padding:8px 12px;color:#64748b;'>Admin Login Email</td><td style='padding:8px 12px;'>{$eEmail}</td></tr>"
-            . "</table>"
-            . "<p style='margin:16px 0;'>Share your Unique Society Code (<strong>{$eCode}</strong>) with your residents and security guards so they can register under your society.</p>"
-            . "<p style='margin:20px 0;'><a href='{$eLogin}' style='display:inline-block;background:#1e3a8a;color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:8px;font-weight:700;font-size:13px;'>Sign In to Admin Portal &rarr;</a></p>"
-            . "<p style='font-size:12px;color:#64748b;margin-bottom:0;'>Need help? Contact us at developer@nexaquare.com.</p>"
+            . "<tr><td style='padding:9px 10px;color:#64748b;width:38%;vertical-align:top;'>Admin Email</td><td style='padding:9px 10px;width:62%;word-wrap:break-word;overflow-wrap:anywhere;'>{$eEmail}</td></tr>\n"
+            . "</table>\n"
+            . "<p style='margin:16px 0;'>Share your Unique Society Code (<strong>{$eCode}</strong>) with your residents and security guards so they can register under your society.</p>\n"
+            . "<p style='margin:20px 0;'><a href='{$eLogin}' style='display:inline-block;background:#1e3a8a;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:700;font-size:13px;'>Sign In to Admin Portal &rarr;</a></p>\n"
+            . "<p style='font-size:12px;color:#64748b;margin-bottom:0;'>Need help? Contact us at developer@nexaquare.com.</p>\n"
             . "</div></div></div>";
 
         $mailResult = sendEmailMessage($email, $adminFullName, "Welcome to SecureGate — {$societyName} ({$societyCode})", $adminHtml, true, 'onboarding');
@@ -212,22 +215,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($devEmails) && $fallbackDev !== '') {
             $devEmails = [$fallbackDev];
         }
-        $devHtml = "<div style='font-family:Inter,Arial,sans-serif;background:#f8fafc;padding:24px;color:#0f172a;'>"
-            . "<div style='max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;'>"
-            . "<div style='background:#1e3a8a;color:#ffffff;padding:18px 24px;'>"
-            . "<div style='font-size:18px;font-weight:700;'>New Society Onboarded — SecureGate SaaS</div>"
-            . "<div style='font-size:12px;color:#dbeafe;margin-top:2px;'>Timestamp (IST): " . date('d M Y, h:i A') . "</div>"
-            . "</div>"
-            . "<div style='padding:24px;font-size:14px;line-height:1.6;'>"
-            . "<table style='width:100%;border-collapse:collapse;font-size:13px;border:1px solid #e2e8f0;'>"
-            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;width:40%;'>Society ID &amp; Name</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:700;'>#{$newSocId} &mdash; {$eSoc} ({$eCode})</td></tr>"
-            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Location</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;'>{$eLoc}</td></tr>"
-            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Plan &amp; Cycle</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:700;'>{$ePlan} ({$eCycle})</td></tr>"
+        $devHtml = "<div style='font-family:Inter,Arial,sans-serif;background:#f8fafc;padding:12px;color:#0f172a;margin:0;'>\n"
+            . "<div style='max-width:600px;width:100%;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;'>\n"
+            . "<div style='background:#1e3a8a;color:#ffffff;padding:16px 20px;'>\n"
+            . "<div style='font-size:17px;font-weight:700;'>New Society Onboarded &mdash; SecureGate</div>\n"
+            . "<div style='font-size:12px;color:#dbeafe;margin-top:2px;'>IST: " . date('d M Y, h:i A') . "</div>\n"
+            . "</div>\n"
+            . "<div style='padding:18px 16px;font-size:14px;line-height:1.5;'>\n"
+            . "<table style='width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;border:1px solid #e2e8f0;'>\n"
+            . "<tr><td style='{$tdL}'>Society</td><td style='{$tdV}font-weight:700;'>#{$newSocId} &mdash; {$eSoc} ({$eCode})</td></tr>\n"
+            . "<tr><td style='{$tdL}'>Location</td><td style='{$tdV}'>{$eLoc}</td></tr>\n"
+            . "<tr><td style='{$tdL}'>Plan &amp; Cycle</td><td style='{$tdV}font-weight:700;'>{$ePlan} ({$eCycle})</td></tr>\n"
             . $paySummaryHtml
-            . "<tr><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;'>Society Admin</td><td style='padding:8px 12px;border-bottom:1px solid #e2e8f0;'>{$eName} ({$eEmail})</td></tr>"
-            . "<tr><td style='padding:8px 12px;color:#64748b;'>Admin Phone</td><td style='padding:8px 12px;'>{$ePhone}</td></tr>"
-            . "</table>"
-            . "<p style='margin:20px 0 0;'><a href='{$ePlat}' style='display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:700;font-size:13px;'>Open Developer Console &rarr;</a></p>"
+            . "<tr><td style='{$tdL}'>Society Admin</td><td style='{$tdV}'>{$eName}<br>{$eEmail}</td></tr>\n"
+            . "<tr><td style='padding:9px 10px;color:#64748b;width:38%;vertical-align:top;'>Admin Phone</td><td style='padding:9px 10px;width:62%;'>{$ePhone}</td></tr>\n"
+            . "</table>\n"
+            . "<p style='margin:18px 0 0;'><a href='{$ePlat}' style='display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:700;font-size:13px;'>Open Developer Console &rarr;</a></p>\n"
             . "</div></div></div>";
         foreach (array_unique($devEmails) as $devEm) {
             if (filter_var((string)$devEm, FILTER_VALIDATE_EMAIL)) {
