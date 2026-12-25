@@ -4065,11 +4065,12 @@ try {
                 const result = await response.json();
                 const container = document.getElementById('preapprovals-list-container');
                 if (response.ok && result.status === 'success') {
-                    if (result.data.preapprovals.length === 0) {
+                    const list = result.preapprovals || (result.data && result.data.preapprovals) || [];
+                    if (list.length === 0) {
                         container.innerHTML = `<div id="empty-preapprovals" class="col-span-full py-4 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">No active delivery pre-approvals. Tap "+ Pre-approve Delivery" for Swiggy, Zomato, Amazon, Blinkit, etc.</div>`;
                         return;
                     }
-                    container.innerHTML = result.data.preapprovals.map(pre => {
+                    container.innerHTML = list.map(pre => {
                         const setStr = pre.created_at ? `${formatDisplayDate(pre.created_at)}, ${formatDisplayTime(pre.created_at)}` : 'Just now';
                         const validStr = `${formatDisplayDate(pre.valid_until)}, ${formatDisplayTime(pre.valid_until)}`;
                         return `
@@ -4089,6 +4090,7 @@ try {
                 }
             } catch (e) {}
         }
+        document.addEventListener('DOMContentLoaded', reloadDeliveryPreapprovals);
 
         // --- VISITOR HISTORY FILTER ---
         function filterVisitorHistoryTable() {
