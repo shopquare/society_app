@@ -28,16 +28,22 @@ $allowedPurposes = ['Delivery', 'Guest', 'Service', 'Cab', 'Meeting'];
 if ($residentId <= 0) {
     jsonError('Please select a valid Destination Unit.', 400);
 }
-if ($visitorName === '' || $phoneNumber === '') {
-    jsonError('Visitor name and phone number are required.', 400);
+if ($visitorName === '') {
+    jsonError('Visitor name is required.', 400);
 }
-
-// Indian mobile phone number validation
-$normalizedPhone = normalizeIndianPhoneNumber($phoneNumber);
-if ($normalizedPhone === null) {
-    jsonError('Please provide a valid 10-digit Indian mobile number (e.g. 9876543210).', 400);
+if ($phoneNumber === '') {
+    if ($pinCode === '') {
+        jsonError('Visitor name and phone number are required.', 400);
+    }
+    $phoneNumber = 'QR Pass';
+} else {
+    // Indian mobile phone number validation
+    $normalizedPhone = normalizeIndianPhoneNumber($phoneNumber);
+    if ($normalizedPhone === null) {
+        jsonError('Please provide a valid 10-digit Indian mobile number (e.g. 9876543210).', 400);
+    }
+    $phoneNumber = $normalizedPhone;
 }
-$phoneNumber = $normalizedPhone;
 
 if (!in_array($purpose, $allowedPurposes, true)) {
     jsonError('Invalid visit purpose selected.', 400);
@@ -203,7 +209,7 @@ try {
             jsonError('Guest pass is not active.', 400);
         }
 
-        $markPass = $conn->prepare("UPDATE sms_visitor_passes SET status = 'Used' WHERE id = :id");
+        $markPass = $conn->prepare("UPDATE sms_visitor_passes SET status = 'Expired' WHERE id = :id");
         $markPass->execute([':id' => $pass['id']]);
         $visitorStatus = 'Entered';
     }

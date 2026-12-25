@@ -721,10 +721,10 @@ try {
             const pin = match[1];
             await closeQrScannerModal();
             document.getElementById('fast_track_pin').value = pin;
-            verifyFastTrackPin();
+            verifyFastTrackPin(true);
         }
 
-        async function verifyFastTrackPin() {
+        async function verifyFastTrackPin(autoLogEntry = false) {
             const pinInput = document.getElementById('fast_track_pin');
             const pinCode = pinInput.value.trim();
 
@@ -751,7 +751,11 @@ try {
                     document.getElementById('pin-verified-text').textContent = `Pre-approved PIN ${pinCode} for Unit ${data.unit_number || 'N/A'} — will auto-enter on submit.`;
                     document.getElementById('pin-verified-banner').classList.remove('hidden');
                     pinInput.value = '';
-                    showToast('PIN verified! Enter visitor phone and click Log Entry.', 'success');
+                    if (autoLogEntry) {
+                        await logVisitor(true);
+                    } else {
+                        showToast('PIN verified! Enter visitor phone and click Log Entry.', 'success');
+                    }
                 } else {
                     showToast(result.message || 'Invalid PIN.', 'error');
                 }
@@ -1397,7 +1401,7 @@ try {
             controlsEl.innerHTML = buttonsHtml;
         }
 
-        async function logVisitor() {
+        async function logVisitor(fromQrScan = false) {
             const btn = document.getElementById('btn-submit');
             btn.innerText = 'Logging...';
             btn.disabled = true;
@@ -1427,7 +1431,7 @@ try {
 
             const rawPhone = document.getElementById('phone_number').value.replace(/[\s\-\+]/g, '');
             const cleanPhone = (rawPhone.startsWith('91') && rawPhone.length === 12) ? rawPhone.slice(2) : ((rawPhone.startsWith('0') && rawPhone.length === 11) ? rawPhone.slice(1) : rawPhone);
-            if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+            if (!(fromQrScan && verifiedPinCode && !rawPhone) && !/^[6-9]\d{9}$/.test(cleanPhone)) {
                 showToast('Please enter a valid 10-digit Indian mobile number (e.g., 9876543210)', 'warning');
                 btn.innerText = 'Log Entry';
                 btn.disabled = false;

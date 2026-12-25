@@ -62,13 +62,17 @@ try {
 
 $passes = [];
 try {
+    $nowIst = (new DateTime('now'))->format('Y-m-d H:i:s');
     $passStmt = $conn->prepare(
-        'SELECT id, visitor_name, pin_code, valid_date, valid_until, status, created_at
+        "SELECT id, visitor_name, pin_code, valid_date, valid_until, status, created_at
          FROM sms_visitor_passes
-         WHERE resident_id = :user_id AND society_id = :society_id
-         ORDER BY created_at DESC LIMIT 8'
+         WHERE resident_id = :user_id
+           AND society_id = :society_id
+           AND status = 'Active'
+           AND (valid_until IS NULL OR valid_until >= :now_ist)
+         ORDER BY created_at DESC LIMIT 8"
     );
-    $passStmt->execute([':user_id' => $user_id, ':society_id' => $society_id]);
+    $passStmt->execute([':user_id' => $user_id, ':society_id' => $society_id, ':now_ist' => $nowIst]);
     $passes = $passStmt->fetchAll();
 } catch (PDOException $e) {
     error_log('Resident dashboard passes load error: ' . $e->getMessage());
