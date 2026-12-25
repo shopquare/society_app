@@ -141,10 +141,22 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                         </div>
                     </div>
 
-                    <div id="tenant_fields" class="hidden grid-cols-1 sm:grid-cols-2 gap-5 pt-2 border-t border-slate-100">
-                        <div class="space-y-1.5">
+                    <div id="tenant_fields" class="hidden grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+                        <div class="space-y-1.5 sm:col-span-2">
                             <label for="lease_expiry" class="block text-sm font-medium text-slate-700">Lease Expiry Date</label>
                             <input type="date" id="lease_expiry" class="w-full px-4 py-2.5 bg-white rounded-lg border border-slate-300">
+                        </div>
+                        <div class="space-y-1.5 sm:col-span-2">
+                            <label for="tenant_lease_doc" class="block text-xs font-semibold text-slate-700">Tenant Lease / Rent Agreement * <span class="text-slate-400 font-normal">(PDF/Image, max 10MB)</span></label>
+                            <input type="file" id="tenant_lease_doc" accept=".pdf,image/*" class="w-full text-xs px-3 py-2 bg-white rounded-lg border border-slate-300">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label for="tenant_pan_doc" class="block text-xs font-semibold text-slate-700">PAN Card * <span class="text-slate-400 font-normal">(PDF/Image)</span></label>
+                            <input type="file" id="tenant_pan_doc" accept=".pdf,image/*" class="w-full text-xs px-3 py-2 bg-white rounded-lg border border-slate-300">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label for="tenant_aadhaar_doc" class="block text-xs font-semibold text-slate-700">Aadhaar Card * <span class="text-slate-400 font-normal">(PDF/Image)</span></label>
+                            <input type="file" id="tenant_aadhaar_doc" accept=".pdf,image/*" class="w-full text-xs px-3 py-2 bg-white rounded-lg border border-slate-300">
                         </div>
                     </div>
                 </div>
@@ -336,7 +348,44 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             }
         }
 
+        function readFileAsBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = () => reject(new Error('Failed to read file.'));
+                reader.readAsDataURL(file);
+            });
+        }
+
         async function submitForm() {
+            const occType = document.querySelector('input[name="occupancy_type"]:checked').value;
+            let leaseB64 = null, panB64 = null, aadhaarB64 = null;
+            if (occType === 'tenant') {
+                const fLease = document.getElementById('tenant_lease_doc')?.files?.[0];
+                const fPan = document.getElementById('tenant_pan_doc')?.files?.[0];
+                const fAadhaar = document.getElementById('tenant_aadhaar_doc')?.files?.[0];
+                if (!fLease || !fPan || !fAadhaar) {
+                    showToast('Tenants must upload Lease Agreement, PAN Card, and Aadhaar Card.', 'warning');
+                    return;
+                }
+                for (const f of [fLease, fPan, fAadhaar]) {
+                    if (f.size > 10 * 1024 * 1024) {
+                        showToast(`File "${f.name}" exceeds the 10MB limit.`, 'error');
+                        return;
+                    }
+                }
+                try {
+                    [leaseB64, panB64, aadhaarB64] = await Promise.all([
+                        readFileAsBase64(fLease),
+                        readFileAsBase64(fPan),
+                        readFileAsBase64(fAadhaar)
+                    ]);
+                } catch (_) {
+                    showToast('Unable to read uploaded document files.', 'error');
+                    return;
+                }
+            }
+
             const nextBtn = document.getElementById('btn-next');
             const nextBtnText = document.getElementById('btn-next-text');
             nextBtn.disabled = true;
@@ -349,10 +398,13 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 firstName: document.getElementById('first_name').value.trim(),
                 lastName: document.getElementById('last_name').value.trim(),
                 phone: document.getElementById('phone').value.trim(),
-                occupancyType: document.querySelector('input[name="occupancy_type"]:checked').value,
+                occupancyType: occType,
                 block: document.getElementById('block').value,
                 unitNumber: document.getElementById('unit_number').value.trim(),
                 leaseExpiry: document.getElementById('lease_expiry') ? document.getElementById('lease_expiry').value : null,
+                leaseDocumentBase64: leaseB64,
+                panCardBase64: panB64,
+                aadhaarCardBase64: aadhaarB64,
                 csrf_token: document.getElementById('csrf_token').value
             };
 

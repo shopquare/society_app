@@ -48,6 +48,14 @@ if (!in_array($occupancyType, ['owner', 'tenant'], true)) {
     jsonError('Invalid occupancy type selected.', 400);
 }
 
+$leaseDocB64 = (string)($data['leaseDocumentBase64'] ?? '');
+$panCardB64 = (string)($data['panCardBase64'] ?? '');
+$aadhaarCardB64 = (string)($data['aadhaarCardBase64'] ?? '');
+
+if ($occupancyType === 'tenant' && (trim($leaseDocB64) === '' || trim($panCardB64) === '' || trim($aadhaarCardB64) === '')) {
+    jsonError('Tenants must upload Lease Agreement, PAN Card, and Aadhaar Card documents.', 400);
+}
+
 $moveOutDate = null;
 if ($occupancyType === 'tenant' && $leaseExpiry !== '') {
     $dt = DateTime::createFromFormat('Y-m-d', $leaseExpiry);
@@ -135,6 +143,33 @@ try {
         ':occupancy_type' => $occupancyType,
         ':move_out_date' => $moveOutDate,
     ]);
+
+    if ($occupancyType === 'tenant') {
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+        $tenantDocs = [
+            ['b64' => $leaseDocB64, 'title' => "Tenant Lease Agreement ({$formattedUnit})", 'cat' => 'Lease_Agreement'],
+            ['b64' => $panCardB64, 'title' => "Tenant PAN Card ({$formattedUnit})", 'cat' => 'Flat_KYC'],
+            ['b64' => $aadhaarCardB64, 'title' => "Tenant Aadhaar Card ({$formattedUnit})", 'cat' => 'Flat_KYC'],
+        ];
+        $docIns = $conn->prepare(
+            "INSERT INTO sms_documents (society_id, title, category, visibility, owner_user_id, unit_number, file_path, mime_type, file_size, uploaded_by)
+             VALUES (:sid, :tt, :cat, 'Resident_Private', :oid, :un, :fp, :mt, :fs, :ub)"
+        );
+        foreach ($tenantDocs as $td) {
+            $saved = saveBase64Upload($td['b64'], 'private_docs', $allowedMimes, 10485760);
+            $docIns->execute([
+                ':sid' => $societyId,
+                ':tt' => $td['title'],
+                ':cat' => $td['cat'],
+                ':oid' => $userId,
+                ':un' => $formattedUnit,
+                ':fp' => $saved['relative_path'],
+                ':mt' => $saved['mime'],
+                ':fs' => (int)$saved['size'],
+                ':ub' => $userId,
+            ]);
+        }
+    }
 
     $conn->commit();
 
