@@ -115,16 +115,23 @@ try {
 $activePreapprovals = [];
 try {
     $now = date('Y-m-d H:i:s');
+    $unitFilter = ($unitNumber !== '' && $unitNumber !== 'Unassigned') ? $unitNumber : '';
+    $preParams = [':user_id' => $user_id, ':society_id' => $society_id, ':now' => $now];
+    if ($unitFilter !== '') {
+        $ownerClause = '(resident_id = :user_id OR unit_number = :unit_number)';
+        $preParams[':unit_number'] = $unitFilter;
+    } else {
+        $ownerClause = 'resident_id = :user_id';
+    }
     $preStmt = $conn->prepare(
         "SELECT id, company, instruction, valid_until, created_at
          FROM sms_delivery_preapprovals
          WHERE society_id = :society_id
-           AND (resident_id = :user_id OR (:unit_check != '' AND unit_number = :unit_number))
+           AND {$ownerClause}
            AND status = 'Active' AND valid_until > :now
          ORDER BY created_at DESC LIMIT 6"
     );
-    $unitFilter = ($unitNumber !== '' && $unitNumber !== 'Unassigned') ? $unitNumber : '';
-    $preStmt->execute([':user_id' => $user_id, ':society_id' => $society_id, ':unit_check' => $unitFilter, ':unit_number' => $unitFilter, ':now' => $now]);
+    $preStmt->execute($preParams);
     $activePreapprovals = $preStmt->fetchAll();
 } catch (PDOException $e) {
     error_log('Resident dashboard preapprovals load error: ' . $e->getMessage());

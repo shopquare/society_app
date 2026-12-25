@@ -18,21 +18,27 @@ try {
     $unitNumber = trim((string)($unitStmt->fetchColumn() ?: ''));
     $unitFilter = ($unitNumber !== '' && $unitNumber !== 'Unassigned') ? $unitNumber : '';
 
+    $params = [
+        ':society_id' => $societyId,
+        ':resident_id' => $residentId,
+        ':now' => $now,
+    ];
+    if ($unitFilter !== '') {
+        $ownerClause = '(resident_id = :resident_id OR unit_number = :unit_number)';
+        $params[':unit_number'] = $unitFilter;
+    } else {
+        $ownerClause = 'resident_id = :resident_id';
+    }
+
     $stmt = $conn->prepare(
         "SELECT id, company, instruction, valid_until, status, created_at
          FROM sms_delivery_preapprovals
          WHERE society_id = :society_id
-           AND (resident_id = :resident_id OR (:unit_check != '' AND unit_number = :unit_number))
+           AND {$ownerClause}
            AND status = 'Active' AND valid_until > :now
          ORDER BY created_at DESC"
     );
-    $stmt->execute([
-        ':society_id' => $societyId,
-        ':resident_id' => $residentId,
-        ':unit_check' => $unitFilter,
-        ':unit_number' => $unitFilter,
-        ':now' => $now
-    ]);
+    $stmt->execute($params);
     $preapprovals = $stmt->fetchAll();
 
     jsonSuccess([
