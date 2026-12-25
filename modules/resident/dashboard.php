@@ -560,50 +560,55 @@ try {
             </div>
         </div>
 
-        <!-- Pending Action & Unit Summary Strip -->
-        <?php
-        $unpaidBillsCount = 0;
-        $unpaidBillsTotal = 0.0;
-        foreach ($invoices as $invRow) {
-            if (($invRow['status'] ?? '') !== 'Paid') {
-                $unpaidBillsCount++;
-                $unpaidBillsTotal += (float)($invRow['amount'] ?? 0);
-            }
-        }
-        $activePassCount = 0;
-        foreach ($passes as $passRow) {
-            $vu = !empty($passRow['valid_until']) ? strtotime($passRow['valid_until']) : 0;
-            if (($passRow['status'] ?? '') === 'Active' && $vu > time()) {
-                $activePassCount++;
-            }
-        }
-        ?>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mb-8">
-            <a href="<?php echo $base; ?>/resident/financials" class="sg-kpi-card p-4 block hover:border-brand-300">
-                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Unpaid Dues</span>
-                <div class="text-xl sm:text-2xl font-black <?php echo $unpaidBillsCount > 0 ? 'text-rose-700' : 'text-emerald-700'; ?> mt-1">₹<?php echo number_format($unpaidBillsTotal, 0); ?></div>
-                <span class="text-xs text-slate-500 font-medium"><?php echo $unpaidBillsCount; ?> pending bill(s) →</span>
-            </a>
-            <button type="button" onclick="openParcelsModal()" class="sg-kpi-card p-4 text-left hover:border-amber-300 cursor-pointer">
-                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Gate Parcels</span>
-                <div class="text-xl sm:text-2xl font-black <?php echo count($waitingParcels) > 0 ? 'text-amber-600' : 'text-slate-800'; ?> mt-1"><?php echo count($waitingParcels); ?></div>
-                <span class="text-xs text-slate-500 font-medium">Ready at security →</span>
-            </button>
-            <button type="button" onclick="scrollToPassForm()" class="sg-kpi-card p-4 text-left hover:border-brand-300 cursor-pointer">
-                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Active Passes</span>
-                <div class="text-xl sm:text-2xl font-black text-brand-900 mt-1"><?php echo $activePassCount; ?></div>
-                <span class="text-xs text-slate-500 font-medium">48h Guest PINs →</span>
-            </button>
-            <button type="button" onclick="openVehiclesModal()" class="sg-kpi-card p-4 text-left hover:border-brand-300 cursor-pointer">
-                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">My Vehicles</span>
-                <div id="kpi-vehicles-count" class="text-xl sm:text-2xl font-black text-slate-900 mt-1"><?php echo count($registeredVehicles); ?></div>
-                <span class="text-xs text-slate-500 font-medium">Registered slots →</span>
-            </button>
+        <!-- Quick Actions (Just below Welcome) -->
+        <div class="bg-white p-5 sm:p-6 rounded-xl shadow-sm border border-slate-200 mb-6">
+            <h2 class="text-base font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2">Quick Actions</h2>
+            <div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2.5">
+                <button type="button" onclick="openEmergencyModal()" class="flex flex-col items-center justify-center p-3 bg-rose-50 hover:bg-rose-100 text-rose-800 rounded-lg border border-rose-200 transition-colors group cursor-pointer">
+                    <span class="text-xl mb-1">🚨</span>
+                    <span class="text-[11px] font-bold text-center leading-tight">Emergency SOS</span>
+                </button>
+                <button type="button" onclick="openDeliveryModal()" class="flex flex-col items-center justify-center p-3 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-lg border border-amber-200 transition-colors group cursor-pointer">
+                    <span class="text-xl mb-1">📦</span>
+                    <span class="text-[11px] font-bold text-center leading-tight">Pre-approve Delivery</span>
+                </button>
+                <button type="button" onclick="scrollToPassForm()" class="flex flex-col items-center justify-center p-3 bg-slate-50 hover:bg-brand-50 hover:text-brand-900 rounded-lg border border-slate-200 transition-colors group cursor-pointer">
+                    <span class="text-xl mb-1">🔑</span>
+                    <span class="text-[11px] font-bold text-center leading-tight">Guest Pass PIN</span>
+                </button>
+                <button type="button" onclick="openDirectoryModal()" class="flex flex-col items-center justify-center p-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 rounded-lg border border-indigo-200 transition-colors group cursor-pointer">
+                    <span class="text-xl mb-1">📞</span>
+                    <span class="text-[11px] font-bold text-center leading-tight">Gate Intercom</span>
+                </button>
+                <a href="<?php echo $base; ?>/resident/financials" class="flex flex-col items-center justify-center p-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 rounded-lg border border-emerald-200 transition-colors group cursor-pointer">
+                    <span class="text-xl mb-1">🧾</span>
+                    <span class="text-[11px] font-bold text-center leading-tight">Dues & Receipts</span>
+                </a>
+                <button type="button" onclick="toggleModal('complaint-modal')" class="flex flex-col items-center justify-center p-3 bg-slate-50 hover:bg-brand-50 hover:text-brand-900 rounded-lg border border-slate-200 transition-colors group cursor-pointer">
+                    <span class="text-xl mb-1">📢</span>
+                    <span class="text-[11px] font-bold text-center leading-tight">Raise Complaint</span>
+                </button>
+                <button type="button" onclick="openVehiclesModal()" class="flex flex-col items-center justify-center p-3 bg-blue-50 hover:bg-blue-100 text-blue-900 rounded-lg border border-blue-200 transition-colors group cursor-pointer">
+                    <span class="text-xl mb-1">🚗</span>
+                    <span class="text-[11px] font-bold text-center leading-tight">My Vehicles (<span id="quick-vehicles-count"><?php echo count($registeredVehicles); ?></span>)</span>
+                </button>
+                <button type="button" onclick="openOffersModal()" class="flex flex-col items-center justify-center p-3 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-lg border border-amber-200 transition-colors group cursor-pointer">
+                    <span class="text-xl mb-1">🏷️</span>
+                    <span class="text-[11px] font-bold text-center leading-tight">Offers & Deals</span>
+                </button>
+                <button type="button" onclick="openParcelsModal()" class="relative flex flex-col items-center justify-center p-3 bg-teal-50 hover:bg-teal-100 text-teal-900 rounded-lg border border-teal-200 transition-colors group cursor-pointer">
+                    <?php if (!empty($waitingParcels)): ?>
+                        <span class="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full animate-pulse"><?php echo count($waitingParcels); ?></span>
+                    <?php endif; ?>
+                    <span class="text-xl mb-1">📬</span>
+                    <span class="text-[11px] font-bold text-center leading-tight">Gate Parcels</span>
+                </button>
+            </div>
         </div>
 
         <input type="hidden" id="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
 
-        <div id="gate-alerts-section" class="hidden mb-8">
+        <div id="gate-alerts-section" class="hidden mb-6">
             <div class="bg-amber-50 border-2 border-amber-400 rounded-xl p-6 shadow-lg">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                     <div class="flex items-center gap-3">
@@ -620,9 +625,10 @@ try {
             </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Gate Pass Section (After Quick Options) -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
             <div class="lg:col-span-1">
-                <div id="guest-pass-card" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 sticky top-24">
+                <div id="guest-pass-card" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
                     <h2 class="text-lg font-bold text-slate-900 font-serif mb-2">Generate Guest Pass</h2>
                     <p class="text-xs text-slate-500 mb-4">Create a 6-digit secure PIN for your incoming guest. Share it with them to skip gate friction.</p>
 
@@ -677,63 +683,140 @@ try {
                 </div>
             </div>
 
-            <div class="lg:col-span-2 space-y-8">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
-                        <div>
-                            <h2 class="text-lg font-semibold text-slate-800 mb-4 border-b border-slate-100 pb-2">Quick Actions</h2>
-                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                                <button type="button" onclick="openEmergencyModal()" class="flex flex-col items-center justify-center p-3 bg-rose-50 hover:bg-rose-100 text-rose-800 rounded-lg border border-rose-200 transition-colors group cursor-pointer">
-                                    <span class="text-xl mb-1">🚨</span>
-                                    <span class="text-xs font-bold text-center">Emergency SOS</span>
-                                </button>
-                                <button type="button" onclick="openDeliveryModal()" class="flex flex-col items-center justify-center p-3 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-lg border border-amber-200 transition-colors group cursor-pointer">
-                                    <span class="text-xl mb-1">📦</span>
-                                    <span class="text-xs font-bold text-center">Pre-approve Delivery</span>
-                                </button>
-                                <button type="button" onclick="scrollToPassForm()" class="flex flex-col items-center justify-center p-3 bg-slate-50 hover:bg-brand-50 hover:text-brand-900 rounded-lg border border-slate-200 transition-colors group cursor-pointer">
-                                    <span class="text-xl mb-1">🔑</span>
-                                    <span class="text-xs font-bold text-center">Guest Pass PIN</span>
-                                </button>
-                                <button type="button" onclick="openDirectoryModal()" class="flex flex-col items-center justify-center p-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 rounded-lg border border-indigo-200 transition-colors group cursor-pointer">
-                                    <span class="text-xl mb-1">📞</span>
-                                    <span class="text-xs font-bold text-center">Gate Intercom</span>
-                                </button>
-                                <a href="<?php echo $base; ?>/resident/financials" class="flex flex-col items-center justify-center p-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 rounded-lg border border-emerald-200 transition-colors group cursor-pointer">
-                                    <span class="text-xl mb-1">🧾</span>
-                                    <span class="text-xs font-bold text-center">Dues & Receipts</span>
-                                </a>
-                                <button type="button" onclick="toggleModal('complaint-modal')" class="flex flex-col items-center justify-center p-3 bg-slate-50 hover:bg-brand-50 hover:text-brand-900 rounded-lg border border-slate-200 transition-colors group cursor-pointer">
-                                    <span class="text-xl mb-1">📢</span>
-                                    <span class="text-xs font-bold text-center">Raise Complaint</span>
-                                </button>
-                                <button type="button" onclick="openVehiclesModal()" class="flex flex-col items-center justify-center p-3 bg-blue-50 hover:bg-blue-100 text-blue-900 rounded-lg border border-blue-200 transition-colors group cursor-pointer">
-                                    <span class="text-xl mb-1">🚗</span>
-                                    <span class="text-xs font-bold text-center">My Vehicles (<span id="quick-vehicles-count"><?php echo count($registeredVehicles); ?></span>)</span>
-                                </button>
-                                <button type="button" onclick="openOffersModal()" class="flex flex-col items-center justify-center p-3 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-lg border border-amber-200 transition-colors group cursor-pointer">
-                                    <span class="text-xl mb-1">🏷️</span>
-                                    <span class="text-xs font-bold text-center">Offers & Deals</span>
-                                </button>
-                                <button type="button" onclick="openParcelsModal()" class="relative flex flex-col items-center justify-center p-3 bg-teal-50 hover:bg-teal-100 text-teal-900 rounded-lg border border-teal-200 transition-colors group cursor-pointer">
-                                    <?php if (!empty($waitingParcels)): ?>
-                                        <span class="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full animate-pulse"><?php echo count($waitingParcels); ?></span>
-                                    <?php endif; ?>
-                                    <span class="text-xl mb-1">📬</span>
-                                    <span class="text-xs font-bold text-center">Gate Parcels</span>
-                                </button>
-                            </div>
-                        </div>
+            <div class="lg:col-span-2">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden h-full">
+                    <div class="p-4 sm:p-6 border-b border-slate-100 flex items-center justify-between">
+                        <h2 class="text-lg font-bold text-slate-900 font-serif">My Guest Passes</h2>
+                        <span class="text-xs text-slate-500 font-medium">1-Tap WhatsApp Share Ready</span>
                     </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm whitespace-nowrap">
+                            <thead class="bg-slate-50 text-slate-600 font-medium border-b border-slate-200">
+                                <tr>
+                                    <th class="px-5 py-3.5">Guest Name</th>
+                                    <th class="px-5 py-3.5">Pass / PIN</th>
+                                    <th class="px-5 py-3.5">Generated</th>
+                                    <th class="px-5 py-3.5">Expires At</th>
+                                    <th class="px-5 py-3.5">Validity</th>
+                                    <th class="px-5 py-3.5">Status</th>
+                                    <th class="px-5 py-3.5 text-center">Share</th>
+                                </tr>
+                            </thead>
+                            <tbody id="guest-passes-tbody" class="divide-y divide-slate-100 text-slate-700">
+                                <?php if (empty($passes)): ?>
+                                    <tr id="empty-passes-row"><td colspan="7" class="px-6 py-8 text-center text-slate-500">No guest passes generated yet.</td></tr>
+                                <?php else: ?>
+                                    <?php foreach ($passes as $p): ?>
+                                        <?php
+                                        $createdAtTs = !empty($p['created_at']) ? strtotime($p['created_at']) : time();
+                                        $validUntilTs = !empty($p['valid_until']) ? strtotime($p['valid_until']) : ($createdAtTs + 48 * 3600);
+                                        $nowTs = time();
+                                        $diffSec = $validUntilTs - $nowTs;
+                                        $isExpired = ($diffSec <= 0) || ($p['status'] === 'Expired');
+                                        $effectiveStatus = $p['status'];
+                                        if ($p['status'] === 'Active' && $isExpired) {
+                                            $effectiveStatus = 'Expired';
+                                        }
 
-                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
-                        <h2 class="text-lg font-semibold text-slate-800 mb-4 border-b border-slate-100 pb-2 flex justify-between items-center">
-                            Notice Board
-                            <span id="notice-count-badge" class="hidden bg-brand-50 text-brand-900 text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wide">0</span>
-                        </h2>
-                        <div id="resident-notices-container" class="space-y-3 max-h-48 overflow-y-auto pr-1">
-                            <p class="text-xs text-slate-400">Loading announcements...</p>
-                        </div>
+                                        if ($effectiveStatus === 'Used') {
+                                            $remainingLabel = 'Pass Redeemed';
+                                            $badgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                                        } elseif ($effectiveStatus === 'Expired') {
+                                            $remainingLabel = 'Expired';
+                                            $badgeClass = 'bg-slate-100 text-slate-600 border border-slate-200';
+                                        } else {
+                                            $remHours = floor($diffSec / 3600);
+                                            $remMins = floor(($diffSec % 3600) / 60);
+                                            $remainingLabel = $remHours > 0 ? "{$remHours}h {$remMins}m left" : "{$remMins}m left";
+                                            $badgeClass = 'bg-blue-50 text-blue-700 border border-blue-200';
+                                        }
+                                        $formattedExpiry = date('d M Y, h:i A', $validUntilTs);
+                                        $formattedGen = date('d M Y, h:i A', $createdAtTs);
+                                        ?>
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-5 py-3.5 font-semibold text-slate-900"><?php echo htmlspecialchars($p['visitor_name'], ENT_QUOTES, 'UTF-8'); ?></td>
+                                            <td class="px-5 py-3.5 font-mono font-bold text-brand-900 tracking-wider"><?php echo htmlspecialchars($p['pin_code'], ENT_QUOTES, 'UTF-8'); ?></td>
+                                            <td class="px-5 py-3.5 text-xs text-slate-500"><?php echo htmlspecialchars($formattedGen, ENT_QUOTES, 'UTF-8'); ?></td>
+                                            <td class="px-5 py-3.5 text-xs text-slate-500"><?php echo htmlspecialchars($formattedExpiry, ENT_QUOTES, 'UTF-8'); ?></td>
+                                            <td class="px-5 py-3.5 text-xs font-medium <?php echo $isExpired ? 'text-slate-400' : 'text-amber-700 font-semibold'; ?>">
+                                                <?php echo htmlspecialchars($remainingLabel, ENT_QUOTES, 'UTF-8'); ?>
+                                            </td>
+                                            <td class="px-5 py-3.5">
+                                                <span class="<?php echo $badgeClass; ?> px-2.5 py-1 rounded-full text-xs font-semibold">
+                                                    <?php echo htmlspecialchars($effectiveStatus, ENT_QUOTES, 'UTF-8'); ?>
+                                                </span>
+                                            </td>
+                                            <td class="px-5 py-3.5 text-center">
+                                                <div class="flex items-center justify-center gap-1.5">
+                                                    <button type="button" onclick="showPassQrModal('<?php echo addslashes($p['visitor_name']); ?>', '<?php echo $p['pin_code']; ?>', '<?php echo addslashes($formattedExpiry); ?>')" class="p-1.5 bg-brand-900 hover:bg-brand-800 text-white rounded-md shadow-sm transition cursor-pointer text-[11px] font-bold" title="View QR Code">QR</button>
+                                                    <button type="button" onclick="sharePassRowWhatsApp('<?php echo addslashes($p['visitor_name']); ?>', '<?php echo $p['pin_code']; ?>', '<?php echo addslashes($formattedExpiry); ?>')" class="p-1.5 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-md shadow-sm transition cursor-pointer" title="Share via WhatsApp">
+                                                        <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
+                                                    </button>
+                                                    <button type="button" onclick="copyPassRowText('<?php echo addslashes($p['visitor_name']); ?>', '<?php echo $p['pin_code']; ?>', '<?php echo addslashes($formattedExpiry); ?>')" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition cursor-pointer" title="Copy Invite Text">
+                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pending Action & Unit Summary Strip (Unpaid Dues, Parcels, Passes, Vehicles) -->
+        <?php
+        $unpaidBillsCount = 0;
+        $unpaidBillsTotal = 0.0;
+        foreach ($invoices as $invRow) {
+            if (($invRow['status'] ?? '') !== 'Paid') {
+                $unpaidBillsCount++;
+                $unpaidBillsTotal += (float)($invRow['amount'] ?? 0);
+            }
+        }
+        $activePassCount = 0;
+        foreach ($passes as $passRow) {
+            $vu = !empty($passRow['valid_until']) ? strtotime($passRow['valid_until']) : 0;
+            if (($passRow['status'] ?? '') === 'Active' && $vu > time()) {
+                $activePassCount++;
+            }
+        }
+        ?>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mb-8">
+            <a href="<?php echo $base; ?>/resident/financials" class="sg-kpi-card p-4 block hover:border-brand-300">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Unpaid Dues</span>
+                <div class="text-xl sm:text-2xl font-black <?php echo $unpaidBillsCount > 0 ? 'text-rose-700' : 'text-emerald-700'; ?> mt-1">₹<?php echo number_format($unpaidBillsTotal, 0); ?></div>
+                <span class="text-xs text-slate-500 font-medium"><?php echo $unpaidBillsCount; ?> pending bill(s) →</span>
+            </a>
+            <button type="button" onclick="openParcelsModal()" class="sg-kpi-card p-4 text-left hover:border-amber-300 cursor-pointer">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Gate Parcels</span>
+                <div class="text-xl sm:text-2xl font-black <?php echo count($waitingParcels) > 0 ? 'text-amber-600' : 'text-slate-800'; ?> mt-1"><?php echo count($waitingParcels); ?></div>
+                <span class="text-xs text-slate-500 font-medium">Ready at security →</span>
+            </button>
+            <button type="button" onclick="scrollToPassForm()" class="sg-kpi-card p-4 text-left hover:border-brand-300 cursor-pointer">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Active Passes</span>
+                <div class="text-xl sm:text-2xl font-black text-brand-900 mt-1"><?php echo $activePassCount; ?></div>
+                <span class="text-xs text-slate-500 font-medium">48h Guest PINs →</span>
+            </button>
+            <button type="button" onclick="openVehiclesModal()" class="sg-kpi-card p-4 text-left hover:border-brand-300 cursor-pointer">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">My Vehicles</span>
+                <div id="kpi-vehicles-count" class="text-xl sm:text-2xl font-black text-slate-900 mt-1"><?php echo count($registeredVehicles); ?></div>
+                <span class="text-xs text-slate-500 font-medium">Registered slots →</span>
+            </button>
+        </div>
+
+        <div class="space-y-8">
+            <div class="space-y-8">
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                    <h2 class="text-lg font-semibold text-slate-800 mb-4 border-b border-slate-100 pb-2 flex justify-between items-center">
+                        Notice Board
+                        <span id="notice-count-badge" class="hidden bg-brand-50 text-brand-900 text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wide">0</span>
+                    </h2>
+                    <div id="resident-notices-container" class="space-y-3 max-h-48 overflow-y-auto pr-1">
+                        <p class="text-xs text-slate-400">Loading announcements...</p>
                     </div>
                 </div>
 
@@ -827,87 +910,6 @@ try {
                                                 <?php else: ?>
                                                     <span class="bg-amber-50 text-amber-700 px-2.5 py-1 rounded-full text-xs font-semibold border border-amber-200">Unpaid</span>
                                                 <?php endif; ?>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                    <div class="p-4 sm:p-6 border-b border-slate-100 flex items-center justify-between">
-                        <h2 class="text-lg font-bold text-slate-900 font-serif">My Guest Passes</h2>
-                        <span class="text-xs text-slate-500 font-medium">1-Tap WhatsApp Share Ready</span>
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm whitespace-nowrap">
-                            <thead class="bg-slate-50 text-slate-600 font-medium border-b border-slate-200">
-                                <tr>
-                                    <th class="px-5 py-3.5">Guest Name</th>
-                                    <th class="px-5 py-3.5">Pass / PIN</th>
-                                    <th class="px-5 py-3.5">Generated</th>
-                                    <th class="px-5 py-3.5">Expires At</th>
-                                    <th class="px-5 py-3.5">Validity</th>
-                                    <th class="px-5 py-3.5">Status</th>
-                                    <th class="px-5 py-3.5 text-center">Share</th>
-                                </tr>
-                            </thead>
-                            <tbody id="guest-passes-tbody" class="divide-y divide-slate-100 text-slate-700">
-                                <?php if (empty($passes)): ?>
-                                    <tr id="empty-passes-row"><td colspan="7" class="px-6 py-8 text-center text-slate-500">No guest passes generated yet.</td></tr>
-                                <?php else: ?>
-                                    <?php foreach ($passes as $p): ?>
-                                        <?php
-                                        $createdAtTs = !empty($p['created_at']) ? strtotime($p['created_at']) : time();
-                                        $validUntilTs = !empty($p['valid_until']) ? strtotime($p['valid_until']) : ($createdAtTs + 48 * 3600);
-                                        $nowTs = time();
-                                        $diffSec = $validUntilTs - $nowTs;
-                                        $isExpired = ($diffSec <= 0) || ($p['status'] === 'Expired');
-                                        $effectiveStatus = $p['status'];
-                                        if ($p['status'] === 'Active' && $isExpired) {
-                                            $effectiveStatus = 'Expired';
-                                        }
-
-                                        if ($effectiveStatus === 'Used') {
-                                            $remainingLabel = 'Pass Redeemed';
-                                            $badgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
-                                        } elseif ($effectiveStatus === 'Expired') {
-                                            $remainingLabel = 'Expired';
-                                            $badgeClass = 'bg-slate-100 text-slate-600 border border-slate-200';
-                                        } else {
-                                            $remHours = floor($diffSec / 3600);
-                                            $remMins = floor(($diffSec % 3600) / 60);
-                                            $remainingLabel = $remHours > 0 ? "{$remHours}h {$remMins}m left" : "{$remMins}m left";
-                                            $badgeClass = 'bg-blue-50 text-blue-700 border border-blue-200';
-                                        }
-                                        $formattedExpiry = date('d M Y, h:i A', $validUntilTs);
-                                        $formattedGen = date('d M, h:i A', $createdAtTs);
-                                        ?>
-                                        <tr class="hover:bg-slate-50">
-                                            <td class="px-5 py-3.5 font-semibold text-slate-900"><?php echo htmlspecialchars($p['visitor_name'], ENT_QUOTES, 'UTF-8'); ?></td>
-                                            <td class="px-5 py-3.5 font-mono font-bold text-brand-900 tracking-wider"><?php echo htmlspecialchars($p['pin_code'], ENT_QUOTES, 'UTF-8'); ?></td>
-                                            <td class="px-5 py-3.5 text-xs text-slate-500"><?php echo htmlspecialchars($formattedGen, ENT_QUOTES, 'UTF-8'); ?></td>
-                                            <td class="px-5 py-3.5 text-xs text-slate-500"><?php echo htmlspecialchars($formattedExpiry, ENT_QUOTES, 'UTF-8'); ?></td>
-                                            <td class="px-5 py-3.5 text-xs font-medium <?php echo $isExpired ? 'text-slate-400' : 'text-amber-700 font-semibold'; ?>">
-                                                <?php echo htmlspecialchars($remainingLabel, ENT_QUOTES, 'UTF-8'); ?>
-                                            </td>
-                                            <td class="px-5 py-3.5">
-                                                <span class="<?php echo $badgeClass; ?> px-2.5 py-1 rounded-full text-xs font-semibold">
-                                                    <?php echo htmlspecialchars($effectiveStatus, ENT_QUOTES, 'UTF-8'); ?>
-                                                </span>
-                                            </td>
-                                            <td class="px-5 py-3.5 text-center">
-                                                <div class="flex items-center justify-center gap-1.5">
-                                                    <button type="button" onclick="showPassQrModal('<?php echo addslashes($p['visitor_name']); ?>', '<?php echo $p['pin_code']; ?>', '<?php echo addslashes($formattedExpiry); ?>')" class="p-1.5 bg-brand-900 hover:bg-brand-800 text-white rounded-md shadow-sm transition cursor-pointer text-[11px] font-bold" title="View QR Code">QR</button>
-                                                    <button type="button" onclick="sharePassRowWhatsApp('<?php echo addslashes($p['visitor_name']); ?>', '<?php echo $p['pin_code']; ?>', '<?php echo addslashes($formattedExpiry); ?>')" class="p-1.5 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-md shadow-sm transition cursor-pointer" title="Share via WhatsApp">
-                                                        <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
-                                                    </button>
-                                                    <button type="button" onclick="copyPassRowText('<?php echo addslashes($p['visitor_name']); ?>', '<?php echo $p['pin_code']; ?>', '<?php echo addslashes($formattedExpiry); ?>')" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition cursor-pointer" title="Copy Invite Text">
-                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
-                                                    </button>
-                                                </div>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
