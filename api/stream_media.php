@@ -26,7 +26,7 @@ if ($bucket === 'vouchers' && !in_array($roleId, [1, 2], true)) {
 
 // Verify file belongs to the caller's society in DB
 $found = false;
-$like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $file);
+$like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $file) . '%';
 try {
     if ($bucket === 'events') {
         $st = $conn->prepare("SELECT id FROM sms_events WHERE society_id = :sid AND banner_path LIKE :f ESCAPE '\\\\' LIMIT 1");
