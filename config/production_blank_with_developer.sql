@@ -392,6 +392,7 @@ CREATE TABLE IF NOT EXISTS `sms_discussions` (
   `category` varchar(60) NOT NULL DEFAULT 'General Discussion',
   `title` varchar(180) NOT NULL,
   `content` text NOT NULL,
+  `image_path` varchar(255) DEFAULT NULL,
   `is_pinned` tinyint(1) NOT NULL DEFAULT 0,
   `is_locked` tinyint(1) NOT NULL DEFAULT 0,
   `likes_count` int(11) NOT NULL DEFAULT 0,

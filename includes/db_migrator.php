@@ -112,7 +112,7 @@ function ensureDatabaseMigrated(PDO $conn): bool {
         return true;
     }
 
-    $schemaVersion = '2026_12_26_v2_r7';
+    $schemaVersion = '2026_12_26_v2_r8';
     try {
         if (!shouldSeedDemoData()) {
             $vStmt = $conn->prepare("SELECT version_key FROM sms_schema_versions WHERE version_key = :v LIMIT 1");
@@ -512,7 +512,15 @@ function ensureSchemaUpgrades(PDO $conn): void {
         if (!$chkPlanTier) {
             execSqlStatementsWithFkFallback($conn, "ALTER TABLE sms_advertisements ADD COLUMN target_plan_tier ENUM('all', 'free', 'paid') NOT NULL DEFAULT 'all' AFTER target_audience");
         }
-        // C2: Replay-protection UNIQUE indexes for Razorpay references
+        // Discussion post image support
+        try {
+            $chkDiscImg = $conn->query("SHOW COLUMNS FROM sms_discussions LIKE 'image_path'")->fetch();
+            if (!$chkDiscImg) {
+                execSqlStatementsWithFkFallback($conn, "ALTER TABLE sms_discussions ADD COLUMN image_path VARCHAR(255) NULL AFTER content");
+            }
+        } catch (Throwable $discEx) {
+            error_log('sms_discussions image_path migration notice: ' . $discEx->getMessage());
+        }
         try {
             $saasIdx = $conn->query("SHOW INDEX FROM sms_saas_invoices WHERE Key_name = 'uq_saas_payment_ref'")->fetch();
             if (!$saasIdx) {

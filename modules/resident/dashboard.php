@@ -3161,8 +3161,9 @@ try {
                     return;
                 }
                 const payload = json.data || json;
-                const posts = (payload.discussions || []).slice(0, 3);
-                const total = (payload.discussions || []).length;
+                const allPosts = payload.posts || payload.discussions || [];
+                const posts = allPosts.slice(0, 3);
+                const total = allPosts.length;
                 if (badge) {
                     badge.textContent = String(total);
                     badge.classList.toggle('hidden', total === 0);
@@ -3179,6 +3180,9 @@ try {
                     const author = escapeHtml(p.author_name || 'Resident');
                     const unit = p.unit_number ? ` • Flat ${escapeHtml(p.unit_number)}` : '';
                     const dt = typeof formatDisplayDate === 'function' ? formatDisplayDate(p.created_at) : (p.created_at || '');
+                    const imgHtml = p.image_url
+                        ? `<img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.title)}" class="w-full h-28 object-cover rounded-lg border border-slate-200 mb-2">`
+                        : '';
                     return `
                         <a href="${appPath('/resident/community?tab=discussions')}" class="block p-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-brand-300 hover:shadow-xs transition flex flex-col justify-between gap-2.5">
                             <div class="space-y-1.5">
@@ -3186,6 +3190,7 @@ try {
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 truncate">${escapeHtml(p.category || 'General')}</span>
                                     <span class="text-[10px] text-slate-400 shrink-0">${escapeHtml(dt)}</span>
                                 </div>
+                                ${imgHtml}
                                 <h3 class="font-bold text-sm text-slate-900 line-clamp-1">${escapeHtml(p.title)}</h3>
                                 <p class="text-xs text-slate-600 line-clamp-2">${escapeHtml(p.content || '')}</p>
                             </div>

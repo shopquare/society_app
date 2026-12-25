@@ -110,6 +110,11 @@ $initTab = htmlspecialchars((string)($_GET['tab'] ?? 'discussions'), ENT_QUOTES,
             </select>
             <input type="text" id="dc_title" required placeholder="Topic Headline *" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
             <textarea id="dc_body" required rows="4" placeholder="Share respectfully with neighbors..." class="w-full px-3 py-2 border border-slate-300 rounded-lg"></textarea>
+            <div>
+                <label for="dc_image" class="block text-[11px] font-bold text-slate-600 mb-1">Attach Photo (Optional, PNG/JPG/WebP, max 5MB)</label>
+                <input type="file" id="dc_image" accept="image/jpeg,image/png,image/webp" onchange="previewDiscussionImage(this)" class="w-full text-xs text-slate-600">
+                <img id="dc_image_preview" src="" alt="Preview" class="hidden mt-2 max-h-36 rounded-lg border border-slate-200 object-cover">
+            </div>
             <button type="submit" class="w-full py-2.5 bg-brand-900 text-white font-bold rounded-lg cursor-pointer">Post Topic</button>
         </form>
         <div class="lg:col-span-2 space-y-4">
@@ -304,6 +309,7 @@ async function loadDiscussions() {
             </div>
             <h3 class="text-sm font-bold text-slate-900">${Number(p.is_pinned)?'📌 ':''}${escapeHtml(p.title)}</h3>
             <p class="text-slate-600">${escapeHtml(p.content)}</p>
+            ${p.image_url ? `<a href="${escapeHtml(p.image_url)}" target="_blank" rel="noopener noreferrer" class="block mt-2"><img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.title)}" class="max-h-64 rounded-xl border border-slate-200 object-cover"></a>` : ''}
             <div class="flex items-center gap-3 pt-2 border-t border-slate-100">
                 <button onclick="likePost(${Number(p.id)})" class="font-bold ${Number(p.liked_by_me)?'text-rose-600':'text-slate-600'} cursor-pointer">❤️ ${Number(p.likes_count)}</button>
                 <button onclick="toggleComments(${Number(p.id)})" class="font-bold text-brand-900 cursor-pointer">💬 Comments (${Number(p.comments_count)})</button>
@@ -313,10 +319,35 @@ async function loadDiscussions() {
         </div>
     `).join('') || '<div class="bg-white p-8 rounded-xl border text-center text-slate-400">No discussions yet. Start the first topic!</div>';
 }
+function previewDiscussionImage(input) {
+    const prev = document.getElementById('dc_image_preview');
+    if (!prev) return;
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = e => {
+            prev.src = e.target.result;
+            prev.classList.remove('hidden');
+        };
+        reader.readAsDataURL(input.files[0]);
+    } else {
+        prev.src = '';
+        prev.classList.add('hidden');
+    }
+}
 async function createDiscussion() {
-    const res = await fetch(appPath('/api/community_discussions.php'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'create_post', category:document.getElementById('dc_cat').value, title:document.getElementById('dc_title').value, content:document.getElementById('dc_body').value, csrf_token:csrf }) });
+    const imgFile = document.getElementById('dc_image')?.files?.[0];
+    const imgBase64 = imgFile ? await toBase64(imgFile) : '';
+    const res = await fetch(appPath('/api/community_discussions.php'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'create_post', category:document.getElementById('dc_cat').value, title:document.getElementById('dc_title').value, content:document.getElementById('dc_body').value, image_base64:imgBase64, csrf_token:csrf }) });
     showToast((await res.json()).message||'Posted', res.ok?'success':'error');
-    if (res.ok) { document.getElementById('dc_title').value=''; document.getElementById('dc_body').value=''; loadDiscussions(); }
+    if (res.ok) {
+        document.getElementById('dc_title').value='';
+        document.getElementById('dc_body').value='';
+        const imgEl = document.getElementById('dc_image');
+        if (imgEl) imgEl.value = '';
+        const prev = document.getElementById('dc_image_preview');
+        if (prev) { prev.src = ''; prev.classList.add('hidden'); }
+        loadDiscussions();
+    }
 }
 async function likePost(id) {
     await fetch(appPath('/api/community_discussions.php'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'toggle_like', discussion_id:id, csrf_token:csrf}) });
@@ -360,7 +391,7 @@ async function loadNotices() {
             </div>
             <h3 class="text-sm font-bold text-slate-900">${escapeHtml(n.title)}</h3>
             <p class="text-slate-600 mt-1 whitespace-pre-wrap">${escapeHtml(n.content)}</p>
-            ${n.attachment_path ? `<a href="${appPath('/uploads/' + escapeHtml(n.attachment_path))}" target="_blank" class="inline-block mt-2 text-brand-900 font-bold underline">📎 Download Attachment</a>` : ''}
+            ${n.attachment_path ? `<a href="${appPath('/api/stream_media.php?bucket=notices&file=' + encodeURIComponent(String(n.attachment_path).split('/').pop()))}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2 text-brand-900 font-bold underline">📎 Download Attachment</a>` : ''}
         </div>
     `).join('');
 }

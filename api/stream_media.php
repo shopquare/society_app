@@ -11,7 +11,7 @@ requireApiAuth([1, 2, 3, 4]);
 $bucket = trim((string)($_GET['bucket'] ?? ''));
 $file = basename(trim((string)($_GET['file'] ?? '')));
 
-$allowedBuckets = ['events', 'notices', 'lost_found', 'vouchers'];
+$allowedBuckets = ['events', 'notices', 'lost_found', 'vouchers', 'discussions'];
 if (!in_array($bucket, $allowedBuckets, true) || !preg_match('/^[A-Za-z0-9_.-]+\.(png|jpe?g|webp|pdf)$/i', $file)) {
     jsonError('Invalid media reference.', 400);
 }
@@ -47,6 +47,10 @@ try {
         $found = (bool)$st->fetch();
     } elseif ($bucket === 'vouchers') {
         $st = $conn->prepare("SELECT id FROM sms_vendor_payments WHERE society_id = :sid AND receipt_path LIKE :f ESCAPE '\\\\' LIMIT 1");
+        $st->execute([':sid' => $societyId, ':f' => $like]);
+        $found = (bool)$st->fetch();
+    } elseif ($bucket === 'discussions') {
+        $st = $conn->prepare("SELECT id FROM sms_discussions WHERE society_id = :sid AND image_path LIKE :f ESCAPE '\\\\' LIMIT 1");
         $st->execute([':sid' => $societyId, ':f' => $like]);
         $found = (bool)$st->fetch();
     }
