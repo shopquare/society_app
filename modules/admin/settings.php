@@ -197,6 +197,48 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             <strong class="font-bold">🔒 External REST API Access</strong> — Available on <strong>Premium Complex</strong> and <strong>Enterprise Township</strong> plans. Upgrade your plan to generate API keys.
         </div>
         <?php endif; ?>
+
+        <!-- Gate Intercom & Society Rules Configuration -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+            <section class="bg-white rounded-xl border border-slate-200 p-6">
+                <h2 class="text-lg font-bold text-slate-900 font-serif mb-1">Gate Intercom &amp; Directory</h2>
+                <p class="text-xs text-slate-500 mb-4">Configure the phone numbers residents can tap to call from their Gate Intercom &amp; Directory.</p>
+                <form onsubmit="event.preventDefault(); saveIntercomEntry();" class="space-y-2.5 text-xs mb-4 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
+                    <input type="hidden" id="ic-id">
+                    <div class="grid grid-cols-4 gap-2">
+                        <input type="text" id="ic-icon" value="📞" maxlength="6" class="px-2.5 py-2 border border-slate-300 rounded-lg text-center" placeholder="Icon">
+                        <input type="text" id="ic-label" required class="col-span-3 px-3 py-2 border border-slate-300 rounded-lg" placeholder="Title (e.g. Main Security Gate)">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="ic-sub" class="px-3 py-2 border border-slate-300 rounded-lg" placeholder="Subtitle / Hours (e.g. 24x7 Post)">
+                        <input type="tel" id="ic-phone" required class="px-3 py-2 border border-slate-300 rounded-lg" placeholder="Phone Number *">
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="submit" id="ic-save-btn" class="px-3.5 py-2 bg-brand-900 hover:bg-brand-800 text-white font-bold rounded-lg cursor-pointer">Save Contact</button>
+                        <button type="button" onclick="resetIntercomForm()" class="px-3 py-2 border border-slate-300 rounded-lg font-semibold cursor-pointer">Clear</button>
+                    </div>
+                </form>
+                <div id="admin-intercom-list" class="space-y-2 text-xs">Loading...</div>
+            </section>
+
+            <section class="bg-white rounded-xl border border-slate-200 p-6">
+                <h2 class="text-lg font-bold text-slate-900 font-serif mb-1">Society Rules &amp; Guidelines</h2>
+                <p class="text-xs text-slate-500 mb-4">Set your society's official rules and bylaws shown in the Resident Portal.</p>
+                <form onsubmit="event.preventDefault(); saveRuleEntry();" class="space-y-2.5 text-xs mb-4 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
+                    <input type="hidden" id="rl-id">
+                    <div class="grid grid-cols-4 gap-2">
+                        <input type="text" id="rl-icon" value="📜" maxlength="6" class="px-2.5 py-2 border border-slate-300 rounded-lg text-center" placeholder="Icon">
+                        <input type="text" id="rl-title" required class="col-span-3 px-3 py-2 border border-slate-300 rounded-lg" placeholder="Rule Title (e.g. Quiet Hours Policy)">
+                    </div>
+                    <textarea id="rl-desc" rows="2" required class="w-full px-3 py-2 border border-slate-300 rounded-lg" placeholder="Rule details..."></textarea>
+                    <div class="flex gap-2">
+                        <button type="submit" id="rl-save-btn" class="px-3.5 py-2 bg-brand-900 hover:bg-brand-800 text-white font-bold rounded-lg cursor-pointer">Save Rule</button>
+                        <button type="button" onclick="resetRuleForm()" class="px-3 py-2 border border-slate-300 rounded-lg font-semibold cursor-pointer">Clear</button>
+                    </div>
+                </form>
+                <div id="admin-rules-list" class="space-y-2 text-xs">Loading...</div>
+            </section>
+        </div>
     </main>
 
     <script>
@@ -204,6 +246,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 
         document.addEventListener('DOMContentLoaded', () => {
             fetchSocietyInfo();
+            loadSocietyInfoSettings();
             if (document.getElementById('admin-ads-container')) {
                 fetchAdSettings();
             }
@@ -466,6 +509,141 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             } catch (e) {
                 showToast('Network error.', 'error');
             }
+        }
+
+        let societyIntercomRows = [];
+        let societyRuleRows = [];
+
+        async function loadSocietyInfoSettings() {
+            try {
+                const res = await fetch(appPath('/api/society_info.php'));
+                const r = await res.json();
+                if (!res.ok || r.status !== 'success') return;
+                const d = r.data || r;
+                societyIntercomRows = d.intercom || [];
+                societyRuleRows = d.rules || [];
+                renderAdminIntercom();
+                renderAdminRules();
+            } catch (_) {}
+        }
+
+        function renderAdminIntercom() {
+            const el = document.getElementById('admin-intercom-list');
+            if (!el) return;
+            el.innerHTML = societyIntercomRows.length ? societyIntercomRows.map(c => `
+                <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-slate-900">${escapeHtml(c.icon || '📞')} ${escapeHtml(c.label)}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(c.phone_number)}${c.subtitle ? ' • ' + escapeHtml(c.subtitle) : ''}</div>
+                    </div>
+                    <div class="flex gap-1.5 shrink-0">
+                        <button type="button" onclick="editIntercomEntry(${Number(c.id)})" class="px-2 py-1 border border-slate-300 rounded font-semibold cursor-pointer">Edit</button>
+                        <button type="button" onclick="deleteIntercomEntry(${Number(c.id)})" class="px-2 py-1 border border-rose-200 text-rose-700 rounded font-semibold cursor-pointer">Delete</button>
+                    </div>
+                </div>`).join('') : '<div class="text-slate-400">No intercom contacts configured yet.</div>';
+        }
+
+        function resetIntercomForm() {
+            document.getElementById('ic-id').value = '';
+            document.getElementById('ic-icon').value = '📞';
+            document.getElementById('ic-label').value = '';
+            document.getElementById('ic-sub').value = '';
+            document.getElementById('ic-phone').value = '';
+        }
+
+        function editIntercomEntry(id) {
+            const c = societyIntercomRows.find(x => Number(x.id) === Number(id));
+            if (!c) return;
+            document.getElementById('ic-id').value = c.id;
+            document.getElementById('ic-icon').value = c.icon || '📞';
+            document.getElementById('ic-label').value = c.label || '';
+            document.getElementById('ic-sub').value = c.subtitle || '';
+            document.getElementById('ic-phone').value = c.phone_number || '';
+        }
+
+        async function saveIntercomEntry() {
+            const res = await fetch(appPath('/api/society_info.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    csrf_token: csrfToken, action: 'save_intercom',
+                    id: Number(document.getElementById('ic-id').value || 0),
+                    icon: document.getElementById('ic-icon').value.trim() || '📞',
+                    label: document.getElementById('ic-label').value.trim(),
+                    subtitle: document.getElementById('ic-sub').value.trim(),
+                    phone_number: document.getElementById('ic-phone').value.trim()
+                })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Saved', res.ok ? 'success' : 'error');
+            if (res.ok) { resetIntercomForm(); loadSocietyInfoSettings(); }
+        }
+
+        async function deleteIntercomEntry(id) {
+            const res = await fetch(appPath('/api/society_info.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ csrf_token: csrfToken, action: 'delete_intercom', id })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Deleted', res.ok ? 'success' : 'error');
+            if (res.ok) loadSocietyInfoSettings();
+        }
+
+        function renderAdminRules() {
+            const el = document.getElementById('admin-rules-list');
+            if (!el) return;
+            el.innerHTML = societyRuleRows.length ? societyRuleRows.map(r => `
+                <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-start justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-slate-900">${escapeHtml(r.icon || '📜')} ${escapeHtml(r.title)}</div>
+                        <div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(r.description)}</div>
+                    </div>
+                    <div class="flex gap-1.5 shrink-0">
+                        <button type="button" onclick="editRuleEntry(${Number(r.id)})" class="px-2 py-1 border border-slate-300 rounded font-semibold cursor-pointer">Edit</button>
+                        <button type="button" onclick="deleteRuleEntry(${Number(r.id)})" class="px-2 py-1 border border-rose-200 text-rose-700 rounded font-semibold cursor-pointer">Delete</button>
+                    </div>
+                </div>`).join('') : '<div class="text-slate-400">No society rules configured yet.</div>';
+        }
+
+        function resetRuleForm() {
+            document.getElementById('rl-id').value = '';
+            document.getElementById('rl-icon').value = '📜';
+            document.getElementById('rl-title').value = '';
+            document.getElementById('rl-desc').value = '';
+        }
+
+        function editRuleEntry(id) {
+            const r = societyRuleRows.find(x => Number(x.id) === Number(id));
+            if (!r) return;
+            document.getElementById('rl-id').value = r.id;
+            document.getElementById('rl-icon').value = r.icon || '📜';
+            document.getElementById('rl-title').value = r.title || '';
+            document.getElementById('rl-desc').value = r.description || '';
+        }
+
+        async function saveRuleEntry() {
+            const res = await fetch(appPath('/api/society_info.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    csrf_token: csrfToken, action: 'save_rule',
+                    id: Number(document.getElementById('rl-id').value || 0),
+                    icon: document.getElementById('rl-icon').value.trim() || '📜',
+                    title: document.getElementById('rl-title').value.trim(),
+                    description: document.getElementById('rl-desc').value.trim()
+                })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Saved', res.ok ? 'success' : 'error');
+            if (res.ok) { resetRuleForm(); loadSocietyInfoSettings(); }
+        }
+
+        async function deleteRuleEntry(id) {
+            const res = await fetch(appPath('/api/society_info.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ csrf_token: csrfToken, action: 'delete_rule', id })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Deleted', res.ok ? 'success' : 'error');
+            if (res.ok) loadSocietyInfoSettings();
         }
     </script>
 </body>

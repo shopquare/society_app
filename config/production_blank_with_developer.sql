@@ -2101,6 +2101,37 @@ CREATE TABLE `sms_visitors` (
 -- Dump completed on 2026-12-16 18:04:13
 
 -- ============================================================================
+-- Per-Society Intercom Directory & Rules Tables
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS `sms_society_intercom` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `society_id` int(11) NOT NULL,
+  `label` varchar(120) NOT NULL,
+  `subtitle` varchar(160) DEFAULT NULL,
+  `phone_number` varchar(30) NOT NULL,
+  `icon` varchar(16) NOT NULL DEFAULT '📞',
+  `sort_order` int(11) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_intercom_soc` (`society_id`,`sort_order`),
+  CONSTRAINT `sms_society_intercom_ibfk_1` FOREIGN KEY (`society_id`) REFERENCES `sms_societies` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `sms_society_rules` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `society_id` int(11) NOT NULL,
+  `title` varchar(150) NOT NULL,
+  `description` text NOT NULL,
+  `icon` varchar(16) NOT NULL DEFAULT '📜',
+  `sort_order` int(11) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_rules_soc` (`society_id`,`sort_order`),
+  CONSTRAINT `sms_society_rules_ibfk_1` FOREIGN KEY (`society_id`) REFERENCES `sms_societies` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
 -- Minimal Production Seed: Roles, Permissions, Free & Basic Plans, Developer
 -- ============================================================================
 

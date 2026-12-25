@@ -1259,6 +1259,31 @@ function migratePhase9Saas(PDO $conn): void {
             INDEX idx_ptkt_soc (society_id, status),
             FOREIGN KEY (society_id) REFERENCES sms_societies(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+        CREATE TABLE IF NOT EXISTS sms_society_intercom (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            society_id INT NOT NULL,
+            label VARCHAR(120) NOT NULL,
+            subtitle VARCHAR(160) NULL,
+            phone_number VARCHAR(30) NOT NULL,
+            icon VARCHAR(16) NOT NULL DEFAULT '📞',
+            sort_order INT NOT NULL DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_intercom_soc (society_id, sort_order),
+            FOREIGN KEY (society_id) REFERENCES sms_societies(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+        CREATE TABLE IF NOT EXISTS sms_society_rules (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            society_id INT NOT NULL,
+            title VARCHAR(150) NOT NULL,
+            description TEXT NOT NULL,
+            icon VARCHAR(16) NOT NULL DEFAULT '📜',
+            sort_order INT NOT NULL DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_rules_soc (society_id, sort_order),
+            FOREIGN KEY (society_id) REFERENCES sms_societies(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ");
 
     if (v2ShouldSeedDemo()) {

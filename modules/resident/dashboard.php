@@ -1252,49 +1252,9 @@ try {
             <p class="text-xs text-slate-500 mb-4">Tap to instantly dial gate security, estate facility managers, or emergency services.</p>
 
             <div class="space-y-2.5">
-                <a href="tel:9876543213" class="flex items-center justify-between p-3.5 bg-slate-50 hover:bg-brand-50 border border-slate-200 hover:border-brand-300 rounded-xl transition group">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-sm">🛡️</div>
-                        <div>
-                            <div class="text-xs font-bold text-slate-900 group-hover:text-brand-900">Main Security Gate Intercom</div>
-                            <div class="text-[11px] text-slate-500">Guard On Duty • 24x7 Post</div>
-                        </div>
-                    </div>
-                    <span class="px-3 py-1 bg-white group-hover:bg-brand-900 group-hover:text-white text-brand-900 border border-brand-200 text-xs font-bold rounded-lg shadow-2xs transition">Call</span>
-                </a>
-
-                <a href="tel:9876543211" class="flex items-center justify-between p-3.5 bg-slate-50 hover:bg-brand-50 border border-slate-200 hover:border-brand-300 rounded-xl transition group">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full bg-brand-900 text-white flex items-center justify-center font-bold text-sm">🏢</div>
-                        <div>
-                            <div class="text-xs font-bold text-slate-900 group-hover:text-brand-900">Society Management Office</div>
-                            <div class="text-[11px] text-slate-500">Estate Admin (10:00 AM - 6:00 PM)</div>
-                        </div>
-                    </div>
-                    <span class="px-3 py-1 bg-white group-hover:bg-brand-900 group-hover:text-white text-brand-900 border border-brand-200 text-xs font-bold rounded-lg shadow-2xs transition">Call</span>
-                </a>
-
-                <a href="tel:9876500001" class="flex items-center justify-between p-3.5 bg-slate-50 hover:bg-brand-50 border border-slate-200 hover:border-brand-300 rounded-xl transition group">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full bg-amber-500 text-white flex items-center justify-center font-bold text-sm">⚡</div>
-                        <div>
-                            <div class="text-xs font-bold text-slate-900 group-hover:text-brand-900">Society Electrician</div>
-                            <div class="text-[11px] text-slate-500">Power Backup & Fuse Issues</div>
-                        </div>
-                    </div>
-                    <span class="px-3 py-1 bg-white group-hover:bg-brand-900 group-hover:text-white text-brand-900 border border-brand-200 text-xs font-bold rounded-lg shadow-2xs transition">Call</span>
-                </a>
-
-                <a href="tel:9876500002" class="flex items-center justify-between p-3.5 bg-slate-50 hover:bg-brand-50 border border-slate-200 hover:border-brand-300 rounded-xl transition group">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold text-sm">🔧</div>
-                        <div>
-                            <div class="text-xs font-bold text-slate-900 group-hover:text-brand-900">Society Plumber</div>
-                            <div class="text-[11px] text-slate-500">Water Supply & Leakage</div>
-                        </div>
-                    </div>
-                    <span class="px-3 py-1 bg-white group-hover:bg-brand-900 group-hover:text-white text-brand-900 border border-brand-200 text-xs font-bold rounded-lg shadow-2xs transition">Call</span>
-                </a>
+                <div id="resident-intercom-list" class="space-y-2.5">
+                    <div class="p-4 text-center text-xs text-slate-400">Loading intercom contacts...</div>
+                </div>
 
                 <div class="p-3 bg-rose-50 border border-rose-200 rounded-xl mt-3 flex items-center justify-between">
                     <div>
@@ -1579,27 +1539,8 @@ try {
                 <button type="button" onclick="closeRulesModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer">✕</button>
             </div>
 
-            <div class="space-y-4 text-xs text-slate-700">
-                <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
-                    <div class="font-bold text-slate-900 mb-1 flex items-center gap-2"><span>🔇</span> 1. Quiet Hours Policy</div>
-                    <p class="text-slate-600">Quiet hours are strictly enforced between <strong>10:00 PM and 7:00 AM</strong> daily. High-volume music, party noise, and loud instruments are prohibited during these hours.</p>
-                </div>
-                <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
-                    <div class="font-bold text-slate-900 mb-1 flex items-center gap-2"><span>🐶</span> 2. Pet Etiquette & Leashing</div>
-                    <p class="text-slate-600">Pets must be kept on a leash at all times in common corridors, elevators, and gardens. Pet waste must be promptly bagged and disposed of in designated bins.</p>
-                </div>
-                <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
-                    <div class="font-bold text-slate-900 mb-1 flex items-center gap-2"><span>🚗</span> 3. Parking Regulations</div>
-                    <p class="text-slate-600">Park only in designated bay slots. Visitor cars must be registered at the security gate and parked in visitor bays for a maximum continuous stay of 24 hours.</p>
-                </div>
-                <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
-                    <div class="font-bold text-slate-900 mb-1 flex items-center gap-2"><span>🔨</span> 4. Renovation & Carpentry Hours</div>
-                    <p class="text-slate-600">Noisy drill work and carpentry are permitted only Monday to Friday, <strong>9:00 AM to 6:00 PM</strong>. No renovation work is allowed on Sundays or public holidays without committee consent.</p>
-                </div>
-                <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
-                    <div class="font-bold text-slate-900 mb-1 flex items-center gap-2"><span>🗑️</span> 5. Waste Disposal & Segregation</div>
-                    <p class="text-slate-600">Dry and wet waste must be segregated. E-waste and large discarded furniture must be scheduled with society housekeeping.</p>
-                </div>
+            <div id="resident-rules-list" class="space-y-4 text-xs text-slate-700">
+                <div class="p-4 text-center text-xs text-slate-400">Loading society rules...</div>
             </div>
 
             <button type="button" onclick="closeRulesModal()" class="w-full mt-5 py-2.5 bg-brand-900 hover:bg-brand-800 text-white text-xs font-bold rounded-xl transition cursor-pointer">Understood</button>
@@ -2420,6 +2361,7 @@ try {
         function openRulesModal() {
             const m = document.getElementById('rules-modal');
             if (m) m.classList.remove('hidden');
+            loadSocietyInfoForResident();
         }
         function closeRulesModal() {
             const m = document.getElementById('rules-modal');
@@ -3692,6 +3634,42 @@ try {
         // --- DIRECTORY & INTERCOM UTILITIES ---
         function openDirectoryModal() {
             document.getElementById('directory-modal').classList.remove('hidden');
+            loadSocietyInfoForResident();
+        }
+
+        async function loadSocietyInfoForResident() {
+            try {
+                const res = await fetch(appPath('/api/society_info.php'));
+                const r = await res.json();
+                if (!res.ok || r.status !== 'success') return;
+                const d = r.data || r;
+                const intercom = d.intercom || [];
+                const rules = d.rules || [];
+
+                const icEl = document.getElementById('resident-intercom-list');
+                if (icEl) {
+                    icEl.innerHTML = intercom.length ? intercom.map(c => `
+                        <a href="tel:${escapeHtml(c.phone_number)}" class="flex items-center justify-between p-3.5 bg-slate-50 hover:bg-brand-50 border border-slate-200 hover:border-brand-300 rounded-xl transition group">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-sm">${escapeHtml(c.icon || '📞')}</div>
+                                <div>
+                                    <div class="text-xs font-bold text-slate-900 group-hover:text-brand-900">${escapeHtml(c.label)}</div>
+                                    <div class="text-[11px] text-slate-500">${escapeHtml(c.subtitle || c.phone_number)}</div>
+                                </div>
+                            </div>
+                            <span class="px-3 py-1 bg-white group-hover:bg-brand-900 group-hover:text-white text-brand-900 border border-brand-200 text-xs font-bold rounded-lg shadow-2xs transition">Call</span>
+                        </a>`).join('') : '<div class="p-4 bg-slate-50 border border-slate-200 rounded-xl text-center text-xs text-slate-500">Intercom contacts have not been configured by your Society Admin yet.</div>';
+                }
+
+                const rlEl = document.getElementById('resident-rules-list');
+                if (rlEl) {
+                    rlEl.innerHTML = rules.length ? rules.map((rl, idx) => `
+                        <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
+                            <div class="font-bold text-slate-900 mb-1 flex items-center gap-2"><span>${escapeHtml(rl.icon || '📜')}</span> ${idx + 1}. ${escapeHtml(rl.title)}</div>
+                            <p class="text-slate-600">${escapeHtml(rl.description)}</p>
+                        </div>`).join('') : '<div class="p-5 bg-slate-50 border border-slate-200 rounded-xl text-center text-xs text-slate-500">Society rules &amp; guidelines have not been published by your Society Admin yet.</div>';
+                }
+            } catch (_) {}
         }
 
         function closeDirectoryModal() {
