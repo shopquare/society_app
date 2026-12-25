@@ -7,6 +7,9 @@ initApi(['GET', 'POST']);
 
 $method = $_SERVER['REQUEST_METHOD'];
 $data = ($method === 'POST') ? getJsonInput() : $_GET;
+if ($method === 'POST') {
+    requireValidCsrfToken($data['csrf_token'] ?? '');
+}
 
 $adId = (int)($data['ad_id'] ?? 0);
 $eventType = strtolower(trim((string)($data['event_type'] ?? 'impression')));
@@ -81,10 +84,11 @@ try {
         ':ua' => $ua
     ]);
 
-    // 4. Handle Click Redirect
+    // 4. Handle Click Redirect (strictly allow http/https schemes only)
     if ($doRedirect && $eventType === 'click') {
         $targetUrl = trim((string)($ad['target_url'] ?? ''));
-        if ($targetUrl !== '' && filter_var($targetUrl, FILTER_VALIDATE_URL)) {
+        $scheme = strtolower((string)(parse_url($targetUrl, PHP_URL_SCHEME) ?? ''));
+        if ($targetUrl !== '' && filter_var($targetUrl, FILTER_VALIDATE_URL) && in_array($scheme, ['http', 'https'], true)) {
             header('Location: ' . $targetUrl, true, 302);
             exit;
         }

@@ -2141,17 +2141,27 @@ try {
         }
 
         function recordAdImpression(adId, placement) {
+            const payload = JSON.stringify({
+                csrf_token: csrfToken,
+                ad_id: adId,
+                event_type: 'impression',
+                placement: placement
+            });
             try {
-                navigator.sendBeacon(appPath('/api/track_ad_event.php'), JSON.stringify({
-                    ad_id: adId,
-                    event_type: 'impression',
-                    placement: placement
-                }));
+                if (navigator.sendBeacon) {
+                    navigator.sendBeacon(appPath('/api/track_ad_event.php'), new Blob([payload], { type: 'application/json' }));
+                } else {
+                    fetch(appPath('/api/track_ad_event.php'), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: payload
+                    }).catch(() => {});
+                }
             } catch (e) {
                 fetch(appPath('/api/track_ad_event.php'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ad_id: adId, event_type: 'impression', placement: placement })
+                    body: payload
                 }).catch(() => {});
             }
         }
@@ -2161,14 +2171,16 @@ try {
                 fetch(appPath('/api/track_ad_event.php'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ad_id: adId, event_type: 'click', placement: placement })
+                    body: JSON.stringify({ csrf_token: csrfToken, ad_id: adId, event_type: 'click', placement: placement })
                 }).catch(() => {});
             } catch (e) {}
 
-            if (targetUrl && targetUrl !== '#' && !targetUrl.startsWith('tel:')) {
-                window.open(targetUrl, '_blank', 'noopener,noreferrer');
-            } else if (targetUrl && targetUrl.startsWith('tel:')) {
-                window.location.href = targetUrl;
+            if (targetUrl && targetUrl !== '#') {
+                if (/^https?:\/\//i.test(targetUrl)) {
+                    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                } else if (/^tel:/i.test(targetUrl)) {
+                    window.location.href = targetUrl;
+                }
             }
         }
 

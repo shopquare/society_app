@@ -20,7 +20,7 @@ try {
         PDO::ATTR_EMULATE_PREPARES => false,
     ];
     if (defined('PDO::MYSQL_ATTR_MULTI_STATEMENTS')) {
-        $pdoOptions[PDO::MYSQL_ATTR_MULTI_STATEMENTS] = true;
+        $pdoOptions[PDO::MYSQL_ATTR_MULTI_STATEMENTS] = false;
     }
 
     $conn = new PDO(

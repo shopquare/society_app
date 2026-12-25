@@ -21,7 +21,9 @@ function rptCsvSafe($val): string {
 }
 
 try {
-    $socName = (string)($conn->query("SELECT society_name FROM sms_societies WHERE id = {$societyId}")->fetchColumn() ?: 'SecureGate Society');
+    $socNameStmt = $conn->prepare("SELECT society_name FROM sms_societies WHERE id = :sid LIMIT 1");
+    $socNameStmt->execute([':sid' => $societyId]);
+    $socName = (string)($socNameStmt->fetchColumn() ?: 'SecureGate Society');
     $title = 'Society Report';
     $headers = [];
     $rows = [];

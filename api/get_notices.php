@@ -13,6 +13,7 @@ $isAdmin = hasAnyPermission(['notices.manage', 'reports.view']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $data = getJsonInput();
+    requireValidCsrfToken($data['csrf_token'] ?? '');
     $noticeId = (int)($data['notice_id'] ?? 0);
     if ($noticeId > 0) {
         try {

@@ -266,13 +266,22 @@ try {
         if ($scope !== 'society') {
             jsonError('Failure logging is supported for society payments.', 400);
         }
+        checkRateLimit('rzp_fail_' . $userId, 15, 300);
+
         $invoiceId = !empty($data['invoice_id']) ? (int)$data['invoice_id'] : null;
-        $amount = max(0.0, (float)($data['amount'] ?? 0));
+        $rawAmount = (float)($data['amount'] ?? 0);
+        $amount = (is_finite($rawAmount) && $rawAmount >= 0 && $rawAmount <= 10000000) ? $rawAmount : 0.0;
         $orderId = trim((string)($data['razorpay_order_id'] ?? ''));
+        if ($orderId !== '' && !preg_match('/^order_[A-Za-z0-9]+$/', $orderId)) {
+            jsonError('Invalid Razorpay order reference.', 400);
+        }
         $paymentId = trim((string)($data['razorpay_payment_id'] ?? ''));
-        $errCode = trim((string)($data['error_code'] ?? 'PAYMENT_FAILED'));
-        $errDesc = trim((string)($data['error_description'] ?? 'Payment failed at gateway'));
-        $errReason = trim((string)($data['error_reason'] ?? ''));
+        if ($paymentId !== '' && !preg_match('/^pay_[A-Za-z0-9]+$/', $paymentId)) {
+            $paymentId = '';
+        }
+        $errCode = substr(trim((string)($data['error_code'] ?? 'PAYMENT_FAILED')), 0, 64);
+        $errDesc = substr(trim((string)($data['error_description'] ?? 'Payment failed at gateway')), 0, 200);
+        $errReason = substr(trim((string)($data['error_reason'] ?? '')), 0, 64);
         $txId = $paymentId !== '' ? $paymentId : ($orderId !== '' ? $orderId : ('FAIL-' . time()));
 
         $conn->beginTransaction();
