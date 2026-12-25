@@ -109,6 +109,11 @@ switch ($path) {
         require __DIR__ . '/modules/resident/documents.php';
         break;
 
+    case '/resident/profile':
+        requireRole([1, 2, 3]);
+        require __DIR__ . '/modules/resident/profile.php';
+        break;
+
     // --- ADMIN ROUTES (Roles 1 & 2) ---
     case '/admin/dashboard':
         requireAdmin();
@@ -220,6 +225,11 @@ switch ($path) {
     case '/admin/documents':
         requireAdmin();
         require __DIR__ . '/modules/admin/documents.php';
+        break;
+
+    case '/admin/profile':
+        requireAdmin();
+        require __DIR__ . '/modules/admin/profile.php';
         break;
 
     // --- PLATFORM SAAS SUPER ADMIN ROUTE ---

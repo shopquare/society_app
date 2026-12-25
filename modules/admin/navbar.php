@@ -126,10 +126,10 @@ $navGroups = [
 
             <div class="flex items-center gap-2 sm:gap-3 shrink-0">
                 <?php require_once __DIR__ . '/../../includes/notification_widget.php'; ?>
-                <div class="text-right hidden sm:block leading-tight">
+                <a href="<?php echo $navBase; ?>/admin/profile" title="My Profile & Password" class="text-right hidden sm:block leading-tight px-2 py-1 rounded-lg hover:bg-white/10 transition-colors">
                     <div class="text-sm font-medium text-white truncate max-w-[140px]"><?php echo htmlspecialchars($firstName, ENT_QUOTES, 'UTF-8'); ?></div>
                     <div class="text-[11px] text-slate-400 truncate max-w-[140px]"><?php echo htmlspecialchars($roleLabel, ENT_QUOTES, 'UTF-8'); ?></div>
-                </div>
+                </a>
                 <form action="<?php echo $navBase; ?>/api/logout.php" method="POST" class="hidden sm:block m-0">
                     <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($navCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                     <button type="submit" aria-label="Log Out" title="Log Out" class="p-2 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer">
@@ -172,6 +172,7 @@ $navGroups = [
                     </div>
                 </div>
             <?php endforeach; ?>
+            <a href="<?php echo $navBase; ?>/admin/profile" class="block px-3 py-2 rounded-lg text-sm font-medium <?php echo $activeTab === 'profile' ? 'text-white bg-slate-900 ring-1 ring-white/10' : 'text-slate-200 hover:text-white hover:bg-slate-700'; ?>">My Profile &amp; Password</a>
             <form action="<?php echo $navBase; ?>/api/logout.php" method="POST" class="pt-3 border-t border-slate-700">
                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($navCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                 <button type="submit" class="w-full text-left block px-3 py-2.5 rounded-lg text-sm font-semibold text-rose-300 hover:text-rose-200 hover:bg-slate-700 cursor-pointer">Log Out</button>

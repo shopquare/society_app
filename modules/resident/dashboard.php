@@ -217,10 +217,10 @@ try {
                     </button>
                     <a href="<?php echo $base; ?>/resident/financials" class="hidden sm:inline-flex text-sm font-medium text-brand-50 hover:text-white px-3 py-1.5 rounded-lg hover:bg-white/10 transition-colors">My Dues</a>
                     <?php require_once __DIR__ . '/../../includes/notification_widget.php'; ?>
-                    <div class="text-right hidden sm:block leading-tight">
+                    <a href="<?php echo $base; ?>/resident/profile" title="My Profile & Password" class="text-right hidden sm:block leading-tight px-2 py-1 rounded-lg hover:bg-white/10 transition-colors">
                         <div class="text-sm font-medium text-white truncate max-w-[140px]"><?php echo htmlspecialchars(trim($firstName . ' ' . $lastName), ENT_QUOTES, 'UTF-8'); ?></div>
                         <div class="text-xs text-brand-100">Unit <?php echo htmlspecialchars((string)$unitNumber, ENT_QUOTES, 'UTF-8'); ?></div>
-                    </div>
+                    </a>
                     <form action="<?php echo $base; ?>/api/logout.php" method="POST" class="m-0">
                         <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                         <button type="submit" aria-label="Log Out" title="Log Out" class="p-2 text-brand-50 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer">
@@ -242,6 +242,10 @@ try {
                     <a href="#dashboard" onclick="scrollToTopView(); return false;" class="flex items-center gap-3 px-3 py-2 rounded-lg bg-brand-900 text-white font-bold transition shadow-xs">
                         <span class="text-base">📊</span>
                         <span class="sidebar-text">Dashboard</span>
+                    </a>
+                    <a href="<?php echo $base; ?>/resident/profile" class="mt-1 flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left">
+                        <span class="text-base">👤</span>
+                        <span class="sidebar-text">My Profile &amp; Password</span>
                     </a>
                 </div>
 
