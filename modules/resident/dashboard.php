@@ -403,6 +403,9 @@ try {
                     <button type="button" onclick="toggleMobileSidebar(); scrollToTopView();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg bg-brand-900 text-white font-bold text-left cursor-pointer">
                         <span class="text-base">📊</span><span>Dashboard</span>
                     </button>
+                    <a href="<?php echo $base; ?>/resident/profile" class="mt-1 w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white text-left">
+                        <span class="text-base">👤</span><span>My Profile &amp; Password</span>
+                    </a>
                 </div>
                 <div>
                     <div class="uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-2">My Society</div>
