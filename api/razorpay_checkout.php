@@ -6,6 +6,7 @@
 
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/razorpay_helper.php';
+require_once __DIR__ . '/../includes/audit_logger.php';
 require_once __DIR__ . '/../includes/channels/EmailProvider.php';
 require_once __DIR__ . '/../includes/notification_service.php';
 
@@ -96,6 +97,20 @@ try {
             jsonError('Minimum online payment amount is Rs. 1.00.', 400);
         }
 
+        $uInfoStmt = $conn->prepare(
+            "SELECT u.email, s.society_name,
+                    TRIM(CONCAT(COALESCE(p.first_name, ''), ' ', COALESCE(p.last_name, ''))) AS full_name,
+                    p.phone_number, uu.unit_number
+             FROM sms_users u
+             INNER JOIN sms_societies s ON u.society_id = s.id
+             LEFT JOIN sms_user_profiles p ON u.id = p.user_id
+             LEFT JOIN sms_user_units uu ON u.id = uu.user_id AND uu.is_current_occupant = 1
+             WHERE u.id = :uid AND u.society_id = :sid
+             LIMIT 1"
+        );
+        $uInfoStmt->execute([':uid' => $userId, ':sid' => $societyId]);
+        $uInfo = $uInfoStmt->fetch() ?: [];
+
         $rcpt = 'RCPT-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
         $order = createRazorpayOrder($creds, $amount, $rcpt, [
             'scope' => 'society',
@@ -103,6 +118,13 @@ try {
             'resident_id' => (string)$userId,
             'invoice_id' => (string)($invoiceId ?? 0),
         ]);
+        $order['society_name'] = (string)($uInfo['society_name'] ?? 'SecureGate Society');
+        $order['unit_number'] = (string)($uInfo['unit_number'] ?? '');
+        $order['prefill'] = [
+            'name' => (string)($uInfo['full_name'] ?? ''),
+            'email' => (string)($uInfo['email'] ?? ''),
+            'contact' => (string)($uInfo['phone_number'] ?? ''),
+        ];
 
         jsonSuccess($order);
     } elseif ($action === 'verify_payment') {
@@ -217,6 +239,12 @@ try {
         ]);
         $payId = (int)$conn->lastInsertId();
         $conn->commit();
+        logAudit($conn, $societyId, $userId, 'RAZORPAY_PAYMENT_SUCCESS', 'payment', $payId, [
+            'invoice_id' => $invoiceId,
+            'amount' => $amount,
+            'order_id' => $orderId,
+            'payment_id' => $paymentId,
+        ]);
 
         dispatchNotification($conn, [
             'society_id' => $societyId,
@@ -234,6 +262,68 @@ try {
             'receipt_number' => $rcpt,
             'payment_id' => $payId,
         ], 201);
+    } elseif ($action === 'record_failure') {
+        if ($scope !== 'society') {
+            jsonError('Failure logging is supported for society payments.', 400);
+        }
+        $invoiceId = !empty($data['invoice_id']) ? (int)$data['invoice_id'] : null;
+        $amount = max(0.0, (float)($data['amount'] ?? 0));
+        $orderId = trim((string)($data['razorpay_order_id'] ?? ''));
+        $paymentId = trim((string)($data['razorpay_payment_id'] ?? ''));
+        $errCode = trim((string)($data['error_code'] ?? 'PAYMENT_FAILED'));
+        $errDesc = trim((string)($data['error_description'] ?? 'Payment failed at gateway'));
+        $errReason = trim((string)($data['error_reason'] ?? ''));
+        $txId = $paymentId !== '' ? $paymentId : ($orderId !== '' ? $orderId : ('FAIL-' . time()));
+
+        $conn->beginTransaction();
+        $dupStmt = $conn->prepare("SELECT id FROM sms_payments WHERE society_id = :sid AND transaction_id = :tx AND status = 'Failed' LIMIT 1 FOR UPDATE");
+        $dupStmt->execute([':sid' => $societyId, ':tx' => $txId]);
+        if ($dupStmt->fetch()) {
+            $conn->rollBack();
+            jsonSuccess(['message' => 'Failed payment attempt already recorded.']);
+        }
+
+        if ($invoiceId !== null) {
+            $iChk = $conn->prepare("SELECT id FROM sms_invoices WHERE id = :id AND resident_id = :uid AND society_id = :sid LIMIT 1 FOR UPDATE");
+            $iChk->execute([':id' => $invoiceId, ':uid' => $userId, ':sid' => $societyId]);
+            if (!$iChk->fetch()) {
+                $invoiceId = null;
+            }
+        }
+
+        $uStmt = $conn->prepare("SELECT unit_number FROM sms_user_units WHERE user_id = :uid AND society_id = :sid AND is_current_occupant = 1 LIMIT 1");
+        $uStmt->execute([':uid' => $userId, ':sid' => $societyId]);
+        $unitNum = (string)($uStmt->fetchColumn() ?: 'N/A');
+        $failRef = 'FAIL-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
+        $noteStr = mb_substr("Failed [{$errCode}" . ($errReason !== '' ? "/{$errReason}" : '') . "]: {$errDesc}", 0, 250);
+
+        $conn->prepare(
+            "INSERT INTO sms_payments (society_id, invoice_id, resident_id, unit_number, amount, payment_method, transaction_id, receipt_number, is_advance, status, notes, payment_date)
+             VALUES (:sid, :iid, :uid, :unit, :amt, 'Gateway', :tx, :rcpt, :adv, 'Failed', :notes, NOW())"
+        )->execute([
+            ':sid' => $societyId,
+            ':iid' => $invoiceId,
+            ':uid' => $userId,
+            ':unit' => $unitNum,
+            ':amt' => $amount,
+            ':tx' => $txId,
+            ':rcpt' => $failRef,
+            ':adv' => ($invoiceId === null) ? 1 : 0,
+            ':notes' => $noteStr,
+        ]);
+        $failId = (int)$conn->lastInsertId();
+        $conn->commit();
+
+        logAudit($conn, $societyId, $userId, 'RAZORPAY_PAYMENT_FAILED', 'payment', $failId, [
+            'invoice_id' => $invoiceId,
+            'amount' => $amount,
+            'order_id' => $orderId,
+            'payment_id' => $paymentId,
+            'code' => $errCode,
+            'reason' => $errReason,
+        ]);
+
+        jsonSuccess(['message' => 'Failed payment attempt recorded.', 'payment_id' => $failId]);
     } else {
         jsonError('Unknown checkout action.', 400);
     }

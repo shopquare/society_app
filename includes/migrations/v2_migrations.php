@@ -1286,6 +1286,10 @@ function migratePhase9Saas(PDO $conn): void {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ");
 
+    if (v2TableExists($conn, 'sms_payments')) {
+        v2SafeAlter($conn, "ALTER TABLE sms_payments MODIFY COLUMN status ENUM('Pending','Completed','Refunded','Reconciled','Failed') NOT NULL DEFAULT 'Completed'");
+    }
+
     if (v2ShouldSeedDemo()) {
         v2ExecStatements($conn, "
             INSERT IGNORE INTO sms_subscription_plans (id, plan_slug, plan_name, monthly_price, annual_price, max_flats, max_guards, max_gates, features_json) VALUES

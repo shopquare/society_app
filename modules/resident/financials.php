@@ -384,12 +384,14 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                         const st = p.status || 'Completed';
                         const badge = st === 'Pending'
                             ? '<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">Pending Verify</span>'
-                            : (st === 'Refunded'
-                                ? '<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-semibold">Rejected / Refunded</span>'
-                                : '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">Verified</span>');
+                            : (st === 'Failed'
+                                ? '<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-semibold">Failed</span>'
+                                : (st === 'Refunded'
+                                    ? '<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-semibold">Rejected / Refunded</span>'
+                                    : '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">Verified</span>'));
                         const pdfLink = (st === 'Reconciled' || st === 'Completed')
                             ? `<a target="_blank" href="${appPath('/api/resident_payments.php?action=receipt_pdf&payment_id=' + p.id)}" class="px-3 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-200">⬇ PDF Receipt</a>`
-                            : `<span class="text-[11px] text-slate-400">Ref: ${escapeHtml(p.transaction_id || '')}</span>`;
+                            : `<span class="text-[11px] text-slate-400">${escapeHtml(p.notes || ('Ref: ' + (p.transaction_id || '')))}</span>`;
                         return `
                         <tr class="hover:bg-slate-50">
                             <td class="px-5 py-3 font-mono text-xs font-bold text-slate-800">${escapeHtml(p.receipt_number)}</td>
@@ -427,9 +429,18 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                         key: od.key_id,
                         amount: od.amount_paise,
                         currency: od.currency || 'INR',
-                        name: 'SecureGate Society',
+                        name: od.society_name || 'SecureGate Society',
                         description: invoiceId ? `Maintenance Invoice #${invoiceId}` : 'Maintenance Advance Payment',
                         order_id: od.order_id,
+                        prefill: {
+                            name: (od.prefill && od.prefill.name) || '',
+                            email: (od.prefill && od.prefill.email) || '',
+                            contact: (od.prefill && od.prefill.contact) || ''
+                        },
+                        notes: {
+                            unit_number: od.unit_number || '',
+                            invoice_id: invoiceId ? String(invoiceId) : 'advance'
+                        },
                         handler: async function (resp) {
                             const verRes = await fetch(appPath('/api/razorpay_checkout.php'), {
                                 method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -452,6 +463,26 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                             }
                         }
                     });
+                    rzp.on('payment.failed', async function (resp) {
+                        const err = (resp && resp.error) || {};
+                        try {
+                            await fetch(appPath('/api/razorpay_checkout.php'), {
+                                method: 'POST', headers: {'Content-Type': 'application/json'},
+                                body: JSON.stringify({
+                                    csrf_token: csrfToken, action: 'record_failure',
+                                    invoice_id: invoiceId, amount: amt,
+                                    razorpay_order_id: (err.metadata && err.metadata.order_id) || od.order_id || '',
+                                    razorpay_payment_id: (err.metadata && err.metadata.payment_id) || '',
+                                    error_code: err.code || 'PAYMENT_FAILED',
+                                    error_reason: err.reason || '',
+                                    error_description: err.description || 'Payment failed'
+                                })
+                            });
+                        } catch (_) {}
+                        showToast(err.description || 'Payment failed. Attempt logged.', 'error');
+                        if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
+                        fetchMyInvoices();
+                    });
                     rzp.open();
                     return;
                 } catch (e) {
@@ -460,20 +491,6 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     return;
                 }
             }
-
-            const txRef = prompt(`Enter your ${method} / UTR Reference ID for society admin verification:`);
-            if (!txRef || !txRef.trim()) {
-                if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
-                return;
-            }
-            const res = await fetch(appPath('/api/resident_payments.php'), {
-                method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ csrf_token: csrfToken, invoice_id: invoiceId, amount: amt, payment_method: method, transaction_id: txRef.trim() })
-            });
-            const r = await res.json();
-            showToast(r.message || 'Submitted for verification.', res.ok ? 'success' : 'error');
-            if (res.ok) fetchMyInvoices();
-            else if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
         }
 
         async function submitResidentPayment(invoiceId, btnElement) {

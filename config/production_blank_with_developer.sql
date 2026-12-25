@@ -1192,7 +1192,7 @@ CREATE TABLE `sms_payments` (
   `receipt_number` varchar(50) NOT NULL,
   `is_advance` tinyint(1) NOT NULL DEFAULT 0,
   `is_refund` tinyint(1) NOT NULL DEFAULT 0,
-  `status` enum('Pending','Completed','Refunded','Reconciled') NOT NULL DEFAULT 'Completed',
+  `status` enum('Pending','Completed','Refunded','Reconciled','Failed') NOT NULL DEFAULT 'Completed',
   `reconciled_by` bigint(20) DEFAULT NULL,
   `reconciled_at` datetime DEFAULT NULL,
   `notes` varchar(255) DEFAULT NULL,
