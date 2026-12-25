@@ -145,7 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $status = trim((string)($postData['status'] ?? 'Active'));
 
         // Handle placements array or comma string
-        $displayLocations = 'dashboard_banner,carousel,offers_deals';
+        $displayLocations = 'dashboard_banner,below_welcome,carousel,offers_deals';
         if (isset($postData['display_locations'])) {
             if (is_array($postData['display_locations'])) {
                 $displayLocations = implode(',', array_map('trim', $postData['display_locations']));

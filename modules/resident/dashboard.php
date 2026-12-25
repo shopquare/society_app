@@ -560,6 +560,13 @@ try {
             </div>
         </div>
 
+        <!-- Below-Welcome Auto-Scrolling Banner Carousel -->
+        <div id="resident-below-welcome-section" class="hidden mb-6">
+            <div id="below-welcome-banner-track" class="flex items-stretch gap-4 overflow-x-auto pb-1 scrollbar-none">
+                <!-- Loaded dynamically -->
+            </div>
+        </div>
+
         <!-- Quick Actions (Just below Welcome) -->
         <div class="bg-white p-5 sm:p-6 rounded-xl shadow-sm border border-slate-200 mb-6">
             <h2 class="text-base font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2">Quick Actions</h2>
@@ -1869,10 +1876,12 @@ try {
                     const adPayload = json.data || json;
                     const carouselAds = adPayload.carousel || [];
                     const banners = adPayload.banners || adPayload.ads || [];
+                    const belowWelcomeAds = adPayload.below_welcome || [];
                     allResidentOffers = adPayload.offers || adPayload.ads || [];
 
-                    // 1. Render Carousel
+                    // 1. Render Carousel & Below-Welcome Banner Carousel
                     renderCompanyCarousel(carouselAds);
+                    renderBelowWelcomeBannerCarousel(belowWelcomeAds);
 
                     // 2. Render Hero Banner
                     if (banners.length > 0) {
@@ -1911,6 +1920,81 @@ try {
             }
         }
 
+        function startHorizontalAutoScroll(track, cardsHtml, rafKey, speedPxPerFrame = 0.45) {
+            if (!track) return;
+            window._adCarouselRafs = window._adCarouselRafs || {};
+            if (window._adCarouselRafs[rafKey]) {
+                cancelAnimationFrame(window._adCarouselRafs[rafKey]);
+                window._adCarouselRafs[rafKey] = null;
+            }
+            if (track.scrollWidth <= track.clientWidth + 4) return;
+
+            track.innerHTML = cardsHtml + cardsHtml;
+            let carry = 0;
+            if (!track.dataset.autoScrollBound) {
+                track.dataset.autoScrollBound = '1';
+                track.addEventListener('mouseenter', () => { track.dataset.paused = '1'; });
+                track.addEventListener('mouseleave', () => { track.dataset.paused = '0'; });
+                track.addEventListener('touchstart', () => { track.dataset.paused = '1'; }, { passive: true });
+                track.addEventListener('touchend', () => { setTimeout(() => { track.dataset.paused = '0'; }, 1200); }, { passive: true });
+            }
+            const step = () => {
+                if (track.dataset.paused !== '1') {
+                    carry += speedPxPerFrame;
+                    if (carry >= 1) {
+                        const delta = Math.floor(carry);
+                        carry -= delta;
+                        track.scrollLeft += delta;
+                        const half = track.scrollWidth / 2;
+                        if (half > 0 && track.scrollLeft >= half) {
+                            track.scrollLeft -= half;
+                        }
+                    }
+                }
+                window._adCarouselRafs[rafKey] = requestAnimationFrame(step);
+            };
+            window._adCarouselRafs[rafKey] = requestAnimationFrame(step);
+        }
+
+        function renderBelowWelcomeBannerCarousel(items) {
+            const container = document.getElementById('resident-below-welcome-section');
+            const track = document.getElementById('below-welcome-banner-track');
+            if (!container || !track) return;
+            if (!items || items.length === 0) {
+                container.classList.add('hidden');
+                return;
+            }
+
+            const cardsHtml = items.map(ad => {
+                const badge = ad.offer_badge
+                    ? `<span class="bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.2 rounded-full uppercase">${escapeHtml(ad.offer_badge)}</span>`
+                    : '';
+                const company = escapeHtml(ad.company_name || ad.advertiser_name || 'Community Sponsor');
+                const headline = escapeHtml(ad.headline || ad.title || (company + ' Deals'));
+                const cta = escapeHtml(ad.cta_text || 'Learn More');
+                return `
+                    <div onclick="recordAdClickAndOpen(${Number(ad.id)}, '${escapeHtml(ad.target_url || '#')}', 'below_welcome')" class="min-w-[300px] sm:min-w-[440px] max-w-[520px] shrink-0 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-4 text-white border border-indigo-500/30 shadow-md flex items-center justify-between gap-4 cursor-pointer hover:border-indigo-400 transition">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="text-2xl shrink-0">📢</span>
+                            <div class="min-w-0">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-300 flex items-center gap-2">
+                                    <span class="truncate">${company}</span>
+                                    ${badge}
+                                </div>
+                                <div class="font-bold text-white text-sm truncate">${headline}</div>
+                            </div>
+                        </div>
+                        <span class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-lg shadow shrink-0">${cta} →</span>
+                    </div>
+                `;
+            }).join('');
+
+            track.innerHTML = cardsHtml;
+            container.classList.remove('hidden');
+            items.forEach(it => recordAdImpression(it.id, 'below_welcome'));
+            startHorizontalAutoScroll(track, cardsHtml, 'below_welcome', 0.45);
+        }
+
         function renderCompanyCarousel(items) {
             const container = document.getElementById('company-carousel-section');
             const track = document.getElementById('company-carousel-track');
@@ -1946,41 +2030,7 @@ try {
 
             // Record impressions for carousel items
             items.forEach(it => recordAdImpression(it.id, 'carousel'));
-
-            // Slow, seamless right-to-left auto-scroll
-            if (window._brandCarouselRaf) {
-                cancelAnimationFrame(window._brandCarouselRaf);
-                window._brandCarouselRaf = null;
-            }
-            if (track.scrollWidth > track.clientWidth + 4) {
-                track.innerHTML = cardsHtml + cardsHtml;
-                let paused = false;
-                let carry = 0;
-                const speedPxPerFrame = 0.45;
-                if (!track.dataset.autoScrollBound) {
-                    track.dataset.autoScrollBound = '1';
-                    track.addEventListener('mouseenter', () => { track.dataset.paused = '1'; });
-                    track.addEventListener('mouseleave', () => { track.dataset.paused = '0'; });
-                    track.addEventListener('touchstart', () => { track.dataset.paused = '1'; }, { passive: true });
-                    track.addEventListener('touchend', () => { setTimeout(() => { track.dataset.paused = '0'; }, 1200); }, { passive: true });
-                }
-                const step = () => {
-                    if (track.dataset.paused !== '1') {
-                        carry += speedPxPerFrame;
-                        if (carry >= 1) {
-                            const delta = Math.floor(carry);
-                            carry -= delta;
-                            track.scrollLeft += delta;
-                            const half = track.scrollWidth / 2;
-                            if (half > 0 && track.scrollLeft >= half) {
-                                track.scrollLeft -= half;
-                            }
-                        }
-                    }
-                    window._brandCarouselRaf = requestAnimationFrame(step);
-                };
-                window._brandCarouselRaf = requestAnimationFrame(step);
-            }
+            startHorizontalAutoScroll(track, cardsHtml, 'brand_carousel', 0.45);
         }
 
         function openOffersModal() {

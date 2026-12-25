@@ -127,6 +127,7 @@ $activeTab = 'advertisements';
             <div class="flex items-center gap-2 text-xs text-slate-500">
                 <span>Placements:</span>
                 <span class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 px-2 py-1 rounded text-[11px] font-medium">Hero Banner</span>
+                <span class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 px-2 py-1 rounded text-[11px] font-medium">Below Welcome Carousel</span>
                 <span class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 px-2 py-1 rounded text-[11px] font-medium">Carousel</span>
                 <span class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 px-2 py-1 rounded text-[11px] font-medium">Offers & Deals</span>
             </div>
@@ -258,6 +259,10 @@ $activeTab = 'advertisements';
                                 <label class="flex items-center gap-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs cursor-pointer hover:bg-slate-100">
                                     <input type="checkbox" name="display_locations[]" value="dashboard_banner" checked class="rounded text-brand-900 focus:ring-brand-900">
                                     <span class="font-medium">Top Banner</span>
+                                </label>
+                                <label class="flex items-center gap-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs cursor-pointer hover:bg-slate-100">
+                                    <input type="checkbox" name="display_locations[]" value="below_welcome" checked class="rounded text-brand-900 focus:ring-brand-900">
+                                    <span class="font-medium">Below Welcome Carousel</span>
                                 </label>
                                 <label class="flex items-center gap-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs cursor-pointer hover:bg-slate-100">
                                     <input type="checkbox" name="display_locations[]" value="carousel" checked class="rounded text-brand-900 focus:ring-brand-900">

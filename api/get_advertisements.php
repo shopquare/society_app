@@ -18,6 +18,7 @@ foreach ($prohibitedPages as $prohibited) {
         jsonSuccess([
             'ads' => [],
             'banners' => [],
+            'below_welcome' => [],
             'carousel' => [],
             'cards' => [],
             'offers' => [],
@@ -60,6 +61,7 @@ try {
 
     $base = appBasePath();
     $banners = [];
+    $belowWelcome = [];
     $carousel = [];
     $cards = [];
     $offers = [];
@@ -82,6 +84,9 @@ try {
         }
         if (in_array('dashboard_banner', $locations, true) || in_array('resident_dashboard', $locations, true)) {
             $banners[] = $ad;
+        }
+        if (in_array('below_welcome', $locations, true) || in_array('all', $locations, true)) {
+            $belowWelcome[] = $ad;
         }
         if (in_array('dashboard_cards', $locations, true) || in_array('offers_deals', $locations, true) || in_array('marketplace', $locations, true) || in_array('community', $locations, true)) {
             $cards[] = $ad;
@@ -120,6 +125,7 @@ try {
     jsonSuccess([
         'ads' => $filteredAds,
         'banners' => $banners,
+        'below_welcome' => $belowWelcome,
         'carousel' => $carousel,
         'cards' => $cards,
         'offers' => $offers,
