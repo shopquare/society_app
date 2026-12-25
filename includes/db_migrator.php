@@ -105,7 +105,7 @@ function ensureDatabaseMigrated(PDO $conn): bool {
         return true;
     }
 
-    $schemaVersion = '2026_12_25_v2_r5';
+    $schemaVersion = '2026_12_25_v2_r6';
     try {
         if (!shouldSeedDemoData()) {
             $vStmt = $conn->prepare("SELECT version_key FROM sms_schema_versions WHERE version_key = :v LIMIT 1");
@@ -500,6 +500,10 @@ function ensureSchemaUpgrades(PDO $conn): void {
         $chkAudience = $conn->query("SHOW COLUMNS FROM sms_advertisements LIKE 'target_audience'")->fetch();
         if (!$chkAudience) {
             execSqlStatementsWithFkFallback($conn, "ALTER TABLE sms_advertisements ADD COLUMN target_audience ENUM('all', 'owners', 'tenants') DEFAULT 'all' AFTER display_locations");
+        }
+        $chkPlanTier = $conn->query("SHOW COLUMNS FROM sms_advertisements LIKE 'target_plan_tier'")->fetch();
+        if (!$chkPlanTier) {
+            execSqlStatementsWithFkFallback($conn, "ALTER TABLE sms_advertisements ADD COLUMN target_plan_tier ENUM('all', 'free', 'paid') NOT NULL DEFAULT 'all' AFTER target_audience");
         }
         $chkPriority = $conn->query("SHOW COLUMNS FROM sms_advertisements LIKE 'priority'")->fetch();
         if (!$chkPriority) {

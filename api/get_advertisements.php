@@ -30,20 +30,26 @@ foreach ($prohibitedPages as $prohibited) {
 
 try {
     $today = date('Y-m-d');
+    $subCtx = getSocietySubscriptionContext($conn, $societyId);
+    $societyPlanTier = (($subCtx['plan_slug'] ?? 'free') === 'free') ? 'free' : 'paid';
 
     // 1. Fetch valid, active company advertisements
     $query = "SELECT id, society_id, advertiser_name, company_name, company_logo_path,
                      headline, body_text, banner_image_path, target_url, contact_phone,
                      category, offer_badge, cta_text, display_locations, target_audience,
-                     priority, start_date, end_date, impressions_count, clicks_count
+                     target_plan_tier, priority, start_date, end_date, impressions_count, clicks_count
               FROM sms_advertisements
-              WHERE (society_id = :society_id OR society_id IS NULL)
+              WHERE (
+                    society_id = :society_id
+                    OR (society_id IS NULL AND (target_plan_tier = 'all' OR target_plan_tier = :plan_tier))
+                )
                 AND status IN ('Active', 'Approved')
                 AND start_date <= :today1
                 AND end_date >= :today2";
 
     $params = [
         ':society_id' => $societyId,
+        ':plan_tier' => $societyPlanTier,
         ':today1' => $today,
         ':today2' => $today
     ];
@@ -107,7 +113,6 @@ try {
 
     // 2. Fetch Platform AdSense config (ONLY shown to Free Plan societies)
     $adsense = null;
-    $subCtx = getSocietySubscriptionContext($conn, $societyId);
     if (($subCtx['plan_slug'] ?? '') === 'free') {
         $settings = $conn->query(
             "SELECT ads_enabled AS adsense_enabled, adsense_publisher_id, adsense_slot_id

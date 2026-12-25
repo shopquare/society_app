@@ -127,7 +127,9 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
                 <?php if ($isPlatformAdmin): ?>
                 <select id="ad-society-filter" aria-label="Filter by society" onchange="loadAdsList()" class="px-3 py-2 bg-indigo-50 border border-indigo-200 rounded-lg text-xs font-semibold text-indigo-900">
                     <option value="all">All Societies + Global</option>
-                    <option value="global">🌐 Global (All Societies)</option>
+                    <option value="global">🌐 All Global (Free + Paid)</option>
+                    <option value="global_free">🆓 All Free Plan Societies</option>
+                    <option value="global_paid">💎 All Paid Plan Societies</option>
                 </select>
                 <?php endif; ?>
             </div>
@@ -190,12 +192,22 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
                     <div class="lg:col-span-7 space-y-4">
                         <?php if ($isPlatformAdmin): ?>
                         <!-- Target Society (Developer Only) -->
-                        <div class="p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl">
-                            <label for="form-target-society" class="block text-xs font-bold text-indigo-950 mb-1">Target Society <span class="text-rose-500">*</span></label>
+                        <div class="p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label for="form-target-society" class="block text-xs font-bold text-indigo-950">Target Society <span class="text-rose-500">*</span></label>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-[10px] font-bold text-indigo-700 uppercase">Filter Plan:</span>
+                                    <select id="form-target-plan-filter" aria-label="Filter target societies by plan" onchange="renderTargetSocietyOptions()" class="px-2 py-1 bg-white border border-indigo-300 rounded-md text-[11px] font-semibold text-indigo-900 focus:ring-2 focus:border-brand-900 cursor-pointer">
+                                        <option value="all">All Plans</option>
+                                        <option value="free">🆓 Free Plan</option>
+                                        <option value="paid">💎 Paid Plans</option>
+                                    </select>
+                                </div>
+                            </div>
                             <select id="form-target-society" name="target_society_id" class="w-full px-3 py-2 bg-white border border-indigo-300 rounded-lg text-xs font-semibold text-slate-800 focus:ring-2 focus:border-brand-900">
                                 <option value="global">🌐 All Societies (Global — Shows Everywhere)</option>
                             </select>
-                            <span class="text-[10px] text-indigo-700 mt-1 block">Choose Global to display this ad across every society, or pick one specific society.</span>
+                            <span class="text-[10px] text-indigo-700 block">Filter by Free or Paid plans to target a plan tier globally or pick a specific society.</span>
                         </div>
                         <?php endif; ?>
 
@@ -459,17 +471,53 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
         }
 
         function populateSocietyDropdowns(societies) {
-            if (!IS_PLATFORM_ADMIN || societiesPopulated || !Array.isArray(societies)) return;
+            if (!IS_PLATFORM_ADMIN || !Array.isArray(societies)) return;
             allSocieties = societies;
-            const filterSel = document.getElementById('ad-society-filter');
+            if (!societiesPopulated) {
+                const filterSel = document.getElementById('ad-society-filter');
+                if (filterSel) {
+                    const optionsHtml = societies.map(s => {
+                        const tierBadge = s.plan_tier === 'free' ? 'Free' : (s.plan_name || 'Paid');
+                        const label = `${escapeHtml(s.society_name)}${s.society_code ? ' (' + escapeHtml(s.society_code) + ')' : ''} — ${escapeHtml(tierBadge)}`;
+                        return `<option value="${Number(s.id)}">🏢 ${label}</option>`;
+                    }).join('');
+                    filterSel.insertAdjacentHTML('beforeend', optionsHtml);
+                }
+                societiesPopulated = true;
+            }
+            renderTargetSocietyOptions();
+        }
+
+        function renderTargetSocietyOptions(preserveValue) {
+            if (!IS_PLATFORM_ADMIN) return;
             const formSel = document.getElementById('form-target-society');
-            const optionsHtml = societies.map(s => {
-                const label = `${escapeHtml(s.society_name)}${s.society_code ? ' (' + escapeHtml(s.society_code) + ')' : ''}`;
+            const planFilter = document.getElementById('form-target-plan-filter')?.value || 'all';
+            if (!formSel) return;
+
+            const prevVal = preserveValue !== undefined ? preserveValue : formSel.value;
+            let html = '';
+
+            if (planFilter === 'all') {
+                html += '<option value="global">🌐 All Societies (Global — Free &amp; Paid)</option>';
+                html += '<option value="global_free">🆓 All Free Plan Societies Only</option>';
+                html += '<option value="global_paid">💎 All Paid Plan Societies Only</option>';
+            } else if (planFilter === 'free') {
+                html += '<option value="global_free">🆓 All Free Plan Societies Only</option>';
+            } else if (planFilter === 'paid') {
+                html += '<option value="global_paid">💎 All Paid Plan Societies Only</option>';
+            }
+
+            const filtered = allSocieties.filter(s => planFilter === 'all' || s.plan_tier === planFilter);
+            html += filtered.map(s => {
+                const tierLabel = s.plan_tier === 'free' ? 'Free' : (s.plan_name || 'Paid');
+                const label = `${escapeHtml(s.society_name)}${s.society_code ? ' (' + escapeHtml(s.society_code) + ')' : ''} [${escapeHtml(tierLabel)}]`;
                 return `<option value="${Number(s.id)}">🏢 ${label}</option>`;
             }).join('');
-            if (filterSel) filterSel.insertAdjacentHTML('beforeend', optionsHtml);
-            if (formSel) formSel.insertAdjacentHTML('beforeend', optionsHtml);
-            societiesPopulated = true;
+
+            formSel.innerHTML = html;
+            if (prevVal && Array.from(formSel.options).some(o => o.value === prevVal)) {
+                formSel.value = prevVal;
+            }
         }
 
         async function loadAdsList() {
@@ -549,9 +597,19 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
                 const locations = (ad.display_locations || '').split(',').map(l => l.trim()).filter(Boolean);
                 const locBadges = locations.slice(0, 2).map(l => `<span class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded text-[9px] font-medium border border-slate-200">${escapeHtml(l)}</span>`).join(' ') + (locations.length > 2 ? ` <span class="text-[9px] text-slate-400">+${locations.length - 2}</span>` : '');
                 const isGlobalAd = ad.society_id === null || ad.society_id === '';
-                const targetSocBadge = isGlobalAd
-                    ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">🌐 All Societies (Global)</span>'
-                    : `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-700 border border-slate-200">🏢 ${escapeHtml(ad.society_name || ('Society #' + ad.society_id))}</span>`;
+                const planTier = ad.target_plan_tier || 'all';
+                let targetSocBadge = '';
+                if (isGlobalAd) {
+                    if (planTier === 'free') {
+                        targetSocBadge = '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">🆓 Free Plan Societies</span>';
+                    } else if (planTier === 'paid') {
+                        targetSocBadge = '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-800 border border-amber-200">💎 Paid Plan Societies</span>';
+                    } else {
+                        targetSocBadge = '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">🌐 All Societies (Global)</span>';
+                    }
+                } else {
+                    targetSocBadge = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-700 border border-slate-200">🏢 ${escapeHtml(ad.society_name || ('Society #' + ad.society_id))}</span>`;
+                }
                 const canManageRow = IS_PLATFORM_ADMIN || !isGlobalAd;
                 const safeHref = /^https?:\/\//i.test(ad.target_url || '') ? ad.target_url : '#';
 
@@ -622,8 +680,9 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
             document.getElementById('form-action').value = 'create';
             document.getElementById('form-ad-id').value = '0';
             document.getElementById('ad-campaign-form').reset();
-            const targetSocEl = document.getElementById('form-target-society');
-            if (targetSocEl) targetSocEl.value = 'global';
+            const planFilterEl = document.getElementById('form-target-plan-filter');
+            if (planFilterEl) planFilterEl.value = 'all';
+            renderTargetSocietyOptions('global');
             document.getElementById('form-cta-text').value = 'View Offer';
             document.getElementById('form-start-date').value = new Date().toISOString().split('T')[0];
             const future = new Date();
@@ -641,10 +700,17 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
             document.getElementById('form-action').value = 'update';
             document.getElementById('form-ad-id').value = ad.id;
 
-            const targetSocEl = document.getElementById('form-target-society');
-            if (targetSocEl) {
-                targetSocEl.value = (ad.society_id !== null && ad.society_id !== '') ? String(ad.society_id) : 'global';
+            const planFilterEl = document.getElementById('form-target-plan-filter');
+            if (planFilterEl) planFilterEl.value = 'all';
+            let targetVal = 'global';
+            if (ad.society_id !== null && ad.society_id !== '') {
+                targetVal = String(ad.society_id);
+            } else if (ad.target_plan_tier === 'free') {
+                targetVal = 'global_free';
+            } else if (ad.target_plan_tier === 'paid') {
+                targetVal = 'global_paid';
             }
+            renderTargetSocietyOptions(targetVal);
 
             document.getElementById('form-company-name').value = ad.company_name || ad.advertiser_name || '';
             document.getElementById('form-category').value = ad.category || 'Food';

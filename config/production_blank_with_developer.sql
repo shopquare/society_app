@@ -160,6 +160,7 @@ CREATE TABLE `sms_advertisements` (
   `cta_text` varchar(50) DEFAULT 'View Offer',
   `display_locations` varchar(255) DEFAULT 'resident_dashboard,marketplace',
   `target_audience` enum('all','owners','tenants') DEFAULT 'all',
+  `target_plan_tier` enum('all','free','paid') NOT NULL DEFAULT 'all',
   `priority` int(11) DEFAULT 5,
   `start_date` date NOT NULL,
   `end_date` date NOT NULL,

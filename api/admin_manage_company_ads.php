@@ -27,6 +27,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             if ($filterSociety === 'global') {
                 $whereScope = "a.society_id IS NULL";
                 $scopeParams = [];
+            } elseif ($filterSociety === 'global_free') {
+                $whereScope = "a.society_id IS NULL AND a.target_plan_tier = 'free'";
+                $scopeParams = [];
+            } elseif ($filterSociety === 'global_paid') {
+                $whereScope = "a.society_id IS NULL AND a.target_plan_tier = 'paid'";
+                $scopeParams = [];
             } elseif ($filterSociety !== '' && $filterSociety !== 'all' && ctype_digit($filterSociety) && (int)$filterSociety > 0) {
                 $whereScope = "a.society_id = :filter_society_id";
                 $scopeParams = [':filter_society_id' => (int)$filterSociety];
@@ -34,6 +40,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 $whereScope = "1=1";
                 $scopeParams = [];
             }
+        } else {
+            $subCtx = getSocietySubscriptionContext($conn, $societyId);
+            $socPlanTier = (($subCtx['plan_slug'] ?? 'free') === 'free') ? 'free' : 'paid';
+            $whereScope = "(a.society_id = :society_id OR (a.society_id IS NULL AND (a.target_plan_tier = 'all' OR a.target_plan_tier = :plan_tier)))";
+            $scopeParams = [':society_id' => $societyId, ':plan_tier' => $socPlanTier];
         }
 
         $query = "SELECT a.*,
@@ -123,7 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
         // Revenue from verified ad payments
         if ($isPlatform) {
-            if ($filterSociety !== '' && $filterSociety !== 'all' && $filterSociety !== 'global' && ctype_digit($filterSociety) && (int)$filterSociety > 0) {
+            if ($filterSociety !== '' && $filterSociety !== 'all' && !in_array($filterSociety, ['global', 'global_free', 'global_paid'], true) && ctype_digit($filterSociety) && (int)$filterSociety > 0) {
                 $revStmt = $conn->prepare("SELECT COALESCE(SUM(amount), 0) AS total_rev FROM sms_advertisement_payments WHERE society_id = :sid AND payment_status = 'Approved'");
                 $revStmt->execute([':sid' => (int)$filterSociety]);
             } else {
@@ -141,7 +152,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
         $societies = [];
         if ($isPlatform) {
-            $socStmt = $conn->query("SELECT id, society_name, society_code FROM sms_societies ORDER BY society_name ASC");
+            $socStmt = $conn->query(
+                "SELECT s.id, s.society_name, s.society_code,
+                        COALESCE(p.plan_slug, 'free') AS plan_slug,
+                        COALESCE(p.plan_name, 'Free Community') AS plan_name,
+                        CASE WHEN COALESCE(p.plan_slug, 'free') = 'free' THEN 'free' ELSE 'paid' END AS plan_tier
+                 FROM sms_societies s
+                 LEFT JOIN sms_society_subscriptions sub ON sub.society_id = s.id
+                 LEFT JOIN sms_subscription_plans p ON p.id = sub.plan_id
+                 ORDER BY s.society_name ASC"
+            );
             $societies = $socStmt->fetchAll();
         }
 
@@ -209,14 +229,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             jsonError('Campaign End Date cannot be earlier than Start Date.', 400);
         }
 
-        // Target society resolution: Platform Super Admin can target Global (NULL) or any society
+        // Target society resolution: Platform Super Admin can target Global (all/free/paid) or any society
         $targetSocietyId = $societyId;
+        $targetPlanTier = 'all';
         if ($isPlatform) {
             $rawTargetSoc = trim((string)($postData['target_society_id'] ?? 'global'));
-            if ($rawTargetSoc === '' || $rawTargetSoc === '0' || $rawTargetSoc === 'global') {
+            if ($rawTargetSoc === 'global_free') {
                 $targetSocietyId = null;
+                $targetPlanTier = 'free';
+            } elseif ($rawTargetSoc === 'global_paid') {
+                $targetSocietyId = null;
+                $targetPlanTier = 'paid';
+            } elseif ($rawTargetSoc === '' || $rawTargetSoc === '0' || $rawTargetSoc === 'global') {
+                $targetSocietyId = null;
+                $targetPlanTier = 'all';
             } elseif (ctype_digit($rawTargetSoc) && (int)$rawTargetSoc > 0) {
                 $targetSocietyId = (int)$rawTargetSoc;
+                $targetPlanTier = 'all';
                 $socChk = $conn->prepare("SELECT id FROM sms_societies WHERE id = :id LIMIT 1");
                 $socChk->execute([':id' => $targetSocietyId]);
                 if (!$socChk->fetch()) {
@@ -312,12 +341,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 "INSERT INTO sms_advertisements (
                     society_id, advertiser_name, company_name, company_logo_path, user_id, ad_type,
                     headline, body_text, banner_image_path, target_url, contact_phone, category,
-                    offer_badge, cta_text, display_locations, target_audience, priority,
+                    offer_badge, cta_text, display_locations, target_audience, target_plan_tier, priority,
                     start_date, end_date, status
                 ) VALUES (
                     :society_id, :adv_name, :comp_name, :logo, :uid, 'Company_Sponsored',
                     :headline, :body_text, :banner, :url, :phone, :category,
-                    :badge, :cta, :locations, :audience, :priority,
+                    :badge, :cta, :locations, :audience, :plan_tier, :priority,
                     :start_date, :end_date, :status
                 )"
             );
@@ -337,6 +366,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':cta' => $ctaText,
                 ':locations' => $displayLocations,
                 ':audience' => $targetAudience,
+                ':plan_tier' => $targetPlanTier,
                 ':priority' => $priority,
                 ':start_date' => $startDate,
                 ':end_date' => $endDate,
@@ -378,6 +408,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $upSql = $isPlatform
                 ? "UPDATE sms_advertisements SET
                     society_id = :target_sid,
+                    target_plan_tier = :plan_tier,
                     advertiser_name = :adv_name,
                     company_name = :comp_name,
                     company_logo_path = :logo,
@@ -438,6 +469,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ];
             if ($isPlatform) {
                 $upParams[':target_sid'] = $targetSocietyId;
+                $upParams[':plan_tier'] = $targetPlanTier;
             } else {
                 $upParams[':sid'] = $societyId;
             }
