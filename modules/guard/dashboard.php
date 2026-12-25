@@ -79,6 +79,9 @@ try {
                 <a href="<?php echo $base; ?>/download" class="text-xs font-bold text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors hidden sm:flex items-center gap-1" title="Download Mobile App">
                     <span>📱</span> App
                 </a>
+                <a href="<?php echo $base; ?>/guard/profile" class="text-xs font-bold text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors flex items-center gap-1" title="My Profile & Password">
+                    <span>👤</span> <span class="hidden sm:inline">Profile</span>
+                </a>
                 <?php require_once __DIR__ . '/../../includes/notification_widget.php'; ?>
                 <div class="text-right hidden sm:block leading-tight">
                     <div class="text-sm font-medium text-white"><?php echo htmlspecialchars($_SESSION['first_name'] ?? 'Guard', ENT_QUOTES, 'UTF-8'); ?></div>
