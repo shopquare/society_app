@@ -156,7 +156,7 @@ try {
              VALUES (:sid, :tt, :cat, 'Resident_Private', :oid, :un, :fp, :mt, :fs, :ub)"
         );
         foreach ($tenantDocs as $td) {
-            $saved = saveBase64Upload($td['b64'], 'private_docs', $allowedMimes, 10485760);
+            $saved = saveBase64Upload($td['b64'], 'tenant_kyc', $allowedMimes, 10485760, true);
             $docIns->execute([
                 ':sid' => $societyId,
                 ':tt' => $td['title'],
@@ -228,6 +228,25 @@ try {
     }
 
     jsonSuccess(['message' => 'Registration successful. Waiting for committee approval.'], 201);
+} catch (InvalidArgumentException $e) {
+    if ($conn->inTransaction()) {
+        $conn->rollBack();
+    }
+    jsonError($e->getMessage(), 400);
+} catch (RuntimeException $e) {
+    if ($conn->inTransaction()) {
+        $conn->rollBack();
+    }
+    error_log('Register runtime error: ' . $e->getMessage());
+    jsonError($e->getMessage(), 500);
+} catch (PDOException $e) {
+    if ($conn->inTransaction()) {
+        $conn->rollBack();
+    }
+    if ((string)$e->getCode() === '23000') {
+        jsonError('An account with this email or phone number already exists.', 409);
+    }
+    logAndFail($e, 'Database error while completing registration.');
 } catch (Throwable $e) {
     if ($conn->inTransaction()) {
         $conn->rollBack();
