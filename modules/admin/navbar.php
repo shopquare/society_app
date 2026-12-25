@@ -125,6 +125,9 @@ $navGroups = [
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <button type="button" onclick="this.querySelector('svg').classList.add('animate-spin'); window.location.reload();" aria-label="Refresh page" title="Refresh" class="p-2 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                </button>
                 <?php require_once __DIR__ . '/../../includes/notification_widget.php'; ?>
                 <a href="<?php echo $navBase; ?>/admin/profile" title="My Profile & Password" class="text-right hidden sm:block leading-tight px-2 py-1 rounded-lg hover:bg-white/10 transition-colors">
                     <div class="text-sm font-medium text-white truncate max-w-[140px]"><?php echo htmlspecialchars($firstName, ENT_QUOTES, 'UTF-8'); ?></div>

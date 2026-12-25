@@ -74,6 +74,9 @@ try {
                 <span class="font-serif text-base sm:text-xl font-semibold text-white tracking-wide truncate">Gatekeeper Terminal</span>
             </div>
             <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <button type="button" onclick="this.querySelector('svg').classList.add('animate-spin'); window.location.reload();" aria-label="Refresh page" title="Refresh" class="p-2 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                </button>
                 <button type="button" onclick="testDecisionPopup('approved')" class="text-xs font-bold text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors hidden sm:flex items-center gap-1 cursor-pointer" title="Test Resident Decision Popup">
                     <span>🔔</span> Test Alert
                 </button>
