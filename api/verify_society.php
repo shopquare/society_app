@@ -22,12 +22,23 @@ try {
     $society = $stmt->fetch();
 
     if ($society) {
+        $sid = (int)$society['id'];
+        $bStmt = $conn->prepare('SELECT id, building_name, building_code FROM sms_buildings WHERE society_id = :sid AND is_active = 1 ORDER BY building_name ASC, id ASC');
+        $bStmt->execute([':sid' => $sid]);
+        $buildings = $bStmt->fetchAll();
+
+        $uStmt = $conn->prepare('SELECT id, building_id, unit_number, flat_type FROM sms_units WHERE society_id = :sid ORDER BY unit_number ASC');
+        $uStmt->execute([':sid' => $sid]);
+        $units = $uStmt->fetchAll();
+
         jsonSuccess([
             'message' => 'Society verified successfully.',
             'data' => [
-                'society_id' => (int)$society['id'],
+                'society_id' => $sid,
                 'society_name' => $society['society_name'],
                 'city' => $society['city'],
+                'buildings' => $buildings,
+                'units' => $units,
             ],
         ]);
     }

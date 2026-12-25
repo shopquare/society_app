@@ -108,18 +108,20 @@ try {
         ':phone_number' => $phone,
     ]);
 
-    $formattedUnit = $block . '-' . $unitNumber;
+    $formattedUnit = (stripos($unitNumber, $block . '-') === 0) ? $unitNumber : ($block . '-' . $unitNumber);
 
     // Validate against official flat registry when the society has configured sms_units (R2-BUG-011)
     $unitCfgCount = $conn->prepare('SELECT COUNT(*) FROM sms_units WHERE society_id = :sid');
     $unitCfgCount->execute([':sid' => $societyId]);
     if ((int)$unitCfgCount->fetchColumn() > 0) {
-        $uRegStmt = $conn->prepare('SELECT id FROM sms_units WHERE society_id = :sid AND (unit_number = :u1 OR unit_number = :u2) LIMIT 1');
+        $uRegStmt = $conn->prepare('SELECT unit_number FROM sms_units WHERE society_id = :sid AND (unit_number = :u1 OR unit_number = :u2) LIMIT 1');
         $uRegStmt->execute([':sid' => $societyId, ':u1' => $formattedUnit, ':u2' => $unitNumber]);
-        if (!$uRegStmt->fetch()) {
+        $matchedUnit = $uRegStmt->fetchColumn();
+        if (!$matchedUnit) {
             $conn->rollBack();
             jsonError("Flat / Unit '{$formattedUnit}' is not registered in this society's unit registry.", 400);
         }
+        $formattedUnit = (string)$matchedUnit;
     }
 
     $stmtUnit = $conn->prepare(

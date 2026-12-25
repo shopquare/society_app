@@ -129,16 +129,15 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
                         <div class="space-y-1.5">
                             <label for="block" class="block text-sm font-medium text-slate-700">Block / Building *</label>
-                            <select id="block" class="w-full px-4 py-2.5 bg-white rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:border-brand-900">
-                                <option value="">Select Block</option>
-                                <option value="A">Block A</option>
-                                <option value="B">Block B</option>
-                                <option value="C">Block C</option>
+                            <select id="block" onchange="onBlockChange()" class="w-full px-4 py-2.5 bg-white rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:border-brand-900">
+                                <option value="">Verify Society Code First</option>
                             </select>
                         </div>
                         <div class="space-y-1.5">
                             <label for="unit_number" class="block text-sm font-medium text-slate-700">Unit Number *</label>
-                            <input type="text" id="unit_number" class="w-full px-4 py-2.5 bg-white rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:border-brand-900" placeholder="e.g. 405">
+                            <select id="unit_number" class="w-full px-4 py-2.5 bg-white rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:border-brand-900">
+                                <option value="">Select Block First</option>
+                            </select>
                         </div>
                     </div>
 
@@ -169,6 +168,43 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         const totalSteps = 3;
         let isSocietyVerified = false;
         let verifiedSocietyId = null;
+        let verifiedBuildings = [];
+        let verifiedUnits = [];
+
+        function populateSocietyBuildingsAndUnits() {
+            const blockEl = document.getElementById('block');
+            const unitEl = document.getElementById('unit_number');
+            if (!blockEl || !unitEl) return;
+
+            if (verifiedBuildings.length === 0) {
+                blockEl.innerHTML = '<option value="">No buildings added by admin yet</option>';
+                unitEl.innerHTML = '<option value="">No units available</option>';
+                return;
+            }
+
+            blockEl.innerHTML = '<option value="">Select Block / Building</option>' +
+                verifiedBuildings.map(b => `<option value="${escapeHtml(b.building_code)}" data-bid="${Number(b.id)}">${escapeHtml(b.building_name)} (${escapeHtml(b.building_code)})</option>`).join('');
+            unitEl.innerHTML = '<option value="">Select Block First</option>';
+        }
+
+        function onBlockChange() {
+            const blockEl = document.getElementById('block');
+            const unitEl = document.getElementById('unit_number');
+            if (!blockEl || !unitEl) return;
+            const opt = blockEl.options[blockEl.selectedIndex];
+            const bid = opt ? Number(opt.getAttribute('data-bid') || 0) : 0;
+            if (!bid) {
+                unitEl.innerHTML = '<option value="">Select Block First</option>';
+                return;
+            }
+            const matching = verifiedUnits.filter(u => Number(u.building_id) === bid);
+            if (matching.length === 0) {
+                unitEl.innerHTML = '<option value="">No units added in this block yet</option>';
+                return;
+            }
+            unitEl.innerHTML = '<option value="">Select Unit Number</option>' +
+                matching.map(u => `<option value="${escapeHtml(u.unit_number)}">${escapeHtml(u.unit_number)}${u.flat_type ? ' (' + escapeHtml(u.flat_type) + ')' : ''}</option>`).join('');
+        }
 
         async function verifySocietyCode() {
             const codeInput = document.getElementById('society_code');
@@ -196,6 +232,9 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 if (response.ok && result.status === 'success') {
                     isSocietyVerified = true;
                     verifiedSocietyId = result.data.society_id;
+                    verifiedBuildings = result.data.buildings || [];
+                    verifiedUnits = result.data.units || [];
+                    populateSocietyBuildingsAndUnits();
 
                     resultElement.innerHTML = `<span class="text-emerald-600 font-semibold">Verified: ${escapeHtml(result.data.society_name)}, ${escapeHtml(result.data.city)}</span>`;
                     resultElement.classList.remove('hidden');
