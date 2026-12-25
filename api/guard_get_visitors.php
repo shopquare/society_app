@@ -33,17 +33,16 @@ try {
         $params = array_merge($params, $filterGateIds);
     }
 
-    // Sargable IST date range query enables B-tree index usage on (society_id, entry_time)
+    // Sargable IST date range query + any still-active ('Entered' / 'Pending') visitors from earlier days
     $query = "SELECT v.id, v.gate_id, g.gate_name, v.visitor_name, v.visitor_tag, v.phone_number, v.vehicle_number, v.purpose, v.photo_path, v.status, v.entry_time, v.exit_time,
                      p.first_name, p.last_name, uu.unit_number
               FROM sms_visitors v
               INNER JOIN sms_users u ON v.resident_id = u.id
-              INNER JOIN sms_user_profiles p ON u.id = p.user_id
+              LEFT JOIN sms_user_profiles p ON u.id = p.user_id
               LEFT JOIN sms_user_units uu ON u.id = uu.user_id AND uu.is_current_occupant = 1
               LEFT JOIN sms_gates g ON v.gate_id = g.id
               WHERE v.society_id = ?
-                AND v.entry_time >= ?
-                AND v.entry_time <= ?
+                AND ((v.entry_time >= ? AND v.entry_time <= ?) OR v.status IN ('Entered', 'Pending'))
                 {$gateClause}
               ORDER BY v.entry_time DESC";
 
