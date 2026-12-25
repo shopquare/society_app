@@ -2,6 +2,7 @@
 // /society_app/api/register.php
 
 require_once __DIR__ . '/../includes/api_bootstrap.php';
+require_once __DIR__ . '/../includes/channels/EmailProvider.php';
 
 initApi(['POST']);
 
@@ -134,6 +135,60 @@ try {
     ]);
 
     $conn->commit();
+
+    $socStmt = $conn->prepare('SELECT society_name, society_code FROM sms_societies WHERE id = :sid LIMIT 1');
+    $socStmt->execute([':sid' => $societyId]);
+    $socRow = $socStmt->fetch() ?: ['society_name' => 'Your Society', 'society_code' => ''];
+    $fullName = trim("{$firstName} {$lastName}");
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+    $host = $_SERVER['HTTP_HOST'] ?? 'society.nexaquare.com';
+    $adminUrl = $scheme . $host . appBasePath() . '/admin/dashboard';
+
+    $userHtml = buildSecureGateEmailHtml(
+        'SecureGate',
+        'Registration Request Received',
+        "Dear {$fullName},",
+        'Your registration request has been submitted and is pending review by your Society Committee.',
+        [
+            'Society' => $socRow['society_name'],
+            'Flat / Unit' => $formattedUnit,
+            'Occupancy' => ucfirst($occupancyType),
+            'Login Email' => $email,
+            'Status' => 'Pending Committee Approval',
+        ],
+        '',
+        '',
+        'You will receive an email as soon as your Society Admin approves your account.'
+    );
+    sendEmailMessage($email, $fullName, "Registration Pending Approval — {$socRow['society_name']}", $userHtml, true, 'onboarding');
+
+    $admStmt = $conn->prepare(
+        "SELECT u.email, TRIM(CONCAT(COALESCE(p.first_name, ''), ' ', COALESCE(p.last_name, ''))) AS admin_name
+         FROM sms_users u
+         LEFT JOIN sms_user_profiles p ON u.id = p.user_id
+         WHERE u.society_id = :sid AND u.role_id = 1 AND COALESCE(u.is_platform_admin, 0) = 0 AND u.status = 'active'"
+    );
+    $admStmt->execute([':sid' => $societyId]);
+    $adminHtml = buildSecureGateEmailHtml(
+        'SecureGate Admin Alert',
+        $socRow['society_name'],
+        'New Resident Access Request',
+        'A resident has requested access to your society and is waiting for committee approval.',
+        [
+            'Applicant' => $fullName,
+            'Email' => $email,
+            'Phone' => $phone,
+            'Flat / Unit' => $formattedUnit,
+            'Occupancy' => ucfirst($occupancyType),
+        ],
+        'Review & Approve in Admin Portal →',
+        $adminUrl
+    );
+    foreach ($admStmt->fetchAll() as $adm) {
+        if (!empty($adm['email'])) {
+            sendEmailMessage((string)$adm['email'], (string)($adm['admin_name'] ?: 'Society Admin'), "[SecureGate] New Access Request — {$fullName} ({$formattedUnit})", $adminHtml, true, 'onboarding');
+        }
+    }
 
     jsonSuccess(['message' => 'Registration successful. Waiting for committee approval.'], 201);
 } catch (Throwable $e) {

@@ -3,6 +3,7 @@
 
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/saas_guard.php';
+require_once __DIR__ . '/../includes/channels/EmailProvider.php';
 
 initApi(['POST']);
 requireApiPermission('guards.manage');
@@ -75,6 +76,31 @@ try {
     ]);
 
     $conn->commit();
+
+    $socStmt = $conn->prepare('SELECT society_name FROM sms_societies WHERE id = :sid LIMIT 1');
+    $socStmt->execute([':sid' => (int)$_SESSION['society_id']]);
+    $societyName = (string)($socStmt->fetchColumn() ?: 'Your Society');
+    $guardName = trim("{$firstName} {$lastName}");
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+    $host = $_SERVER['HTTP_HOST'] ?? 'society.nexaquare.com';
+    $loginUrl = $scheme . $host . appBasePath() . '/login';
+
+    $guardHtml = buildSecureGateEmailHtml(
+        'SecureGate Gatekeeper',
+        $societyName,
+        "Welcome {$guardName},",
+        'Your Security Guard account has been created and activated. You can now sign in to the Gatekeeper Terminal using the credentials below.',
+        [
+            'Society' => $societyName,
+            'Role' => 'Security Guard',
+            'Login Email' => $email,
+            'Temporary Password' => $tempPassword,
+        ],
+        'Sign In to Gatekeeper Terminal →',
+        $loginUrl,
+        'Please keep your login details confidential.'
+    );
+    sendEmailMessage($email, $guardName, "Welcome to SecureGate Gatekeeper — {$societyName}", $guardHtml, true, 'security');
 
     jsonSuccess([
         'message' => 'Security guard account created successfully.',

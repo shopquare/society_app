@@ -255,3 +255,59 @@ function sendSaasInvoiceEmail(array $inv, string $toEmail, string $toName = 'Soc
 
     return sendEmailMessage($toEmail, $toName, "Invoice #{$inv['invoice_number']} — SecureGate ({$inv['society_name']})", $html, true, 'billing');
 }
+
+/**
+ * Builds a mobile-responsive HTML email using SecureGate's standard card layout.
+ */
+function buildSecureGateEmailHtml(
+    string $title,
+    string $subtitle,
+    string $greeting,
+    string $intro,
+    array $rows,
+    string $ctaText = '',
+    string $ctaUrl = '',
+    string $footer = 'Need help? Contact your society administrator or developer@nexaquare.com.'
+): string {
+    $eTitle = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
+    $eSub = htmlspecialchars($subtitle, ENT_QUOTES, 'UTF-8');
+    $eGreet = htmlspecialchars($greeting, ENT_QUOTES, 'UTF-8');
+    $eIntro = htmlspecialchars($intro, ENT_QUOTES, 'UTF-8');
+    $eFooter = htmlspecialchars($footer, ENT_QUOTES, 'UTF-8');
+
+    $tdL = "padding:9px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;width:38%;vertical-align:top;word-wrap:break-word;";
+    $tdV = "padding:9px 10px;border-bottom:1px solid #e2e8f0;width:62%;vertical-align:top;word-wrap:break-word;overflow-wrap:anywhere;";
+
+    $rowsHtml = '';
+    $total = count($rows);
+    $idx = 0;
+    foreach ($rows as $label => $val) {
+        $idx++;
+        $isLast = ($idx === $total);
+        $lStyle = $isLast ? "padding:9px 10px;color:#64748b;width:38%;vertical-align:top;word-wrap:break-word;" : $tdL;
+        $vStyle = $isLast ? "padding:9px 10px;width:62%;vertical-align:top;word-wrap:break-word;overflow-wrap:anywhere;" : $tdV;
+        $eL = htmlspecialchars((string)$label, ENT_QUOTES, 'UTF-8');
+        $eV = htmlspecialchars((string)$val, ENT_QUOTES, 'UTF-8');
+        $rowsHtml .= "<tr><td style='{$lStyle}'>{$eL}</td><td style='{$vStyle}font-weight:600;'>{$eV}</td></tr>\n";
+    }
+
+    $ctaHtml = ($ctaText !== '' && $ctaUrl !== '')
+        ? "<p style='margin:20px 0;'><a href='" . htmlspecialchars($ctaUrl, ENT_QUOTES, 'UTF-8') . "' style='display:inline-block;background:#1e3a8a;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:700;font-size:13px;'>" . htmlspecialchars($ctaText, ENT_QUOTES, 'UTF-8') . "</a></p>\n"
+        : '';
+
+    return "<div style='font-family:Inter,Arial,sans-serif;background:#f8fafc;padding:12px;color:#0f172a;margin:0;'>\n"
+        . "<div style='max-width:600px;width:100%;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;'>\n"
+        . "<div style='background:#0f172a;color:#ffffff;padding:18px 20px;'>\n"
+        . "<div style='font-size:19px;font-weight:700;'>{$eTitle}</div>\n"
+        . "<div style='font-size:12px;color:#cbd5e1;margin-top:2px;'>{$eSub}</div>\n"
+        . "</div>\n"
+        . "<div style='padding:18px 16px;font-size:14px;line-height:1.5;'>\n"
+        . "<p style='margin-top:0;'><strong>{$eGreet}</strong></p>\n"
+        . "<p>{$eIntro}</p>\n"
+        . "<table style='width:100%;table-layout:fixed;border-collapse:collapse;margin:16px 0;font-size:13px;border:1px solid #e2e8f0;'>\n"
+        . $rowsHtml
+        . "</table>\n"
+        . $ctaHtml
+        . "<p style='font-size:12px;color:#64748b;margin-bottom:0;'>{$eFooter}</p>\n"
+        . "</div></div></div>";
+}
