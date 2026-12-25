@@ -182,6 +182,7 @@ try {
     <script src="<?php echo $base; ?>/assets/js/tailwind-config.js"></script>
     <link rel="stylesheet" href="<?php echo $base; ?>/assets/css/style.css?v=20261127">
     <script src="<?php echo $base; ?>/assets/js/app.js?v=20261202"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased font-sans flex flex-col min-h-screen">
 
@@ -638,16 +639,22 @@ try {
                             </button>
                         </div>
                         <div id="generated-pass-subtitle" class="text-xs text-emerald-700 font-medium mb-3">Pass created! Share with your visitor:</div>
+                        <div class="flex justify-center mb-3">
+                            <div id="generated-qr-box" class="bg-white p-2.5 rounded-xl border border-emerald-200 shadow-xs inline-block"></div>
+                        </div>
                         <div class="space-y-2">
                             <button type="button" onclick="shareGeneratedPassWhatsApp()" class="w-full py-2 px-3 bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold text-xs rounded-lg shadow flex items-center justify-center gap-2 transition cursor-pointer">
                                 <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
                                 <span>Share via WhatsApp</span>
                             </button>
                             <div class="flex gap-2">
+                                <button type="button" onclick="downloadGeneratedPassQr()" class="flex-1 py-1.5 px-3 bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs rounded-lg transition cursor-pointer">
+                                    Download QR
+                                </button>
                                 <button type="button" onclick="copyGeneratedPassText()" class="flex-1 py-1.5 px-3 bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs rounded-lg transition cursor-pointer">
                                     Copy Invite
                                 </button>
-                                <button type="button" onclick="shareGeneratedPassNative()" class="py-1.5 px-3 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-lg transition cursor-pointer" title="More Share Options">
+                                <button type="button" onclick="shareGeneratedPassNative()" class="py-1.5 px-3 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-lg transition cursor-pointer" title="Share QR + Invite">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
                                 </button>
                             </div>
@@ -879,6 +886,7 @@ try {
                                             </td>
                                             <td class="px-5 py-3.5 text-center">
                                                 <div class="flex items-center justify-center gap-1.5">
+                                                    <button type="button" onclick="showPassQrModal('<?php echo addslashes($p['visitor_name']); ?>', '<?php echo $p['pin_code']; ?>', '<?php echo addslashes($formattedExpiry); ?>')" class="p-1.5 bg-brand-900 hover:bg-brand-800 text-white rounded-md shadow-sm transition cursor-pointer text-[11px] font-bold" title="View QR Code">QR</button>
                                                     <button type="button" onclick="sharePassRowWhatsApp('<?php echo addslashes($p['visitor_name']); ?>', '<?php echo $p['pin_code']; ?>', '<?php echo addslashes($formattedExpiry); ?>')" class="p-1.5 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-md shadow-sm transition cursor-pointer" title="Share via WhatsApp">
                                                         <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
                                                     </button>
@@ -3280,6 +3288,7 @@ try {
 
                     document.getElementById('generated-pin-display').textContent = result.pin_code;
                     document.getElementById('pin-result-box').classList.remove('hidden');
+                    renderPassQrInto('generated-qr-box', result.pin_code, 148);
 
                     prependGuestPassRow(lastGeneratedPass.visitor_name, lastGeneratedPass.pin_code, lastGeneratedPass.formatted_expiry);
                     showToast('Guest pass generated! Ready to share on WhatsApp (48-hr validity).', 'success');
@@ -3310,6 +3319,7 @@ try {
                 <td class="px-5 py-3.5"><span class="bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full text-xs font-semibold border border-blue-200">Active</span></td>
                 <td class="px-5 py-3.5 text-center">
                     <div class="flex items-center justify-center gap-1.5">
+                        <button type="button" onclick="showPassQrModal('${escapeHtml(visitorName)}', '${escapeHtml(pinCode)}', '${escapeHtml(formattedExpiry)}')" class="p-1.5 bg-brand-900 hover:bg-brand-800 text-white rounded-md shadow-sm transition cursor-pointer text-[11px] font-bold" title="View QR Code">QR</button>
                         <button type="button" onclick="sharePassRowWhatsApp('${escapeHtml(visitorName)}', '${escapeHtml(pinCode)}', '${escapeHtml(formattedExpiry)}')" class="p-1.5 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-md shadow-sm transition cursor-pointer" title="Share via WhatsApp">
                             <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
                         </button>
@@ -3440,6 +3450,45 @@ try {
             copyToClipboard(lastGeneratedPass.pin_code, `PIN ${lastGeneratedPass.pin_code} copied!`);
         }
 
+        function renderPassQrInto(containerId, pinCode, size = 156) {
+            const box = document.getElementById(containerId);
+            if (!box || typeof QRCode !== 'function') return;
+            box.innerHTML = '';
+            new QRCode(box, {
+                text: `SGPASS:${pinCode}`,
+                width: size,
+                height: size,
+                colorDark: '#0f172a',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        function showPassQrModal(visitorName, pinCode, expiryStr) {
+            lastGeneratedPass = { visitor_name: visitorName, pin_code: pinCode, formatted_expiry: expiryStr };
+            document.getElementById('generated-pin-display').textContent = pinCode;
+            const box = document.getElementById('pin-result-box');
+            box.classList.remove('hidden');
+            renderPassQrInto('generated-qr-box', pinCode, 148);
+            box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function downloadGeneratedPassQr() {
+            if (!lastGeneratedPass) return;
+            const container = document.getElementById('generated-qr-box');
+            const canvas = container ? container.querySelector('canvas') : null;
+            const img = container ? container.querySelector('img') : null;
+            const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
+            if (!dataUrl) {
+                showToast('QR image not ready yet.', 'error');
+                return;
+            }
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = `SecureGate-Pass-${lastGeneratedPass.pin_code}.png`;
+            a.click();
+        }
+
         async function shareGeneratedPassNative() {
             if (!lastGeneratedPass) return;
             const text = buildPassInviteMessage(lastGeneratedPass.visitor_name, lastGeneratedPass.pin_code, lastGeneratedPass.formatted_expiry);
@@ -3449,10 +3498,19 @@ try {
             }
             if (navigator.share) {
                 try {
-                    await navigator.share({
-                        title: 'Guest Pass PIN',
-                        text: text
-                    });
+                    const container = document.getElementById('generated-qr-box');
+                    const canvas = container ? container.querySelector('canvas') : null;
+                    if (canvas && navigator.canShare) {
+                        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                        if (blob) {
+                            const file = new File([blob], `SecureGate-Pass-${lastGeneratedPass.pin_code}.png`, { type: 'image/png' });
+                            if (navigator.canShare({ files: [file] })) {
+                                await navigator.share({ title: 'SecureGate Guest Pass', text, files: [file] });
+                                return;
+                            }
+                        }
+                    }
+                    await navigator.share({ title: 'Guest Pass PIN', text });
                 } catch (e) {}
             } else {
                 copyGeneratedPassText();

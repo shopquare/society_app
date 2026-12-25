@@ -49,6 +49,7 @@ try {
     <script src="<?php echo $base; ?>/assets/js/tailwind-config.js"></script>
     <link rel="stylesheet" href="<?php echo $base; ?>/assets/css/style.css?v=20261127">
     <script src="<?php echo $base; ?>/assets/js/app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <style>
         @keyframes popupSlideIn {
             0% { transform: translateY(-30px) scale(0.92); opacity: 0; }
@@ -223,7 +224,8 @@ try {
 
                     <div class="mb-6 p-4 bg-brand-50 border border-brand-200 rounded-lg flex gap-2">
                         <input type="text" id="fast_track_pin" maxlength="6" inputmode="numeric" aria-label="6-digit guest pass PIN" class="w-full px-4 py-2 bg-white rounded text-center tracking-[0.4em] font-bold border border-brand-300 focus:ring-2 focus:border-brand-900" placeholder="6-DIGIT PIN">
-                        <button type="button" id="btn-verify-pin" onclick="verifyFastTrackPin()" class="px-4 py-2 bg-brand-900 text-white font-bold rounded shadow hover:bg-brand-800 transition-colors">Verify</button>
+                        <button type="button" id="btn-verify-pin" onclick="verifyFastTrackPin()" class="px-4 py-2 bg-brand-900 text-white font-bold rounded shadow hover:bg-brand-800 transition-colors cursor-pointer">Verify</button>
+                        <button type="button" onclick="openQrScannerModal()" class="px-3 py-2 bg-slate-900 text-white font-bold rounded shadow hover:bg-slate-800 transition-colors shrink-0 cursor-pointer" title="Scan Visitor QR Pass">📷 QR</button>
                     </div>
                     <div id="pin-verified-banner" class="hidden mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 font-medium flex justify-between items-center">
                         <span id="pin-verified-text">Pre-approved pass active</span>
@@ -643,6 +645,83 @@ try {
             document.getElementById('verified_pin_code').value = '';
             document.getElementById('verified_resident_id').value = '';
             document.getElementById('pin-verified-banner').classList.add('hidden');
+        }
+
+        let qrScannerInstance = null;
+
+        async function openQrScannerModal() {
+            let modal = document.getElementById('qr-scanner-modal');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'qr-scanner-modal';
+                modal.className = 'fixed inset-0 z-[150] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4';
+                modal.innerHTML = `
+                    <div class="bg-white rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-base font-bold text-slate-900 font-serif">Scan Guest Pass QR</h3>
+                            <button type="button" onclick="closeQrScannerModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">&times;</button>
+                        </div>
+                        <div id="qr-reader" class="w-full rounded-xl overflow-hidden bg-slate-100 min-h-[240px]"></div>
+                        <div class="text-center">
+                            <label class="inline-block px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
+                                📁 Or Scan QR Image
+                                <input type="file" accept="image/*" class="hidden" onchange="scanQrFromFile(this)">
+                            </label>
+                        </div>
+                    </div>`;
+                document.body.appendChild(modal);
+            }
+            modal.classList.remove('hidden');
+
+            if (typeof Html5Qrcode !== 'function') {
+                showToast('QR scanner library unavailable.', 'error');
+                return;
+            }
+            try {
+                qrScannerInstance = new Html5Qrcode('qr-reader');
+                await qrScannerInstance.start(
+                    { facingMode: 'environment' },
+                    { fps: 10, qrbox: { width: 220, height: 220 } },
+                    (decodedText) => handleScannedQrPayload(decodedText),
+                    () => {}
+                );
+            } catch (err) {
+                showToast('Camera unavailable — you can upload a QR image below.', 'warning');
+            }
+        }
+
+        async function closeQrScannerModal() {
+            const modal = document.getElementById('qr-scanner-modal');
+            if (modal) modal.classList.add('hidden');
+            if (qrScannerInstance) {
+                try { await qrScannerInstance.stop(); } catch (_) {}
+                try { qrScannerInstance.clear(); } catch (_) {}
+                qrScannerInstance = null;
+            }
+        }
+
+        async function scanQrFromFile(input) {
+            const file = input.files && input.files[0];
+            if (!file || typeof Html5Qrcode !== 'function') return;
+            try {
+                const tempQr = qrScannerInstance || new Html5Qrcode('qr-reader');
+                const decoded = await tempQr.scanFile(file, true);
+                handleScannedQrPayload(decoded);
+            } catch (_) {
+                showToast('No valid QR code found in image.', 'error');
+            }
+        }
+
+        async function handleScannedQrPayload(rawText) {
+            const match = String(rawText || '').match(/(?:SGPASS:)?(\d{6})/);
+            if (!match) {
+                showToast('Invalid SecureGate QR pass.', 'error');
+                return;
+            }
+            const pin = match[1];
+            await closeQrScannerModal();
+            document.getElementById('fast_track_pin').value = pin;
+            verifyFastTrackPin();
         }
 
         async function verifyFastTrackPin() {
