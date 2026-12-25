@@ -67,6 +67,7 @@ try {
         $_SESSION['role_id'] = (int)$user['role_id'];
         $_SESSION['is_platform_admin'] = ((int)($user['is_platform_admin'] ?? 0) === 1);
         $_SESSION['first_name'] = $user['first_name'] ?? '';
+        $_SESSION['last_name'] = $user['last_name'] ?? '';
         $_SESSION['unit_number'] = $user['unit_number'] ?? null;
         $_SESSION['logged_in'] = true;
 

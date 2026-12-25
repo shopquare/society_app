@@ -149,10 +149,17 @@ async function blockMaintenanceDate() {
     const res = await fetch(appPath('/api/admin_manage_facilities.php'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'block_date', facility_id:document.getElementById('blk_fac').value, blocked_date:document.getElementById('blk_date').value, reason:document.getElementById('blk_reason').value, csrf_token:csrf}) });
     showToast((await res.json()).message||'Blocked', res.ok?'success':'error'); loadFacData();
 }
-async function unblockDate(id) { await fetch(appPath('/api/admin_manage_facilities.php'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'unblock_date', id, csrf_token:csrf}) }); loadFacData(); }
+async function unblockDate(id) {
+    const res = await fetch(appPath('/api/admin_manage_facilities.php'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'unblock_date', id, csrf_token:csrf}) });
+    const j = await res.json().catch(() => ({}));
+    showToast(j.message || (res.ok ? 'Date unblocked' : 'Failed to unblock date'), res.ok ? 'success' : 'error');
+    if (res.ok) loadFacData();
+}
 async function decideBooking(bookingId, decision) {
-    await fetch(appPath('/api/admin_manage_facilities.php'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'booking_decision', booking_id:bookingId, decision, csrf_token:csrf}) });
-    showToast('Updated booking', 'success'); loadFacData();
+    const res = await fetch(appPath('/api/admin_manage_facilities.php'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'booking_decision', booking_id:bookingId, decision, csrf_token:csrf}) });
+    const j = await res.json().catch(() => ({}));
+    showToast(j.message || (res.ok ? 'Updated booking' : 'Failed to update booking'), res.ok ? 'success' : 'error');
+    if (res.ok) loadFacData();
 }
 </script>
 </body></html>

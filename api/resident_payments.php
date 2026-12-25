@@ -177,7 +177,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'action_url' => '/admin/financials', 'channels' => ['in_app']
         ]);
 
-        jsonSuccess(['message' => "Payment submitted (Ref: {$txId}) and pending admin verification.", 'receipt_number' => $rcpt, 'payment_id' => $payId, 'status' => 'Pending'], 201);
+        jsonSuccess(['message' => "Payment submitted (Ref: {$txId}) and pending admin verification.", 'receipt_number' => $rcpt, 'payment_id' => $payId, 'payment_status' => 'Pending'], 201);
     } catch (Throwable $e) {
         if ($conn->inTransaction()) $conn->rollBack();
         logAndFail($e, 'Unable to process payment.');

@@ -516,7 +516,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     <td class="px-4 py-3"><strong>${escapeHtml(s.plan_name || 'Enterprise')}</strong><div class="text-slate-400">${escapeHtml(s.billing_cycle || 'Annual')}</div></td>
                     <td class="px-4 py-3"><div>${s.total_flats || 0}/${s.max_flats || 5000} Flats${quotaBadge} • ${s.total_users || 0} Users</div><div class="text-[11px] text-slate-400">${s.total_guards || 0}/${s.max_guards || 100} Guards • ${s.total_gates || 0}/${s.max_gates || 30} Gates</div></td>
                     <td class="px-4 py-3"><span class="px-2 py-0.5 rounded font-semibold ${s.status === 'Suspended' || s.subscription_status === 'Expired' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${escapeHtml(s.subscription_status || s.status)}</span></td>
-                    <td class="px-4 py-3 text-right space-x-1"><button onclick="focusSocietyFilter('${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? '' : s.id}')" class="px-2 py-1 rounded border border-brand-200 text-brand-900 font-semibold cursor-pointer">${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? 'Show All' : 'Filter'}</button><button onclick="resendWelcomeEmail(${s.id})" class="px-2 py-1 rounded border border-indigo-200 text-indigo-800 font-semibold cursor-pointer">Resend Email</button>${s.id > 1 ? `<button onclick="extendTrial(${s.id}, 14)" class="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold cursor-pointer">+14d Trial</button><button onclick="toggleSuspend(${s.id}, '${s.status === 'Suspended' ? 'Active' : 'Suspended'}')" class="px-2.5 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${s.status === 'Suspended' ? 'Activate' : 'Suspend'}</button><button onclick="deleteSociety(${s.id}, '${escapeHtml(s.society_name).replace(/'/g, '')}')" class="px-2 py-1 rounded border border-rose-200 text-rose-700 font-semibold cursor-pointer">Delete</button>` : '<span class="text-slate-400">Primary</span>'}</td>
+                    <td class="px-4 py-3 text-right space-x-1"><button onclick="focusSocietyFilter('${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? '' : Number(s.id)}')" class="px-2 py-1 rounded border border-brand-200 text-brand-900 font-semibold cursor-pointer">${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? 'Show All' : 'Filter'}</button><button onclick="resendWelcomeEmail(${Number(s.id)})" class="px-2 py-1 rounded border border-indigo-200 text-indigo-800 font-semibold cursor-pointer">Resend Email</button>${s.id > 1 ? `<button onclick="extendTrial(${Number(s.id)}, 14)" class="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold cursor-pointer">+14d Trial</button><button onclick="toggleSuspend(${Number(s.id)}, '${s.status === 'Suspended' ? 'Active' : 'Suspended'}')" class="px-2.5 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${s.status === 'Suspended' ? 'Activate' : 'Suspend'}</button><button type="button" data-del-soc-id="${Number(s.id)}" data-del-soc-name="${escapeHtml(s.society_name)}" class="px-2 py-1 rounded border border-rose-200 text-rose-700 font-semibold cursor-pointer">Delete</button>` : '<span class="text-slate-400">Primary</span>'}</td>
                 </tr>`;
             }).join('');
 
@@ -547,7 +547,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                         <td class="px-4 py-2.5 text-slate-700">${escapeHtml(b.from || '—')}</td>
                         <td class="px-4 py-2.5 text-slate-500">${escapeHtml(b.user || '—')}</td>
                         <td class="px-4 py-2.5">${badge}</td>
-                        <td class="px-4 py-2.5 text-right"><button type="button" onclick="sendTestEmail('${escapeHtml(b.category)}')" class="px-2.5 py-1 rounded border border-brand-200 text-brand-900 font-semibold hover:bg-brand-50 cursor-pointer">Test ${escapeHtml(b.bucket)}</button></td>
+                        <td class="px-4 py-2.5 text-right"><button type="button" data-test-email-cat="${escapeHtml(b.category)}" class="px-2.5 py-1 rounded border border-brand-200 text-brand-900 font-semibold hover:bg-brand-50 cursor-pointer">Test ${escapeHtml(b.bucket)}</button></td>
                     </tr>`;
                 }).join('') : '<tr><td colspan="5" class="px-4 py-4 text-center text-slate-400">No email buckets loaded.</td></tr>';
             }
@@ -600,8 +600,8 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     <td class="px-4 py-2.5 font-semibold">${roleLabel}</td>
                     <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded font-semibold ${u.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${escapeHtml(u.status)}</span></td>
                     <td class="px-4 py-2.5 text-right space-x-1">
-                        <button type="button" onclick="toggleUserStatus(${u.id}, '${nextSt}')" class="px-2 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${u.status === 'active' ? 'Suspend' : 'Activate'}</button>
-                        <button type="button" onclick="resetUserPassword(${u.id}, '${escapeHtml(u.email).replace(/'/g, '')}')" class="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold cursor-pointer">Reset PW</button>
+                        <button type="button" onclick="toggleUserStatus(${Number(u.id)}, '${nextSt}')" class="px-2 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${u.status === 'active' ? 'Suspend' : 'Activate'}</button>
+                        <button type="button" data-reset-pw-id="${Number(u.id)}" data-reset-pw-email="${escapeHtml(u.email)}" class="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold cursor-pointer">Reset PW</button>
                     </td>
                 </tr>`;
             }).join('') : '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">No users match the selected filters.</td></tr>';
@@ -800,11 +800,21 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             if (res.ok) loadPlatform();
         }
 
+        document.addEventListener('click', (e) => {
+            const delSoc = e.target.closest('[data-del-soc-id]');
+            if (delSoc) { deleteSociety(Number(delSoc.dataset.delSocId), delSoc.dataset.delSocName || ''); return; }
+            const testBtn = e.target.closest('[data-test-email-cat]');
+            if (testBtn) { sendTestEmail(testBtn.dataset.testEmailCat || ''); return; }
+            const resetBtn = e.target.closest('[data-reset-pw-id]');
+            if (resetBtn) { resetUserPassword(Number(resetBtn.dataset.resetPwId), resetBtn.dataset.resetPwEmail || ''); return; }
+        });
+
         async function toggleSuspend(societyId, status) {
             const res = await fetch(appPath('/api/platform_admin.php'), { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ csrf_token: csrfToken, action: 'toggle_society_suspend', society_id: societyId, status }) });
             const r = await res.json();
-            showToast(r.message || 'Updated', res.ok ? 'success' : 'error');
-            loadPlatform();
+            const ok = res.ok && r.status === 'success';
+            showToast(r.message || (ok ? 'Updated' : 'Action failed'), ok ? 'success' : 'error');
+            if (ok) loadPlatform();
         }
 
         async function markPaid(invoiceId) {

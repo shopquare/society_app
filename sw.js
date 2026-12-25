@@ -87,8 +87,13 @@ self.addEventListener('notificationclick', function (event) {
             })
         );
     } else {
+        const fallbackUrl = `${BASE_PATH}/resident/dashboard`;
+        let targetUrl = fallbackUrl;
+        if (typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//')) {
+            targetUrl = data.url;
+        }
         event.waitUntil(
-            clients.openWindow(data.url || `${BASE_PATH}/resident/dashboard`)
+            clients.openWindow(targetUrl)
         );
     }
 });

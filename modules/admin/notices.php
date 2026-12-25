@@ -121,14 +121,16 @@ async function fetchNotices() {
                 </div>
                 <h3 class="text-base font-bold text-slate-900">${escapeHtml(n.title)}</h3>
                 <p class="text-slate-600 whitespace-pre-wrap mt-1">${escapeHtml(n.content)}</p>
-                ${n.attachment_path ? `<div class="mt-2"><a href="${appPath('/uploads/' + escapeHtml(n.attachment_path))}" target="_blank" class="text-brand-900 font-bold underline">📎 View Attachment (${escapeHtml(n.attachment_type||'file')})</a></div>` : ''}
+                ${n.attachment_path ? `<div class="mt-2"><a href="${appPath('/api/stream_media.php?bucket=notices&file=' + encodeURIComponent(String(n.attachment_path).split('/').pop()))}" target="_blank" rel="noopener noreferrer" class="text-brand-900 font-bold underline">📎 View Attachment (${escapeHtml(n.attachment_type||'file')})</a></div>` : ''}
                 <div class="text-slate-400 mt-3">Posted by ${escapeHtml(n.first_name)} ${escapeHtml(n.last_name)} • ${escapeHtml(formatDisplayDateTime(n.created_at))}</div>
             </div>
         `).join('') : '<div class="bg-white rounded-xl p-8 text-center text-slate-500">No announcements matching filter.</div>';
     }
 }
 async function togglePin(id) {
-    await fetch(appPath('/api/admin_create_notice.php'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'toggle_pin', id, csrf_token:csrfToken}) });
+    const res = await fetch(appPath('/api/admin_create_notice.php'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'toggle_pin', id, csrf_token:csrfToken}) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) showToast(j.message || 'Unable to update pin state.', 'error');
     fetchNotices();
 }
 function toBase64(file) {

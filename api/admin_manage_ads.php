@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
              LEFT JOIN sms_users u ON a.user_id = u.id
              LEFT JOIN sms_user_profiles prof ON u.id = prof.user_id
              LEFT JOIN sms_advertisement_packages pkg ON p.package_id = pkg.id
-             WHERE a.society_id = :sid OR a.society_id IS NULL
+             WHERE a.society_id = :sid
              ORDER BY a.created_at DESC"
         );
         $adStmt->execute([':sid' => $societyId]);

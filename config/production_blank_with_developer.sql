@@ -19,10 +19,9 @@
 -- Table structure for table `sms_ad_settings`
 --
 
-DROP TABLE IF EXISTS `sms_ad_settings`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_ad_settings` (
+CREATE TABLE IF NOT EXISTS `sms_ad_settings` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `ads_enabled` tinyint(1) DEFAULT 1,
@@ -40,10 +39,9 @@ CREATE TABLE `sms_ad_settings` (
 -- Table structure for table `sms_admin_roles`
 --
 
-DROP TABLE IF EXISTS `sms_admin_roles`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_admin_roles` (
+CREATE TABLE IF NOT EXISTS `sms_admin_roles` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) DEFAULT NULL,
   `role_slug` varchar(60) NOT NULL,
@@ -64,10 +62,9 @@ CREATE TABLE `sms_admin_roles` (
 -- Table structure for table `sms_advertisement_analytics`
 --
 
-DROP TABLE IF EXISTS `sms_advertisement_analytics`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_advertisement_analytics` (
+CREATE TABLE IF NOT EXISTS `sms_advertisement_analytics` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `advertisement_id` bigint(20) NOT NULL,
   `society_id` int(11) NOT NULL,
@@ -89,10 +86,9 @@ CREATE TABLE `sms_advertisement_analytics` (
 -- Table structure for table `sms_advertisement_packages`
 --
 
-DROP TABLE IF EXISTS `sms_advertisement_packages`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_advertisement_packages` (
+CREATE TABLE IF NOT EXISTS `sms_advertisement_packages` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `package_name` varchar(100) NOT NULL,
   `duration_days` int(11) NOT NULL,
@@ -108,10 +104,9 @@ CREATE TABLE `sms_advertisement_packages` (
 -- Table structure for table `sms_advertisement_payments`
 --
 
-DROP TABLE IF EXISTS `sms_advertisement_payments`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_advertisement_payments` (
+CREATE TABLE IF NOT EXISTS `sms_advertisement_payments` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `ad_id` bigint(20) NOT NULL,
@@ -139,10 +134,9 @@ CREATE TABLE `sms_advertisement_payments` (
 -- Table structure for table `sms_advertisements`
 --
 
-DROP TABLE IF EXISTS `sms_advertisements`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_advertisements` (
+CREATE TABLE IF NOT EXISTS `sms_advertisements` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) DEFAULT NULL,
   `advertiser_name` varchar(100) NOT NULL,
@@ -178,10 +172,9 @@ CREATE TABLE `sms_advertisements` (
 -- Table structure for table `sms_audit_logs`
 --
 
-DROP TABLE IF EXISTS `sms_audit_logs`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_audit_logs` (
+CREATE TABLE IF NOT EXISTS `sms_audit_logs` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `user_id` bigint(20) DEFAULT NULL,
@@ -201,10 +194,9 @@ CREATE TABLE `sms_audit_logs` (
 -- Table structure for table `sms_budgets`
 --
 
-DROP TABLE IF EXISTS `sms_budgets`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_budgets` (
+CREATE TABLE IF NOT EXISTS `sms_budgets` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `fiscal_year` varchar(16) NOT NULL,
@@ -224,10 +216,9 @@ CREATE TABLE `sms_budgets` (
 -- Table structure for table `sms_buildings`
 --
 
-DROP TABLE IF EXISTS `sms_buildings`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_buildings` (
+CREATE TABLE IF NOT EXISTS `sms_buildings` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `building_name` varchar(80) NOT NULL,
@@ -246,10 +237,9 @@ CREATE TABLE `sms_buildings` (
 -- Table structure for table `sms_complaints`
 --
 
-DROP TABLE IF EXISTS `sms_complaints`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_complaints` (
+CREATE TABLE IF NOT EXISTS `sms_complaints` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `resident_id` bigint(20) NOT NULL,
@@ -268,10 +258,9 @@ CREATE TABLE `sms_complaints` (
 -- Table structure for table `sms_daily_staff`
 --
 
-DROP TABLE IF EXISTS `sms_daily_staff`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_daily_staff` (
+CREATE TABLE IF NOT EXISTS `sms_daily_staff` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `staff_name` varchar(100) NOT NULL,
@@ -290,10 +279,9 @@ CREATE TABLE `sms_daily_staff` (
 -- Table structure for table `sms_delivery_preapprovals`
 --
 
-DROP TABLE IF EXISTS `sms_delivery_preapprovals`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_delivery_preapprovals` (
+CREATE TABLE IF NOT EXISTS `sms_delivery_preapprovals` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `resident_id` bigint(20) NOT NULL,
@@ -315,10 +303,9 @@ CREATE TABLE `sms_delivery_preapprovals` (
 -- Table structure for table `sms_discussion_comments`
 --
 
-DROP TABLE IF EXISTS `sms_discussion_comments`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_discussion_comments` (
+CREATE TABLE IF NOT EXISTS `sms_discussion_comments` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `discussion_id` bigint(20) NOT NULL,
   `society_id` int(11) NOT NULL,
@@ -337,10 +324,9 @@ CREATE TABLE `sms_discussion_comments` (
 -- Table structure for table `sms_discussion_likes`
 --
 
-DROP TABLE IF EXISTS `sms_discussion_likes`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_discussion_likes` (
+CREATE TABLE IF NOT EXISTS `sms_discussion_likes` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `discussion_id` bigint(20) NOT NULL,
   `user_id` bigint(20) NOT NULL,
@@ -355,10 +341,9 @@ CREATE TABLE `sms_discussion_likes` (
 -- Table structure for table `sms_discussion_reports`
 --
 
-DROP TABLE IF EXISTS `sms_discussion_reports`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_discussion_reports` (
+CREATE TABLE IF NOT EXISTS `sms_discussion_reports` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `target_type` enum('discussion','comment') NOT NULL DEFAULT 'discussion',
@@ -378,10 +363,9 @@ CREATE TABLE `sms_discussion_reports` (
 -- Table structure for table `sms_discussion_restrictions`
 --
 
-DROP TABLE IF EXISTS `sms_discussion_restrictions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_discussion_restrictions` (
+CREATE TABLE IF NOT EXISTS `sms_discussion_restrictions` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `user_id` bigint(20) NOT NULL,
@@ -399,10 +383,9 @@ CREATE TABLE `sms_discussion_restrictions` (
 -- Table structure for table `sms_discussions`
 --
 
-DROP TABLE IF EXISTS `sms_discussions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_discussions` (
+CREATE TABLE IF NOT EXISTS `sms_discussions` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `author_id` bigint(20) NOT NULL,
@@ -424,10 +407,9 @@ CREATE TABLE `sms_discussions` (
 -- Table structure for table `sms_document_requests`
 --
 
-DROP TABLE IF EXISTS `sms_document_requests`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_document_requests` (
+CREATE TABLE IF NOT EXISTS `sms_document_requests` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `resident_id` bigint(20) NOT NULL,
@@ -455,10 +437,9 @@ CREATE TABLE `sms_document_requests` (
 -- Table structure for table `sms_documents`
 --
 
-DROP TABLE IF EXISTS `sms_documents`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_documents` (
+CREATE TABLE IF NOT EXISTS `sms_documents` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `title` varchar(180) NOT NULL,
@@ -481,10 +462,9 @@ CREATE TABLE `sms_documents` (
 -- Table structure for table `sms_domestic_staff`
 --
 
-DROP TABLE IF EXISTS `sms_domestic_staff`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_domestic_staff` (
+CREATE TABLE IF NOT EXISTS `sms_domestic_staff` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `staff_name` varchar(100) NOT NULL,
@@ -505,10 +485,9 @@ CREATE TABLE `sms_domestic_staff` (
 -- Table structure for table `sms_emergency_alerts`
 --
 
-DROP TABLE IF EXISTS `sms_emergency_alerts`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_emergency_alerts` (
+CREATE TABLE IF NOT EXISTS `sms_emergency_alerts` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `resident_id` bigint(20) NOT NULL,
@@ -540,10 +519,9 @@ CREATE TABLE `sms_emergency_alerts` (
 -- Table structure for table `sms_event_photos`
 --
 
-DROP TABLE IF EXISTS `sms_event_photos`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_event_photos` (
+CREATE TABLE IF NOT EXISTS `sms_event_photos` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `event_id` bigint(20) NOT NULL,
   `society_id` int(11) NOT NULL,
@@ -561,10 +539,9 @@ CREATE TABLE `sms_event_photos` (
 -- Table structure for table `sms_event_registrations`
 --
 
-DROP TABLE IF EXISTS `sms_event_registrations`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_event_registrations` (
+CREATE TABLE IF NOT EXISTS `sms_event_registrations` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `event_id` bigint(20) NOT NULL,
   `society_id` int(11) NOT NULL,
@@ -586,10 +563,9 @@ CREATE TABLE `sms_event_registrations` (
 -- Table structure for table `sms_events`
 --
 
-DROP TABLE IF EXISTS `sms_events`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_events` (
+CREATE TABLE IF NOT EXISTS `sms_events` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `created_by` bigint(20) NOT NULL,
@@ -616,10 +592,9 @@ CREATE TABLE `sms_events` (
 -- Table structure for table `sms_facility_blocked_dates`
 --
 
-DROP TABLE IF EXISTS `sms_facility_blocked_dates`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_facility_blocked_dates` (
+CREATE TABLE IF NOT EXISTS `sms_facility_blocked_dates` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `facility_id` bigint(20) NOT NULL,
@@ -641,10 +616,9 @@ CREATE TABLE `sms_facility_blocked_dates` (
 -- Table structure for table `sms_facility_bookings`
 --
 
-DROP TABLE IF EXISTS `sms_facility_bookings`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_facility_bookings` (
+CREATE TABLE IF NOT EXISTS `sms_facility_bookings` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `facility_id` bigint(20) NOT NULL,
@@ -676,10 +650,9 @@ CREATE TABLE `sms_facility_bookings` (
 -- Table structure for table `sms_family_members`
 --
 
-DROP TABLE IF EXISTS `sms_family_members`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_family_members` (
+CREATE TABLE IF NOT EXISTS `sms_family_members` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `resident_id` bigint(20) NOT NULL,
@@ -701,10 +674,9 @@ CREATE TABLE `sms_family_members` (
 -- Table structure for table `sms_gate_assignments`
 --
 
-DROP TABLE IF EXISTS `sms_gate_assignments`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_gate_assignments` (
+CREATE TABLE IF NOT EXISTS `sms_gate_assignments` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `gate_id` int(11) NOT NULL,
@@ -727,10 +699,9 @@ CREATE TABLE `sms_gate_assignments` (
 -- Table structure for table `sms_gate_handovers`
 --
 
-DROP TABLE IF EXISTS `sms_gate_handovers`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_gate_handovers` (
+CREATE TABLE IF NOT EXISTS `sms_gate_handovers` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `gate_id` int(11) NOT NULL,
@@ -762,10 +733,9 @@ CREATE TABLE `sms_gate_handovers` (
 -- Table structure for table `sms_gate_incidents`
 --
 
-DROP TABLE IF EXISTS `sms_gate_incidents`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_gate_incidents` (
+CREATE TABLE IF NOT EXISTS `sms_gate_incidents` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `gate_id` int(11) NOT NULL,
@@ -793,10 +763,9 @@ CREATE TABLE `sms_gate_incidents` (
 -- Table structure for table `sms_gate_parcels`
 --
 
-DROP TABLE IF EXISTS `sms_gate_parcels`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_gate_parcels` (
+CREATE TABLE IF NOT EXISTS `sms_gate_parcels` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `resident_id` bigint(20) NOT NULL,
@@ -822,10 +791,9 @@ CREATE TABLE `sms_gate_parcels` (
 -- Table structure for table `sms_gates`
 --
 
-DROP TABLE IF EXISTS `sms_gates`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_gates` (
+CREATE TABLE IF NOT EXISTS `sms_gates` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `gate_name` varchar(80) NOT NULL,
@@ -846,10 +814,9 @@ CREATE TABLE `sms_gates` (
 -- Table structure for table `sms_invoices`
 --
 
-DROP TABLE IF EXISTS `sms_invoices`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_invoices` (
+CREATE TABLE IF NOT EXISTS `sms_invoices` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `invoice_number` varchar(40) DEFAULT NULL,
   `society_id` int(11) NOT NULL,
@@ -877,10 +844,9 @@ CREATE TABLE `sms_invoices` (
 -- Table structure for table `sms_lost_found`
 --
 
-DROP TABLE IF EXISTS `sms_lost_found`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_lost_found` (
+CREATE TABLE IF NOT EXISTS `sms_lost_found` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `reported_by` bigint(20) NOT NULL,
@@ -906,10 +872,9 @@ CREATE TABLE `sms_lost_found` (
 -- Table structure for table `sms_lost_found_claims`
 --
 
-DROP TABLE IF EXISTS `sms_lost_found_claims`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_lost_found_claims` (
+CREATE TABLE IF NOT EXISTS `sms_lost_found_claims` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `item_id` bigint(20) NOT NULL,
   `society_id` int(11) NOT NULL,
@@ -930,10 +895,9 @@ CREATE TABLE `sms_lost_found_claims` (
 -- Table structure for table `sms_maintenance_rules`
 --
 
-DROP TABLE IF EXISTS `sms_maintenance_rules`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_maintenance_rules` (
+CREATE TABLE IF NOT EXISTS `sms_maintenance_rules` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `rule_name` varchar(120) NOT NULL,
@@ -958,10 +922,9 @@ CREATE TABLE `sms_maintenance_rules` (
 -- Table structure for table `sms_marketplace_images`
 --
 
-DROP TABLE IF EXISTS `sms_marketplace_images`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_marketplace_images` (
+CREATE TABLE IF NOT EXISTS `sms_marketplace_images` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `listing_id` bigint(20) NOT NULL,
   `image_path` varchar(255) NOT NULL,
@@ -977,10 +940,9 @@ CREATE TABLE `sms_marketplace_images` (
 -- Table structure for table `sms_marketplace_listings`
 --
 
-DROP TABLE IF EXISTS `sms_marketplace_listings`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_marketplace_listings` (
+CREATE TABLE IF NOT EXISTS `sms_marketplace_listings` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `seller_id` bigint(20) NOT NULL,
@@ -1008,10 +970,9 @@ CREATE TABLE `sms_marketplace_listings` (
 -- Table structure for table `sms_marketplace_reports`
 --
 
-DROP TABLE IF EXISTS `sms_marketplace_reports`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_marketplace_reports` (
+CREATE TABLE IF NOT EXISTS `sms_marketplace_reports` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `listing_id` bigint(20) NOT NULL,
@@ -1033,10 +994,9 @@ CREATE TABLE `sms_marketplace_reports` (
 -- Table structure for table `sms_marketplace_saved`
 --
 
-DROP TABLE IF EXISTS `sms_marketplace_saved`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_marketplace_saved` (
+CREATE TABLE IF NOT EXISTS `sms_marketplace_saved` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `user_id` bigint(20) NOT NULL,
   `listing_id` bigint(20) NOT NULL,
@@ -1053,10 +1013,9 @@ CREATE TABLE `sms_marketplace_saved` (
 -- Table structure for table `sms_notice_views`
 --
 
-DROP TABLE IF EXISTS `sms_notice_views`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_notice_views` (
+CREATE TABLE IF NOT EXISTS `sms_notice_views` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `notice_id` int(11) NOT NULL,
   `user_id` bigint(20) NOT NULL,
@@ -1070,10 +1029,9 @@ CREATE TABLE `sms_notice_views` (
 -- Table structure for table `sms_notices`
 --
 
-DROP TABLE IF EXISTS `sms_notices`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_notices` (
+CREATE TABLE IF NOT EXISTS `sms_notices` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `created_by` bigint(20) NOT NULL,
@@ -1098,10 +1056,9 @@ CREATE TABLE `sms_notices` (
 -- Table structure for table `sms_notification_deliveries`
 --
 
-DROP TABLE IF EXISTS `sms_notification_deliveries`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_notification_deliveries` (
+CREATE TABLE IF NOT EXISTS `sms_notification_deliveries` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `notification_id` int(11) NOT NULL,
   `society_id` int(11) DEFAULT NULL,
@@ -1126,10 +1083,9 @@ CREATE TABLE `sms_notification_deliveries` (
 -- Table structure for table `sms_notification_preferences`
 --
 
-DROP TABLE IF EXISTS `sms_notification_preferences`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_notification_preferences` (
+CREATE TABLE IF NOT EXISTS `sms_notification_preferences` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `user_id` bigint(20) NOT NULL,
   `category` varchar(50) NOT NULL,
@@ -1149,10 +1105,9 @@ CREATE TABLE `sms_notification_preferences` (
 -- Table structure for table `sms_notifications`
 --
 
-DROP TABLE IF EXISTS `sms_notifications`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_notifications` (
+CREATE TABLE IF NOT EXISTS `sms_notifications` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) DEFAULT NULL,
   `user_id` bigint(20) NOT NULL,
@@ -1178,10 +1133,9 @@ CREATE TABLE `sms_notifications` (
 -- Table structure for table `sms_payments`
 --
 
-DROP TABLE IF EXISTS `sms_payments`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_payments` (
+CREATE TABLE IF NOT EXISTS `sms_payments` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `invoice_id` int(11) DEFAULT NULL,
@@ -1202,6 +1156,7 @@ CREATE TABLE `sms_payments` (
   PRIMARY KEY (`id`),
   KEY `idx_payments_soc_res` (`society_id`,`resident_id`,`payment_date`),
   KEY `idx_payments_inv` (`invoice_id`),
+  UNIQUE KEY `uq_payment_soc_tx` (`society_id`,`transaction_id`),
   CONSTRAINT `sms_payments_ibfk_1` FOREIGN KEY (`society_id`) REFERENCES `sms_societies` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -1210,10 +1165,9 @@ CREATE TABLE `sms_payments` (
 -- Table structure for table `sms_permissions`
 --
 
-DROP TABLE IF EXISTS `sms_permissions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_permissions` (
+CREATE TABLE IF NOT EXISTS `sms_permissions` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `perm_key` varchar(80) NOT NULL,
   `module_name` varchar(60) NOT NULL,
@@ -1228,10 +1182,9 @@ CREATE TABLE `sms_permissions` (
 -- Table structure for table `sms_persistent_tokens`
 --
 
-DROP TABLE IF EXISTS `sms_persistent_tokens`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_persistent_tokens` (
+CREATE TABLE IF NOT EXISTS `sms_persistent_tokens` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `user_id` bigint(20) NOT NULL,
   `token_hash` char(64) NOT NULL,
@@ -1250,10 +1203,9 @@ CREATE TABLE `sms_persistent_tokens` (
 -- Table structure for table `sms_platform_tickets`
 --
 
-DROP TABLE IF EXISTS `sms_platform_tickets`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_platform_tickets` (
+CREATE TABLE IF NOT EXISTS `sms_platform_tickets` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `created_by` bigint(20) NOT NULL,
@@ -1275,10 +1227,9 @@ CREATE TABLE `sms_platform_tickets` (
 -- Table structure for table `sms_poll_options`
 --
 
-DROP TABLE IF EXISTS `sms_poll_options`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_poll_options` (
+CREATE TABLE IF NOT EXISTS `sms_poll_options` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `poll_id` bigint(20) NOT NULL,
   `option_text` varchar(200) NOT NULL,
@@ -1293,10 +1244,9 @@ CREATE TABLE `sms_poll_options` (
 -- Table structure for table `sms_poll_voters`
 --
 
-DROP TABLE IF EXISTS `sms_poll_voters`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_poll_voters` (
+CREATE TABLE IF NOT EXISTS `sms_poll_voters` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `poll_id` bigint(20) NOT NULL,
   `society_id` int(11) NOT NULL,
@@ -1314,10 +1264,9 @@ CREATE TABLE `sms_poll_voters` (
 -- Table structure for table `sms_poll_votes`
 --
 
-DROP TABLE IF EXISTS `sms_poll_votes`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_poll_votes` (
+CREATE TABLE IF NOT EXISTS `sms_poll_votes` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `poll_id` bigint(20) NOT NULL,
   `option_id` bigint(20) NOT NULL,
@@ -1335,10 +1284,9 @@ CREATE TABLE `sms_poll_votes` (
 -- Table structure for table `sms_polls`
 --
 
-DROP TABLE IF EXISTS `sms_polls`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_polls` (
+CREATE TABLE IF NOT EXISTS `sms_polls` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `created_by` bigint(20) NOT NULL,
@@ -1363,10 +1311,9 @@ CREATE TABLE `sms_polls` (
 -- Table structure for table `sms_resident_privacy_settings`
 --
 
-DROP TABLE IF EXISTS `sms_resident_privacy_settings`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_resident_privacy_settings` (
+CREATE TABLE IF NOT EXISTS `sms_resident_privacy_settings` (
   `user_id` bigint(20) NOT NULL,
   `society_id` int(11) NOT NULL,
   `show_in_directory` tinyint(1) NOT NULL DEFAULT 1,
@@ -1383,10 +1330,9 @@ CREATE TABLE `sms_resident_privacy_settings` (
 -- Table structure for table `sms_resident_staff_mapping`
 --
 
-DROP TABLE IF EXISTS `sms_resident_staff_mapping`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_resident_staff_mapping` (
+CREATE TABLE IF NOT EXISTS `sms_resident_staff_mapping` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `resident_id` bigint(20) NOT NULL,
@@ -1407,10 +1353,9 @@ CREATE TABLE `sms_resident_staff_mapping` (
 -- Table structure for table `sms_role_permissions`
 --
 
-DROP TABLE IF EXISTS `sms_role_permissions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_role_permissions` (
+CREATE TABLE IF NOT EXISTS `sms_role_permissions` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `admin_role_id` int(11) NOT NULL,
   `permission_id` int(11) NOT NULL,
@@ -1427,10 +1372,9 @@ CREATE TABLE `sms_role_permissions` (
 -- Table structure for table `sms_roles`
 --
 
-DROP TABLE IF EXISTS `sms_roles`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_roles` (
+CREATE TABLE IF NOT EXISTS `sms_roles` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `role_name` varchar(50) NOT NULL,
   `description` varchar(255) DEFAULT NULL,
@@ -1443,10 +1387,9 @@ CREATE TABLE `sms_roles` (
 -- Table structure for table `sms_saas_invoices`
 --
 
-DROP TABLE IF EXISTS `sms_saas_invoices`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_saas_invoices` (
+CREATE TABLE IF NOT EXISTS `sms_saas_invoices` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `invoice_number` varchar(40) NOT NULL,
   `society_id` int(11) NOT NULL,
@@ -1459,6 +1402,7 @@ CREATE TABLE `sms_saas_invoices` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `invoice_number` (`invoice_number`),
+  UNIQUE KEY `uq_saas_payment_ref` (`payment_ref`),
   KEY `idx_saas_inv` (`society_id`,`status`),
   CONSTRAINT `sms_saas_invoices_ibfk_1` FOREIGN KEY (`society_id`) REFERENCES `sms_societies` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1468,10 +1412,9 @@ CREATE TABLE `sms_saas_invoices` (
 -- Table structure for table `sms_schema_versions`
 --
 
-DROP TABLE IF EXISTS `sms_schema_versions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_schema_versions` (
+CREATE TABLE IF NOT EXISTS `sms_schema_versions` (
   `version_key` varchar(64) NOT NULL,
   `applied_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`version_key`)
@@ -1482,10 +1425,9 @@ CREATE TABLE `sms_schema_versions` (
 -- Table structure for table `sms_service_categories`
 --
 
-DROP TABLE IF EXISTS `sms_service_categories`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_service_categories` (
+CREATE TABLE IF NOT EXISTS `sms_service_categories` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(100) NOT NULL,
   `slug` varchar(100) NOT NULL,
@@ -1501,10 +1443,9 @@ CREATE TABLE `sms_service_categories` (
 -- Table structure for table `sms_service_favorites`
 --
 
-DROP TABLE IF EXISTS `sms_service_favorites`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_service_favorites` (
+CREATE TABLE IF NOT EXISTS `sms_service_favorites` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `provider_id` bigint(20) NOT NULL,
   `resident_id` bigint(20) NOT NULL,
@@ -1521,10 +1462,9 @@ CREATE TABLE `sms_service_favorites` (
 -- Table structure for table `sms_service_providers`
 --
 
-DROP TABLE IF EXISTS `sms_service_providers`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_service_providers` (
+CREATE TABLE IF NOT EXISTS `sms_service_providers` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `category_id` int(11) NOT NULL,
@@ -1558,10 +1498,9 @@ CREATE TABLE `sms_service_providers` (
 -- Table structure for table `sms_service_reports`
 --
 
-DROP TABLE IF EXISTS `sms_service_reports`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_service_reports` (
+CREATE TABLE IF NOT EXISTS `sms_service_reports` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `provider_id` bigint(20) NOT NULL,
   `society_id` int(11) NOT NULL,
@@ -1583,10 +1522,9 @@ CREATE TABLE `sms_service_reports` (
 -- Table structure for table `sms_service_reviews`
 --
 
-DROP TABLE IF EXISTS `sms_service_reviews`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_service_reviews` (
+CREATE TABLE IF NOT EXISTS `sms_service_reviews` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `provider_id` bigint(20) NOT NULL,
   `society_id` int(11) NOT NULL,
@@ -1606,10 +1544,9 @@ CREATE TABLE `sms_service_reviews` (
 -- Table structure for table `sms_societies`
 --
 
-DROP TABLE IF EXISTS `sms_societies`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_societies` (
+CREATE TABLE IF NOT EXISTS `sms_societies` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `society_name` varchar(150) NOT NULL,
   `society_code` varchar(20) NOT NULL,
@@ -1630,10 +1567,9 @@ CREATE TABLE `sms_societies` (
 -- Table structure for table `sms_society_expenses`
 --
 
-DROP TABLE IF EXISTS `sms_society_expenses`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_society_expenses` (
+CREATE TABLE IF NOT EXISTS `sms_society_expenses` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `category` varchar(80) NOT NULL,
@@ -1655,10 +1591,9 @@ CREATE TABLE `sms_society_expenses` (
 -- Table structure for table `sms_society_facilities`
 --
 
-DROP TABLE IF EXISTS `sms_society_facilities`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_society_facilities` (
+CREATE TABLE IF NOT EXISTS `sms_society_facilities` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `facility_name` varchar(100) NOT NULL,
@@ -1691,10 +1626,9 @@ CREATE TABLE `sms_society_facilities` (
 -- Table structure for table `sms_society_income`
 --
 
-DROP TABLE IF EXISTS `sms_society_income`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_society_income` (
+CREATE TABLE IF NOT EXISTS `sms_society_income` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `category` varchar(80) NOT NULL,
@@ -1715,10 +1649,9 @@ CREATE TABLE `sms_society_income` (
 -- Table structure for table `sms_society_subscriptions`
 --
 
-DROP TABLE IF EXISTS `sms_society_subscriptions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_society_subscriptions` (
+CREATE TABLE IF NOT EXISTS `sms_society_subscriptions` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `plan_id` int(11) NOT NULL,
@@ -1742,10 +1675,9 @@ CREATE TABLE `sms_society_subscriptions` (
 -- Table structure for table `sms_staff_attendance`
 --
 
-DROP TABLE IF EXISTS `sms_staff_attendance`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_staff_attendance` (
+CREATE TABLE IF NOT EXISTS `sms_staff_attendance` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `staff_type` enum('Guard','Daily_Staff','Society_Staff') NOT NULL DEFAULT 'Guard',
@@ -1768,10 +1700,9 @@ CREATE TABLE `sms_staff_attendance` (
 -- Table structure for table `sms_subscription_plans`
 --
 
-DROP TABLE IF EXISTS `sms_subscription_plans`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_subscription_plans` (
+CREATE TABLE IF NOT EXISTS `sms_subscription_plans` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `plan_slug` varchar(40) NOT NULL,
   `plan_name` varchar(80) NOT NULL,
@@ -1792,10 +1723,9 @@ CREATE TABLE `sms_subscription_plans` (
 -- Table structure for table `sms_suggestions`
 --
 
-DROP TABLE IF EXISTS `sms_suggestions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_suggestions` (
+CREATE TABLE IF NOT EXISTS `sms_suggestions` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `resident_id` bigint(20) NOT NULL,
@@ -1820,10 +1750,9 @@ CREATE TABLE `sms_suggestions` (
 -- Table structure for table `sms_units`
 --
 
-DROP TABLE IF EXISTS `sms_units`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_units` (
+CREATE TABLE IF NOT EXISTS `sms_units` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `building_id` int(11) NOT NULL,
@@ -1846,10 +1775,9 @@ CREATE TABLE `sms_units` (
 -- Table structure for table `sms_user_admin_roles`
 --
 
-DROP TABLE IF EXISTS `sms_user_admin_roles`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_user_admin_roles` (
+CREATE TABLE IF NOT EXISTS `sms_user_admin_roles` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `user_id` bigint(20) NOT NULL,
   `society_id` int(11) NOT NULL,
@@ -1871,10 +1799,9 @@ CREATE TABLE `sms_user_admin_roles` (
 -- Table structure for table `sms_user_profiles`
 --
 
-DROP TABLE IF EXISTS `sms_user_profiles`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_user_profiles` (
+CREATE TABLE IF NOT EXISTS `sms_user_profiles` (
   `user_id` bigint(20) NOT NULL,
   `first_name` varchar(50) NOT NULL,
   `last_name` varchar(50) NOT NULL,
@@ -1891,10 +1818,9 @@ CREATE TABLE `sms_user_profiles` (
 -- Table structure for table `sms_user_push_subscriptions`
 --
 
-DROP TABLE IF EXISTS `sms_user_push_subscriptions`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_user_push_subscriptions` (
+CREATE TABLE IF NOT EXISTS `sms_user_push_subscriptions` (
   `user_id` bigint(20) NOT NULL,
   `subscription` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`subscription`)),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
@@ -1907,10 +1833,9 @@ CREATE TABLE `sms_user_push_subscriptions` (
 -- Table structure for table `sms_user_units`
 --
 
-DROP TABLE IF EXISTS `sms_user_units`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_user_units` (
+CREATE TABLE IF NOT EXISTS `sms_user_units` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `user_id` bigint(20) NOT NULL,
@@ -1932,10 +1857,9 @@ CREATE TABLE `sms_user_units` (
 -- Table structure for table `sms_users`
 --
 
-DROP TABLE IF EXISTS `sms_users`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_users` (
+CREATE TABLE IF NOT EXISTS `sms_users` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) DEFAULT NULL,
   `email` varchar(100) NOT NULL,
@@ -1956,10 +1880,9 @@ CREATE TABLE `sms_users` (
 -- Table structure for table `sms_vehicles`
 --
 
-DROP TABLE IF EXISTS `sms_vehicles`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_vehicles` (
+CREATE TABLE IF NOT EXISTS `sms_vehicles` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `resident_id` bigint(20) NOT NULL,
@@ -1981,10 +1904,9 @@ CREATE TABLE `sms_vehicles` (
 -- Table structure for table `sms_vendor_payments`
 --
 
-DROP TABLE IF EXISTS `sms_vendor_payments`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_vendor_payments` (
+CREATE TABLE IF NOT EXISTS `sms_vendor_payments` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `vendor_id` bigint(20) NOT NULL,
@@ -2011,10 +1933,9 @@ CREATE TABLE `sms_vendor_payments` (
 -- Table structure for table `sms_vendors`
 --
 
-DROP TABLE IF EXISTS `sms_vendors`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_vendors` (
+CREATE TABLE IF NOT EXISTS `sms_vendors` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `vendor_name` varchar(120) NOT NULL,
@@ -2036,10 +1957,9 @@ CREATE TABLE `sms_vendors` (
 -- Table structure for table `sms_visitor_passes`
 --
 
-DROP TABLE IF EXISTS `sms_visitor_passes`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_visitor_passes` (
+CREATE TABLE IF NOT EXISTS `sms_visitor_passes` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `resident_id` bigint(20) NOT NULL,
@@ -2060,10 +1980,9 @@ CREATE TABLE `sms_visitor_passes` (
 -- Table structure for table `sms_visitors`
 --
 
-DROP TABLE IF EXISTS `sms_visitors`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
-CREATE TABLE `sms_visitors` (
+CREATE TABLE IF NOT EXISTS `sms_visitors` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `society_id` int(11) NOT NULL,
   `guard_id` bigint(20) NOT NULL,
@@ -2184,7 +2103,7 @@ INSERT IGNORE INTO `sms_service_categories` (`id`, `name`, `slug`, `icon`, `disp
 (3, 'AC Repair', 'ac-repair', '❄️', 3, 1);
 
 -- Developer / Platform Super Admin Account (belongs to NO specific society)
--- Default login: developer@nexaquare.com / Developer@123 (change immediately after first login)
+-- Password must be initialized via CLI reset script before first login.
 INSERT IGNORE INTO `sms_users` (`id`, `society_id`, `email`, `password_hash`, `role_id`, `is_platform_admin`, `status`) VALUES
 (1, NULL, 'developer@nexaquare.com', '$2y$12$b4WFLpM1.9oVd3bqK2i/1eOxXLWW1dbXQpYtpddHUUOyJWnDQSgmi', 1, 1, 'active');
 

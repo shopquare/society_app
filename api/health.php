@@ -15,7 +15,7 @@ $isHealthy = true;
 // 1. PHP & Environment Check
 $checks['environment'] = [
     'php_version' => PHP_VERSION,
-    'app_version' => '1.0.4',
+    'app_version' => '2.0.0',
     'timezone' => date_default_timezone_get(),
     'timestamp' => date('Y-m-d H:i:s T')
 ];
@@ -35,9 +35,9 @@ try {
     ];
 } catch (Throwable $e) {
     $isHealthy = false;
+    error_log('Health check DB error: ' . $e->getMessage());
     $checks['database'] = [
-        'status' => 'disconnected',
-        'error' => $e->getMessage()
+        'status' => 'disconnected'
     ];
 }
 

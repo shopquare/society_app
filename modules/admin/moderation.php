@@ -90,7 +90,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 <div class="p-3 border border-slate-100 rounded-lg bg-slate-50">
                     <div class="font-semibold text-slate-900">${escapeHtml(x.discussion_title)}</div>
                     <div class="text-xs text-slate-500">${escapeHtml(x.reason)} • ${escapeHtml(x.status)}</div>
-                    ${x.status === 'Open' ? `<div class="flex gap-2 mt-2"><button onclick="modAct('moderate_discussion_report',${x.id},'remove_post')" class="px-2 py-1 text-xs bg-rose-600 text-white rounded cursor-pointer">Remove Post</button><button onclick="modAct('moderate_discussion_report',${x.id},'dismiss')" class="px-2 py-1 text-xs bg-slate-200 text-slate-700 rounded cursor-pointer">Dismiss</button></div>` : ''}
+                    ${x.status === 'Pending' ? `<div class="flex gap-2 mt-2"><button onclick="modAct('moderate_discussion_report',${Number(x.id)},'remove_post')" class="px-2 py-1 text-xs bg-rose-600 text-white rounded cursor-pointer">Remove Post</button><button onclick="modAct('moderate_discussion_report',${Number(x.id)},'dismiss')" class="px-2 py-1 text-xs bg-slate-200 text-slate-700 rounded cursor-pointer">Dismiss</button></div>` : ''}
                 </div>`).join('') : '<p class="text-slate-400 text-xs">Zero forum reports.</p>';
 
             const sr = d.service_reports || [];

@@ -17,6 +17,7 @@ $isAdmin = hasPermission('community.moderate');
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     try {
         // Strictly mask reporter personal phone & email from public listings
+        $statusCond = $isAdmin ? '' : " AND lf.status != 'Closed'";
         $stmt = $conn->prepare(
             "SELECT lf.id, lf.report_type, lf.item_name, lf.category, lf.description, lf.event_date,
                     lf.location, lf.photo_path, lf.custody_status, lf.contact_preference, lf.status, lf.created_at,
@@ -24,10 +25,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                     CONCAT(p.first_name, ' ', LEFT(p.last_name, 1), '.') AS reporter_display_name
              FROM sms_lost_found lf
              LEFT JOIN sms_user_profiles p ON lf.reported_by = p.user_id
-             WHERE lf.society_id = :sid AND (lf.status != 'Closed' OR :is_adm = 1)
+             WHERE lf.society_id = :sid{$statusCond}
              ORDER BY lf.created_at DESC LIMIT 60"
         );
-        $stmt->execute([':me' => $userId, ':sid' => $societyId, ':is_adm' => $isAdmin ? 1 : 0]);
+        $stmt->execute([':me' => $userId, ':sid' => $societyId]);
         $items = $stmt->fetchAll();
 
         $claims = [];

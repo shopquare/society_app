@@ -278,7 +278,7 @@ class MainActivity : ComponentActivity() {
             val photoFile = java.io.File(cacheDir, "visitor_${System.currentTimeMillis()}.jpg")
             val uri = androidx.core.content.FileProvider.getUriForFile(
                 this,
-                "com.nexaquare.societyhub.fileprovider",
+                "${BuildConfig.APPLICATION_ID}.fileprovider",
                 photoFile
             )
             pendingCameraUri = uri
@@ -316,11 +316,13 @@ class MainActivity : ComponentActivity() {
             cacheMode = WebSettings.LOAD_DEFAULT
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            allowFileAccess = false
+            allowContentAccess = true
         }
 
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
-            setAcceptThirdPartyCookies(wv, true)
+            setAcceptThirdPartyCookies(wv, false)
             flush()
         }
 
@@ -356,6 +358,9 @@ class MainActivity : ComponentActivity() {
                 if (scheme == "intent") {
                     try {
                         val intent = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply {
+                            addCategory(Intent.CATEGORY_BROWSABLE)
+                            component = null
+                            selector = null
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         startActivity(intent)
@@ -367,7 +372,7 @@ class MainActivity : ComponentActivity() {
 
                 val baseHost = Uri.parse(BuildConfig.BASE_URL).host.orEmpty().lowercase()
                 val isInternalHost = (baseHost.isNotEmpty() && (host == baseHost || host.endsWith(".$baseHost"))) ||
-                    host == "localhost" || host == "127.0.0.1"
+                    (BuildConfig.DEBUG && (host == "localhost" || host == "127.0.0.1"))
 
                 val path = uri.path.orEmpty().lowercase()
                 val query = uri.query.orEmpty().lowercase()
@@ -430,10 +435,17 @@ class MainActivity : ComponentActivity() {
             override fun onPermissionRequest(request: android.webkit.PermissionRequest?) {
                 runOnUiThread {
                     val req = request ?: return@runOnUiThread
+                    val baseHost = Uri.parse(BuildConfig.BASE_URL).host.orEmpty().lowercase()
+                    val originHost = req.origin?.host?.lowercase().orEmpty()
+                    val isTrustedOrigin = originHost.isNotEmpty() && originHost == baseHost
+                    if (!isTrustedOrigin || !req.resources.contains(android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
+                        req.deny()
+                        return@runOnUiThread
+                    }
                     val hasCam = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
                     if (hasCam) {
                         try {
-                            req.grant(req.resources)
+                            req.grant(arrayOf(android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE))
                         } catch (e: Exception) {
                             Log.e("MainActivity", "WebChromeClient onPermissionRequest error: ${e.message}")
                         }
@@ -458,7 +470,7 @@ class MainActivity : ComponentActivity() {
                     val photoFile = java.io.File(cacheDir, "visitor_pick_${System.currentTimeMillis()}.jpg")
                     cameraUri = androidx.core.content.FileProvider.getUriForFile(
                         this@MainActivity,
-                        "com.nexaquare.societyhub.fileprovider",
+                        "${BuildConfig.APPLICATION_ID}.fileprovider",
                         photoFile
                     )
                     cameraPhotoUri = cameraUri
@@ -494,6 +506,7 @@ class MainActivity : ComponentActivity() {
                 try {
                     fileChooserLauncher.launch(chooserIntent)
                 } catch (e: Exception) {
+                    fileUploadCallback?.onReceiveValue(null)
                     fileUploadCallback = null
                     return false
                 }
@@ -638,7 +651,21 @@ class MainActivity : ComponentActivity() {
         fun isNativeApp(): Boolean = true
 
         @JavascriptInterface
-        fun getAppVersion(): String = "1.0.9"
+        fun getAppVersion(): String = BuildConfig.VERSION_NAME
+    }
+
+    private fun isTrustedBaseOrigin(targetUrl: String): Boolean {
+        return try {
+            val baseUri = Uri.parse(BuildConfig.BASE_URL)
+            val targetUri = Uri.parse(targetUrl)
+            val baseHost = baseUri.host?.lowercase().orEmpty()
+            val targetHost = targetUri.host?.lowercase().orEmpty()
+            val targetScheme = targetUri.scheme?.lowercase().orEmpty()
+            val schemeOk = targetScheme == "https" || (BuildConfig.DEBUG && targetScheme == "http")
+            schemeOk && baseHost.isNotEmpty() && targetHost == baseHost
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun handleWebViewDownload(
@@ -648,22 +675,24 @@ class MainActivity : ComponentActivity() {
         mimeType: String?
     ) {
         if (url.isNullOrBlank()) return
+        val startUrl: String = url
         Toast.makeText(this, "Opening file...", Toast.LENGTH_SHORT).show()
 
         Thread {
+            var activeConn: java.net.HttpURLConnection? = null
             try {
-                val cookies = CookieManager.getInstance().getCookie(url)
-                var currentUrl = url
-                var conn: java.net.HttpURLConnection? = null
+                var currentUrl: String = startUrl
                 var redirects = 0
 
                 while (redirects < 5) {
+                    val trustedHop = isTrustedBaseOrigin(currentUrl)
+                    val hopCookies = if (trustedHop) CookieManager.getInstance().getCookie(currentUrl) else null
                     val c = (java.net.URL(currentUrl).openConnection() as java.net.HttpURLConnection).apply {
                         instanceFollowRedirects = false
                         connectTimeout = 15000
                         readTimeout = 20000
                         if (!userAgent.isNullOrBlank()) setRequestProperty("User-Agent", userAgent)
-                        if (!cookies.isNullOrBlank()) setRequestProperty("Cookie", cookies)
+                        if (trustedHop && !hopCookies.isNullOrBlank()) setRequestProperty("Cookie", hopCookies)
                     }
                     val code = c.responseCode
                     if (code in 300..399) {
@@ -674,21 +703,20 @@ class MainActivity : ComponentActivity() {
                         redirects++
                         continue
                     }
-                    conn = c
+                    activeConn = c
                     break
                 }
 
-                val activeConn = conn ?: throw Exception("Failed to connect")
-                if (activeConn.responseCode !in 200..299) {
-                    activeConn.disconnect()
+                val conn = activeConn ?: throw Exception("Failed to connect")
+                if (conn.responseCode !in 200..299) {
                     runOnUiThread {
-                        Toast.makeText(this@MainActivity, "Unable to download file (HTTP ${activeConn.responseCode}).", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, "Unable to download file (HTTP ${conn.responseCode}).", Toast.LENGTH_SHORT).show()
                     }
                     return@Thread
                 }
 
-                val serverDisp = activeConn.getHeaderField("Content-Disposition") ?: contentDisposition
-                val serverMime = activeConn.contentType?.substringBefore(';')?.trim()?.takeIf { it.isNotEmpty() }
+                val serverDisp = conn.getHeaderField("Content-Disposition") ?: contentDisposition
+                val serverMime = conn.contentType?.substringBefore(';')?.trim()?.takeIf { it.isNotEmpty() }
                     ?: mimeType?.takeIf { it.isNotBlank() }
                     ?: "application/pdf"
 
@@ -699,11 +727,23 @@ class MainActivity : ComponentActivity() {
                 }
                 val resolvedMime = if (fileName.endsWith(".pdf", true)) "application/pdf" else serverMime
 
-                val bytes = activeConn.inputStream.use { it.readBytes() }
-                activeConn.disconnect()
-
                 val outFile = java.io.File(cacheDir, fileName)
-                outFile.writeBytes(bytes)
+                val maxBytes = 25L * 1024L * 1024L
+                var totalRead = 0L
+                conn.inputStream.use { input ->
+                    outFile.outputStream().use { output ->
+                        val buf = ByteArray(8192)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            totalRead += n
+                            if (totalRead > maxBytes) {
+                                throw Exception("File exceeds 25 MB download limit")
+                            }
+                            output.write(buf, 0, n)
+                        }
+                    }
+                }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     try {
@@ -714,7 +754,9 @@ class MainActivity : ComponentActivity() {
                         }
                         val dlUri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                         if (dlUri != null) {
-                            contentResolver.openOutputStream(dlUri)?.use { it.write(bytes) }
+                            contentResolver.openOutputStream(dlUri)?.use { os ->
+                                outFile.inputStream().use { it.copyTo(os) }
+                            }
                         }
                     } catch (e: Exception) {
                         Log.w("MainActivity", "MediaStore download copy failed: ${e.message}")
@@ -752,6 +794,8 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     Toast.makeText(this@MainActivity, "Download failed: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
+            } finally {
+                try { activeConn?.disconnect() } catch (_: Exception) {}
             }
         }.start()
     }

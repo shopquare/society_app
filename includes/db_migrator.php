@@ -50,7 +50,7 @@ function isDatabaseInitialized(PDO $conn): bool {
  * @param string|null $sqlFilePath Path to the .sql file (defaults to config/db.sql)
  * @return array ['success' => bool, 'tables' => array, 'message' => string]
  */
-function runDatabaseMigration(PDO $conn, ?string $sqlFilePath = null): array {
+function runDatabaseMigration(PDO $conn, ?string $sqlFilePath = null, bool $allowDestructive = false): array {
     if ($sqlFilePath === null) {
         $prodBlank = dirname(__DIR__) . '/config/production_blank_with_developer.sql';
         $filePath = (!shouldSeedDemoData() && is_file($prodBlank))
@@ -75,6 +75,13 @@ function runDatabaseMigration(PDO $conn, ?string $sqlFilePath = null): array {
             'tables' => [],
             'message' => 'Migration SQL file is empty or unreadable.'
         ];
+    }
+
+    if (!$allowDestructive) {
+        // C3: Never execute DROP TABLE statements during runtime/auto-migration
+        $sql = (string)preg_replace('/^\s*DROP\s+TABLE\s+IF\s+EXISTS\s+[^;]+;\s*$/im', '', $sql);
+        $sql = (string)preg_replace('/\bCREATE\s+TABLE\s+(?!IF\s+NOT\s+EXISTS)/i', 'CREATE TABLE IF NOT EXISTS ', $sql);
+        $sql = (string)preg_replace('/\bINSERT\s+INTO\s+/i', 'INSERT IGNORE INTO ', $sql);
     }
 
     execSqlStatementsWithFkFallback($conn, $sql);
@@ -105,7 +112,7 @@ function ensureDatabaseMigrated(PDO $conn): bool {
         return true;
     }
 
-    $schemaVersion = '2026_12_25_v2_r6';
+    $schemaVersion = '2026_12_26_v2_r7';
     try {
         if (!shouldSeedDemoData()) {
             $vStmt = $conn->prepare("SELECT version_key FROM sms_schema_versions WHERE version_key = :v LIMIT 1");
@@ -504,6 +511,29 @@ function ensureSchemaUpgrades(PDO $conn): void {
         $chkPlanTier = $conn->query("SHOW COLUMNS FROM sms_advertisements LIKE 'target_plan_tier'")->fetch();
         if (!$chkPlanTier) {
             execSqlStatementsWithFkFallback($conn, "ALTER TABLE sms_advertisements ADD COLUMN target_plan_tier ENUM('all', 'free', 'paid') NOT NULL DEFAULT 'all' AFTER target_audience");
+        }
+        // C2: Replay-protection UNIQUE indexes for Razorpay references
+        try {
+            $saasIdx = $conn->query("SHOW INDEX FROM sms_saas_invoices WHERE Key_name = 'uq_saas_payment_ref'")->fetch();
+            if (!$saasIdx) {
+                $dupRef = (int)$conn->query("SELECT COUNT(*) FROM (SELECT payment_ref FROM sms_saas_invoices WHERE payment_ref IS NOT NULL AND payment_ref != '' GROUP BY payment_ref HAVING COUNT(*) > 1) d")->fetchColumn();
+                if ($dupRef === 0) {
+                    $conn->exec("ALTER TABLE sms_saas_invoices ADD UNIQUE KEY uq_saas_payment_ref (payment_ref)");
+                }
+            }
+        } catch (Throwable $idxEx) {
+            error_log('uq_saas_payment_ref migration notice: ' . $idxEx->getMessage());
+        }
+        try {
+            $payIdx = $conn->query("SHOW INDEX FROM sms_payments WHERE Key_name = 'uq_payment_soc_tx'")->fetch();
+            if (!$payIdx) {
+                $dupTx = (int)$conn->query("SELECT COUNT(*) FROM (SELECT society_id, transaction_id FROM sms_payments WHERE transaction_id IS NOT NULL AND transaction_id != '' GROUP BY society_id, transaction_id HAVING COUNT(*) > 1) d")->fetchColumn();
+                if ($dupTx === 0) {
+                    $conn->exec("ALTER TABLE sms_payments ADD UNIQUE KEY uq_payment_soc_tx (society_id, transaction_id)");
+                }
+            }
+        } catch (Throwable $idxEx) {
+            error_log('uq_payment_soc_tx migration notice: ' . $idxEx->getMessage());
         }
         $chkPriority = $conn->query("SHOW COLUMNS FROM sms_advertisements LIKE 'priority'")->fetch();
         if (!$chkPriority) {

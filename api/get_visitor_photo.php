@@ -16,7 +16,12 @@ if ($fileName === null) {
 }
 
 $token = (string)($_GET['token'] ?? '');
-$isTokenAuthorized = ($token !== '' && verifyVisitorPhotoToken($token, $fileName));
+$sessionSocietyId = (int)($_SESSION['society_id'] ?? 0);
+if ($token !== '') {
+    startSecureSession();
+    $sessionSocietyId = (int)($_SESSION['society_id'] ?? 0);
+}
+$isTokenAuthorized = ($token !== '' && verifyVisitorPhotoToken($token, $fileName, $sessionSocietyId));
 
 if (!$isTokenAuthorized) {
     startSecureSession();
@@ -25,15 +30,16 @@ if (!$isTokenAuthorized) {
     try {
         // Verify requester is authorized to view this visitor photo within their society (and own unit for residents)
         $societyId = (int)$_SESSION['society_id'];
-        $likePattern = '%' . $fileName;
+        $escapedName = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $fileName);
+        $likePattern = '%' . $escapedName;
 
         if ((int)$_SESSION['role_id'] === 3) {
             $residentId = (int)$_SESSION['user_id'];
             $stmt = $conn->prepare(
-                'SELECT v.id
+                "SELECT v.id
                  FROM sms_visitors v
                  WHERE v.society_id = :society_id
-                   AND v.photo_path LIKE :photo
+                   AND v.photo_path LIKE :photo ESCAPE '\\\\'
                    AND (
                        v.resident_id = :resident_id
                        OR EXISTS (
@@ -49,7 +55,7 @@ if (!$isTokenAuthorized) {
                              AND targetu.user_id = v.resident_id
                        )
                    )
-                 LIMIT 1'
+                 LIMIT 1"
             );
             $stmt->execute([
                 ':society_id' => $societyId,
@@ -60,7 +66,7 @@ if (!$isTokenAuthorized) {
             ]);
         } else {
             $stmt = $conn->prepare(
-                'SELECT id FROM sms_visitors WHERE society_id = :society_id AND photo_path LIKE :photo LIMIT 1'
+                "SELECT id FROM sms_visitors WHERE society_id = :society_id AND photo_path LIKE :photo ESCAPE '\\\\' LIMIT 1"
             );
             $stmt->execute([
                 ':society_id' => $societyId,

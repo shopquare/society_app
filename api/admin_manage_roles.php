@@ -132,9 +132,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $conn->rollBack();
                     jsonError('Unauthorized role modification blocked.', 403);
                 }
-                if ($existingRole['society_id'] === null && $actorRoleId !== 1) {
+                if ($existingRole['society_id'] === null && !isPlatformSuperAdmin()) {
                     $conn->rollBack();
-                    jsonError('Only Super Admin can edit platform template roles.', 403);
+                    jsonError('Only Platform Super Admin can edit global template roles.', 403);
                 }
 
                 $upd = $conn->prepare("UPDATE sms_admin_roles SET role_name = :name, description = :desc WHERE id = :id");
@@ -163,7 +163,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $chk = $conn->prepare("SELECT id, society_id, role_slug, is_active FROM sms_admin_roles WHERE id = :id LIMIT 1");
             $chk->execute([':id' => $roleId]);
             $role = $chk->fetch();
-            if (!$role || $role['role_slug'] === 'super_admin' || ($role['society_id'] !== null && (int)$role['society_id'] !== $societyId)) {
+            if (!$role || $role['role_slug'] === 'super_admin' || ($role['society_id'] !== null && (int)$role['society_id'] !== $societyId) || ($role['society_id'] === null && !isPlatformSuperAdmin())) {
                 jsonError('Cannot toggle this role.', 403);
             }
             $newState = ((int)$role['is_active'] === 1) ? 0 : 1;

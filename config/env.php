@@ -93,16 +93,16 @@ function appBasePath(): string {
  * Returns the configured public application origin (e.g. 'http://localhost').
  */
 function appUrl(): string {
-    if (!empty($_SERVER['HTTP_HOST'])) {
+    $configured = rtrim((string)envValue('APP_URL', ''), '/');
+    if ($configured !== '' && preg_match('#^https?://[A-Za-z0-9.\-:]+$#', $configured)) {
+        return $configured;
+    }
+    if (!empty($_SERVER['HTTP_HOST']) && preg_match('/^[A-Za-z0-9.\-]+(?::\d{1,5})?$/', (string)$_SERVER['HTTP_HOST'])) {
         $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')
+            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
             || (!empty($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
         $scheme = $isHttps ? 'https' : 'http';
         return $scheme . '://' . $_SERVER['HTTP_HOST'];
     }
-    $configured = rtrim((string)envValue('APP_URL', ''), '/');
-    if ($configured !== '') {
-        return $configured;
-    }
-    return 'https://society.infy.click';
+    return 'https://society.nexaquare.com';
 }

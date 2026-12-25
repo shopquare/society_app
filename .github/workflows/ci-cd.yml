@@ -130,7 +130,7 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ${{ vars.FTP_PROTOCOL || 'ftp' }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
           port: 21
           timeout: 60000
           server-dir: ${{ vars.FTP_SERVER_DIR || '/htdocs/' }}
@@ -214,7 +214,7 @@ jobs:
           server: ${{ secrets.HOSTINGER_FTP_SERVER }}
           username: ${{ secrets.HOSTINGER_FTP_USERNAME }}
           password: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
-          protocol: ${{ vars.HOSTINGER_FTP_PROTOCOL || 'ftp' }}
+          protocol: ${{ vars.HOSTINGER_FTP_PROTOCOL || 'ftps' }}
           port: ${{ vars.HOSTINGER_FTP_PORT || '21' }}
           timeout: 60000
           server-dir: ${{ vars.HOSTINGER_FTP_DIR || '/public_html/society_app/' }}

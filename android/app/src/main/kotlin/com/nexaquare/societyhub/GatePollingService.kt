@@ -87,22 +87,15 @@ class GatePollingService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        Log.d(TAG, "Task removed, scheduling foreground service restart...")
-        val restartIntent = Intent(applicationContext, GatePollingService::class.java).apply {
-            setPackage(packageName)
-        }
-        val flags = PendingIntent.FLAG_ONE_SHOT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
-        val restartPendingIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            PendingIntent.getForegroundService(applicationContext, 101, restartIntent, flags)
-        } else {
-            PendingIntent.getService(applicationContext, 101, restartIntent, flags)
-        }
-        val alarmManager = applicationContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-        alarmManager?.set(
-            AlarmManager.ELAPSED_REALTIME_WAKEUP,
-            SystemClock.elapsedRealtime() + 1000,
-            restartPendingIntent
-        )
+        // Android 12+ forbids starting FGS from background alarms; FCM push handles wake-up alerts.
+        Log.d(TAG, "Task removed; relying on FCM high-priority push notifications.")
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        // Android 15/16 requires stopping dataSync foreground services promptly on timeout.
+        Log.w(TAG, "Foreground service timeout reached (fgsType=$fgsType); stopping cleanly.")
+        serviceJob.cancel()
+        stopSelf(startId)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

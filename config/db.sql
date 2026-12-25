@@ -43,17 +43,17 @@ CREATE TABLE IF NOT EXISTS sms_users (
     FOREIGN KEY (role_id) REFERENCES sms_roles(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Demo Users (Password for all: 'password')
+-- Demo Users (hashes initialized via CLI seeder; never hardcode shared passwords)
 INSERT IGNORE INTO sms_users (id, society_id, email, password_hash, role_id, status) VALUES
-(1, 1, 'admin@demo.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 1, 'active'),
-(2, 1, 'committee@demo.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 2, 'active'),
-(3, 1, 'resident@demo.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 3, 'active'),
-(4, 1, 'guard@demo.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 4, 'active'),
-(5, 1, 'yarun520@gmail.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 3, 'active'),
-(6, 1, 'yarun037@gmail.com', '$2y$10$fCzPYbrySVLnHHFSHj7QgOCXAcv0Oh0Iw6crtklGFVEhf/TAb6OWu', 3, 'active'),
-(7, 1, 'bosdikee@gmail.com', '$2y$10$iAiYKIlLPNt4UoXY2b6Xu.fpfo/MDWU09WutnR0/DVXfO8Zut4QE2', 3, 'active'),
-(8, 1, 'laundarirani@gmail.com', '$2y$10$Z2uyhQTQLDEzyt6BzIm7t.Ly16ON0D39uav04mM9AxhMIPrpq7gZK', 3, 'active'),
-(9, 1, 'ohhyehhbaby@ohh.com', '$2y$10$Z0fvr8Zg7ox58t7EVAnDVe2PIaXp7xOSREooyfNRxC97nnxiQAW3.', 3, 'active');
+(1, 1, 'admin@demo.com', '!LOCKED_SET_VIA_CLI!', 1, 'active'),
+(2, 1, 'committee@demo.com', '!LOCKED_SET_VIA_CLI!', 2, 'active'),
+(3, 1, 'resident@demo.com', '!LOCKED_SET_VIA_CLI!', 3, 'active'),
+(4, 1, 'guard@demo.com', '!LOCKED_SET_VIA_CLI!', 4, 'active'),
+(5, 1, 'yarun520@gmail.com', '!LOCKED_SET_VIA_CLI!', 3, 'active'),
+(6, 1, 'yarun037@gmail.com', '!LOCKED_SET_VIA_CLI!', 3, 'active'),
+(7, 1, 'bosdikee@gmail.com', '!LOCKED_SET_VIA_CLI!', 3, 'active'),
+(8, 1, 'laundarirani@gmail.com', '!LOCKED_SET_VIA_CLI!', 3, 'active'),
+(9, 1, 'ohhyehhbaby@ohh.com', '!LOCKED_SET_VIA_CLI!', 3, 'active');
 
 -- 4. User Profiles Table
 CREATE TABLE IF NOT EXISTS sms_user_profiles (

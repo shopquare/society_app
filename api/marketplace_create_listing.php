@@ -94,7 +94,8 @@ try {
             if ($imgInfo === false) continue;
 
             $extMap = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp'];
-            $ext = $extMap[$imgInfo[2]] ?? 'jpg';
+            if (!isset($extMap[$imgInfo[2]])) continue;
+            $ext = $extMap[$imgInfo[2]];
 
             $fileName = 'mkt_' . time() . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
             $targetPath = $uploadDir . $fileName;

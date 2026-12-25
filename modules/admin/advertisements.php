@@ -7,6 +7,9 @@ if (!isset($_SESSION['logged_in']) || !hasRole([1, 2])) {
     header('Location: ' . appBasePath() . '/login');
     exit();
 }
+if (!isPlatformSuperAdmin()) {
+    requirePermission('ads.manage');
+}
 
 $csrfToken = generateCsrfToken();
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
@@ -272,12 +275,12 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Company Logo</label>
-                                <input type="file" id="form-logo-file" name="company_logo" accept="image/jpeg,image/png,image/webp,image/svg+xml" onchange="previewUploadImage(this, 'preview-logo-img')" class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700 hover:file:bg-slate-300 cursor-pointer">
-                                <span class="text-[10px] text-slate-400 mt-1 block">Square SVG/PNG (Max 5MB)</span>
+                                <input type="file" id="form-logo-file" name="company_logo" accept="image/jpeg,image/png,image/webp" onchange="previewUploadImage(this, 'preview-logo-img')" class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700 hover:file:bg-slate-300 cursor-pointer">
+                                <span class="text-[10px] text-slate-400 mt-1 block">Square PNG/JPG/WebP (Max 5MB)</span>
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Banner Creative</label>
-                                <input type="file" id="form-banner-file" name="banner_image" accept="image/jpeg,image/png,image/webp,image/svg+xml" onchange="previewUploadImage(this, 'preview-banner-img')" class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700 hover:file:bg-slate-300 cursor-pointer">
+                                <input type="file" id="form-banner-file" name="banner_image" accept="image/jpeg,image/png,image/webp" onchange="previewUploadImage(this, 'preview-banner-img')" class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700 hover:file:bg-slate-300 cursor-pointer">
                                 <span class="text-[10px] text-slate-400 mt-1 block">800x400 Landscape (Max 10MB)</span>
                             </div>
                         </div>
@@ -683,6 +686,8 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
             const planFilterEl = document.getElementById('form-target-plan-filter');
             if (planFilterEl) planFilterEl.value = 'all';
             renderTargetSocietyOptions('global');
+            document.getElementById('preview-logo-img').src = `${appPath('/assets/icon-192.svg')}`;
+            document.getElementById('preview-banner-img').src = `${appPath('/uploads/ads/banners/zomato_banner.svg')}`;
             document.getElementById('form-cta-text').value = 'View Offer';
             document.getElementById('form-start-date').value = new Date().toISOString().split('T')[0];
             const future = new Date();

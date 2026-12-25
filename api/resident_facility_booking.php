@@ -236,8 +236,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $fee = (float)($facility['booking_cost_per_slot'] ?? 0);
-        $payStatus = $fee > 0 ? ($paymentRef !== '' ? 'Paid' : 'Pending') : 'Free';
-        $bookingStatus = ((int)$facility['requires_approval'] === 1) ? 'Pending_Approval' : 'Confirmed';
+        // H8: Never auto-mark self-declared payment_ref as Paid — hold as Pending until admin verifies
+        $payStatus = $fee > 0 ? 'Pending' : 'Free';
+        $bookingStatus = ((int)$facility['requires_approval'] === 1 || $fee > 0) ? 'Pending_Approval' : 'Confirmed';
 
         $conn->prepare(
             "INSERT INTO sms_facility_bookings (society_id, facility_id, resident_id, booking_date, start_time, end_time, status, notes, booking_fee, payment_status, payment_ref)

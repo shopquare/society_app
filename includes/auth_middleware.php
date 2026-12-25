@@ -132,6 +132,10 @@ function attemptPersistentLogin(string $rawToken): bool {
 
         if ($user) {
             startSecureSession();
+            // H10: Regenerate session ID and rotate remember-me token on auto-login
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                @session_regenerate_id(true);
+            }
             $_SESSION['logged_in'] = true;
             $_SESSION['user_id'] = (int)$user['user_id'];
             $_SESSION['society_id'] = $user['society_id'] !== null ? (int)$user['society_id'] : null;
@@ -142,17 +146,19 @@ function attemptPersistentLogin(string $rawToken): bool {
             $_SESSION['unit_number'] = $user['unit_number'] ?? null;
             $_SESSION['created_at'] = time();
 
-            // Refresh token expiry for another 30 days (sliding window in DB + cookie)
+            $newRawToken = bin2hex(random_bytes(32));
+            $newTokenHash = hash('sha256', $newRawToken);
             $newExpiry = (new DateTime('+30 days'))->format('Y-m-d H:i:s');
-            $upd = $conn->prepare("UPDATE sms_persistent_tokens SET expires_at = :exp WHERE id = :id");
-            $upd->execute([':exp' => $newExpiry, ':id' => $user['id']]);
+            $upd = $conn->prepare("UPDATE sms_persistent_tokens SET token_hash = :th, expires_at = :exp WHERE id = :id");
+            $upd->execute([':th' => $newTokenHash, ':exp' => $newExpiry, ':id' => $user['id']]);
 
             if (!headers_sent()) {
                 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                    || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
                     || (($_SERVER['SERVER_PORT'] ?? null) == 443);
                 setcookie(
                     'society_remember',
-                    $rawToken,
+                    $newRawToken,
                     [
                         'expires' => time() + (30 * 86400),
                         'path' => appBasePath() ?: '/',

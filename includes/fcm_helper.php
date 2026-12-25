@@ -42,7 +42,11 @@ function getFcmAccessToken(): ?array {
     }
 
     $privateKey = str_replace(['\\n', '\n'], "\n", $privateKeyRaw);
-    $cacheFile = sys_get_temp_dir() . '/sg_fcm_tok_' . md5($clientEmail) . '.json';
+    $cacheDir = dirname(__DIR__) . '/logs/cache';
+    if (!is_dir($cacheDir)) {
+        @mkdir($cacheDir, 0700, true);
+    }
+    $cacheFile = $cacheDir . '/fcm_tok_' . hash('sha256', $clientEmail) . '.json';
     if (is_file($cacheFile)) {
         $cached = json_decode((string)@file_get_contents($cacheFile), true);
         if (is_array($cached) && !empty($cached['access_token']) && ($cached['expires_at'] ?? 0) > time() + 60) {
@@ -79,6 +83,8 @@ function getFcmAccessToken(): ?array {
         ]),
         CURLOPT_TIMEOUT => 6,
         CURLOPT_CONNECTTIMEOUT => 4,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
     ]);
     $resp = curl_exec($ch);
     $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -95,7 +101,8 @@ function getFcmAccessToken(): ?array {
     @file_put_contents($cacheFile, json_encode([
         'access_token' => $token,
         'expires_at' => $now + (int)($json['expires_in'] ?? 3500),
-    ]));
+    ]), LOCK_EX);
+    @chmod($cacheFile, 0600);
 
     return ['project_id' => $projectId, 'access_token' => $token];
 }

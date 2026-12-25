@@ -77,6 +77,15 @@ try {
         }
     }
 
+    // Validate assigned_to belongs to the same society (M5)
+    if ($assignedTo !== null && $assignedTo > 0) {
+        $asChk = $conn->prepare("SELECT id FROM sms_users WHERE id = :id AND society_id = :sid AND status = 'active' LIMIT 1");
+        $asChk->execute([':id' => $assignedTo, ':sid' => $societyId]);
+        if (!$asChk->fetch()) {
+            jsonError('Assigned responder does not belong to your society.', 400);
+        }
+    }
+
     if (function_exists('logAudit')) {
         logAudit(
             $conn,
@@ -91,7 +100,7 @@ try {
 
     jsonSuccess([
         'message' => "Emergency alert updated to {$status}.",
-        'status' => $status,
+        'alert_status' => $status,
         'updated_at' => $now
     ]);
 } catch (Throwable $e) {

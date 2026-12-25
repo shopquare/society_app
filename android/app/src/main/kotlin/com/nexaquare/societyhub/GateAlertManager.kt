@@ -446,14 +446,19 @@ object GateAlertManager {
         val normalizedAction = if (status.equals("Entered", ignoreCase = true) || status.equals("Approve", ignoreCase = true)) "Approve" else "Deny"
         val normalizedStatus = if (normalizedAction == "Approve") "Entered" else "Denied"
 
-        // Layer 1: If MainActivity is alive with WebView, execute in web session directly
-        MainActivity.instance?.let { mainAct ->
-            mainAct.runOnUiThread {
-                try {
-                    mainAct.executeApprovalInWeb(visitorId, normalizedAction)
-                } catch (e: Exception) {
-                    Log.d(TAG, "WebView executeApproval error: ${e.message}")
+        // Avoid dual-fire 409 races: when an action token is available, submit exclusively via OkHttp.
+        // Fall back to WebView JS (which includes the active session CSRF token) only when no token is present.
+        if (resolvedToken.isEmpty()) {
+            MainActivity.instance?.let { mainAct ->
+                mainAct.runOnUiThread {
+                    try {
+                        mainAct.executeApprovalInWeb(visitorId, normalizedAction)
+                    } catch (e: Exception) {
+                        Log.d(TAG, "WebView executeApproval error: ${e.message}")
+                    }
                 }
+                callback(true, "Forwarded to active app session")
+                return
             }
         }
 

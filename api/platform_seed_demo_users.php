@@ -1,50 +1,37 @@
 <?php
 // api/platform_seed_demo_users.php
-// Idempotent Platform-Admin-only (or CLI) seeder for @demo.com role profiles.
+// CLI-only idempotent seeder for @demo.com role profiles.
+// Never executable over HTTP.
 
-$isBootstrap = false;
-if (PHP_SAPI === 'cli') {
-    require_once __DIR__ . '/../config/db.php';
-    require_once __DIR__ . '/../includes/db_migrator.php';
-    ensureDatabaseMigrated($conn);
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode(['status' => 'error', 'message' => 'Forbidden: CLI execution only.']);
+    exit(1);
+}
+
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/db_migrator.php';
+
+$seedPassword = trim((string)(getenv('DEMO_SEED_PASSWORD') ?: ''));
+if ($seedPassword === '') {
+    $seedPassword = bin2hex(random_bytes(8));
+    $generatedPwd = true;
 } else {
-    require_once __DIR__ . '/../includes/api_bootstrap.php';
-    initApi(['GET', 'POST']);
-    try {
-        $userCount = (int)$conn->query("SELECT COUNT(*) FROM sms_users")->fetchColumn();
-    } catch (Throwable $_) {
-        $userCount = 0;
-    }
-    $isBootstrap = ($userCount === 0);
-    if (!$isBootstrap) {
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            jsonError('Method not allowed.', 405);
-        }
-        requireApiPermission('saas.platform');
-        $raw = file_get_contents('php://input');
-        $data = json_decode($raw ?: '{}', true) ?: [];
-        requireCsrfToken($data['csrf_token'] ?? null);
-    }
+    $generatedPwd = false;
 }
 
 try {
-    // 0. Drop & recreate all tables when ?reset=1 is passed during empty-DB bootstrap
-    require_once __DIR__ . '/../includes/db_migrator.php';
-    if ($isBootstrap && !empty($_GET['reset'])) {
-        $conn->exec('SET FOREIGN_KEY_CHECKS = 0');
-        $tables = $conn->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
-        foreach ($tables as $t) {
-            $conn->exec("DROP TABLE IF EXISTS `{$t}`");
-        }
-        $conn->exec('SET FOREIGN_KEY_CHECKS = 1');
-        runDatabaseMigration($conn);
-    } else {
-        ensureDatabaseMigrated($conn);
-    }
+    ensureDatabaseMigrated($conn);
     $conn->exec("INSERT IGNORE INTO sms_roles (id, role_name) VALUES (1, 'Super Admin'), (2, 'Committee'), (3, 'Resident'), (4, 'Guard')");
-    $conn->exec("INSERT IGNORE INTO sms_admin_roles (id, society_id, role_name, is_system) VALUES (1, NULL, 'Super Admin', 1), (2, NULL, 'Society Chairman', 1), (3, NULL, 'Secretary', 1), (4, NULL, 'Treasurer', 1), (5, NULL, 'Security Manager', 1), (6, NULL, 'Facility Manager', 1)");
+    $conn->exec("INSERT IGNORE INTO sms_admin_roles (id, society_id, role_slug, role_name, base_role_id, is_system, is_active) VALUES
+        (1, NULL, 'super_admin', 'Super Admin', 1, 1, 1),
+        (2, NULL, 'chairman', 'Society Chairman', 2, 1, 1),
+        (3, NULL, 'secretary', 'Secretary', 2, 1, 1),
+        (4, NULL, 'treasurer', 'Treasurer', 2, 1, 1),
+        (5, NULL, 'security_manager', 'Security Manager', 2, 1, 1),
+        (6, NULL, 'facility_manager', 'Facility Manager', 2, 1, 1)");
 
-    // 1. Ensure a target society exists (prefer id=10 or first active society)
     $societyId = (int)$conn->query("SELECT id FROM sms_societies WHERE status = 'Active' ORDER BY (id = 10) DESC, id ASC LIMIT 1")->fetchColumn();
     if ($societyId <= 0) {
         $conn->prepare("INSERT INTO sms_societies (society_name, society_code, address, city, state, zip_code, status) VALUES ('Sunshine Residency', 'SUN010', '100 Main Road', 'Pune', 'Maharashtra', '411001', 'Active')")
@@ -52,8 +39,9 @@ try {
         $societyId = (int)$conn->lastInsertId();
     }
 
-    // 2. Ensure Tower A + unit TA-101 + Main Gate exist for resident/guard demo profiles
-    $bId = (int)$conn->query("SELECT id FROM sms_buildings WHERE society_id = {$societyId} AND is_active = 1 ORDER BY id ASC LIMIT 1")->fetchColumn();
+    $bStmt = $conn->prepare("SELECT id FROM sms_buildings WHERE society_id = :sid AND is_active = 1 ORDER BY id ASC LIMIT 1");
+    $bStmt->execute([':sid' => $societyId]);
+    $bId = (int)$bStmt->fetchColumn();
     if ($bId <= 0) {
         $conn->prepare("INSERT INTO sms_buildings (society_id, building_name, building_code, total_floors, is_active) VALUES (?, 'Tower A', 'TA', 5, 1)")
             ->execute([$societyId]);
@@ -65,14 +53,16 @@ try {
         $conn->prepare("INSERT INTO sms_units (society_id, building_id, unit_number, floor_number, flat_type, status) VALUES (?, ?, 'TA-101', 1, '2BHK', 'Occupied')")
             ->execute([$societyId, $bId]);
     }
-    $gateId = (int)$conn->query("SELECT id FROM sms_gates WHERE society_id = {$societyId} AND is_active = 1 ORDER BY id ASC LIMIT 1")->fetchColumn();
+    $gStmt = $conn->prepare("SELECT id FROM sms_gates WHERE society_id = :sid AND is_active = 1 ORDER BY id ASC LIMIT 1");
+    $gStmt->execute([':sid' => $societyId]);
+    $gateId = (int)$gStmt->fetchColumn();
     if ($gateId <= 0) {
-        $conn->prepare("INSERT INTO sms_gates (society_id, gate_name, gate_code, gate_type, is_active) VALUES (?, 'Main Gate', 'GATE-1', 'Main', 1)")
+        $conn->prepare("INSERT INTO sms_gates (society_id, gate_name, gate_type, open_time, close_time, is_active) VALUES (?, 'Main Gate', 'Main', '00:00:00', '23:59:59', 1)")
             ->execute([$societyId]);
         $gateId = (int)$conn->lastInsertId();
     }
 
-    $passwordHash = password_hash('password', PASSWORD_BCRYPT);
+    $passwordHash = password_hash($seedPassword, PASSWORD_BCRYPT);
     $accounts = [
         ['email' => 'platform@demo.com',  'role_id' => 1, 'is_platform_admin' => 1, 'admin_role_id' => 1,    'first' => 'Platform',  'last' => 'Owner',     'phone' => '9700000001', 'unit' => null],
         ['email' => 'admin@demo.com',     'role_id' => 1, 'is_platform_admin' => 0, 'admin_role_id' => 1,    'first' => 'Society',   'last' => 'Admin',     'phone' => '9700000002', 'unit' => null],
@@ -121,33 +111,23 @@ try {
             $uLink = $conn->prepare("SELECT id FROM sms_user_units WHERE user_id = ? AND society_id = ? LIMIT 1");
             $uLink->execute([$uid, $societyId]);
             if (!$uLink->fetch()) {
-                $conn->prepare("INSERT INTO sms_user_units (society_id, user_id, unit_number, occupancy_type, is_current_occupant, verification_status) VALUES (?, ?, ?, 'Owner', 1, 'Verified')")
+                $conn->prepare("INSERT INTO sms_user_units (society_id, user_id, unit_number, occupancy_type, is_current_occupant, verification_status) VALUES (?, ?, ?, 'owner', 1, 'Verified')")
                     ->execute([$societyId, $uid, $acc['unit']]);
             }
         }
 
         if ($acc['role_id'] === 4 && $gateId > 0) {
-            try {
-                $conn->prepare("INSERT IGNORE INTO sms_guard_gate_assignments (society_id, guard_id, gate_id, is_primary) VALUES (?, ?, ?, 1)")
-                    ->execute([$societyId, $uid, $gateId]);
-            } catch (Throwable $_) {
-            }
+            $conn->prepare("INSERT IGNORE INTO sms_gate_assignments (society_id, gate_id, guard_id, shift_name, is_active) VALUES (?, ?, ?, 'Morning', 1)")
+                ->execute([$societyId, $gateId, $uid]);
         }
         $seeded[] = $acc['email'];
     }
 
-    if (PHP_SAPI === 'cli') {
-        echo "Seeded " . count($seeded) . " demo role profiles in society_id={$societyId}\n";
-    } else {
-        jsonSuccess(['message' => 'Demo role profiles seeded cleanly.', 'society_id' => $societyId, 'accounts' => $seeded]);
+    echo "Seeded " . count($seeded) . " demo role profiles in society_id={$societyId}\n";
+    if ($generatedPwd) {
+        echo "Generated random password (set DEMO_SEED_PASSWORD env var to choose one): {$seedPassword}\n";
     }
 } catch (Throwable $e) {
-    if (PHP_SAPI === 'cli') {
-        fwrite(STDERR, 'Error: ' . $e->getMessage() . "\n");
-        exit(1);
-    }
-    if ($isBootstrap) {
-        jsonError('Bootstrap seed error: ' . $e->getMessage(), 500);
-    }
-    logAndFail($e, 'Unable to seed demo role profiles.');
+    fwrite(STDERR, 'Error: ' . $e->getMessage() . "\n");
+    exit(1);
 }

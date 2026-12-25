@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Poll Title', 'Type', 'Anonymous', 'Option', 'Votes']);
             foreach ($oStmt->fetchAll() as $row) {
-                fputcsv($out, [$poll['title'], $poll['poll_type'], $poll['is_anonymous'] ? 'Yes' : 'No', $row['option_text'], $row['votes']]);
+                fputcsv($out, array_map('csvSafeCell', [$poll['title'], $poll['poll_type'], $poll['is_anonymous'] ? 'Yes' : 'No', $row['option_text'], $row['votes']]));
             }
             fclose($out);
             exit;

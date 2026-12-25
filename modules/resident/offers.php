@@ -99,7 +99,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     body: JSON.stringify({ csrf_token: csrfToken, ad_id: adId, event_type: 'click', placement: placement || 'offers_page' })
                 });
             } catch (_) {}
-            if (url && url !== '#') {
+            if (url && /^https?:\/\//i.test(url)) {
                 window.open(url, '_blank', 'noopener,noreferrer');
             }
         }
@@ -119,11 +119,12 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             }
 
             grid.innerHTML = offers.map(ad => {
-                const logoSrc = ad.logo_url || appPath('/assets/img/app-logo.svg');
+                const logoSrc = ad.logo_url || appPath('/assets/icon-192.svg');
                 const bannerSrc = ad.banner_url || '';
                 const badge = ad.offer_badge ? `<span class="bg-amber-400 text-amber-950 font-black text-[10px] px-2 py-0.5 rounded-full shadow uppercase">${escapeHtml(ad.offer_badge)}</span>` : '';
-                const phoneBtn = ad.contact_phone ? `
-                    <a href="tel:${escapeHtml(ad.contact_phone)}" onclick="event.stopPropagation(); recordAdClickAndOpen(${ad.id}, 'tel:${escapeHtml(ad.contact_phone)}', 'phone_call')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-lg transition flex items-center gap-1 cursor-pointer">
+                const cleanPhone = String(ad.contact_phone || '').replace(/[^0-9+\- ]/g, '');
+                const phoneBtn = cleanPhone ? `
+                    <a href="tel:${escapeHtml(cleanPhone)}" data-ad-phone-id="${Number(ad.id)}" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-lg transition flex items-center gap-1 cursor-pointer">
                         <span>📞</span> Call
                     </a>
                 ` : '';
@@ -141,7 +142,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                             <div class="space-y-2">
                                 <div class="flex items-center gap-2.5">
                                     <div class="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center p-0.5 overflow-hidden shrink-0">
-                                        <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(ad.company_name)}" class="w-full h-full object-contain">
+                                        <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(ad.company_name)}" onerror="this.src='${appPath('/assets/icon-192.svg')}'" class="w-full h-full object-contain">
                                     </div>
                                     <div class="min-w-0 flex-1">
                                         <span class="font-bold text-sm text-slate-900 block truncate">${escapeHtml(ad.company_name)}</span>
@@ -156,7 +157,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                                 <span class="text-[11px] text-slate-400">Valid until ${escapeHtml(ad.end_date || '')}</span>
                                 <div class="flex items-center gap-1.5">
                                     ${phoneBtn}
-                                    <button type="button" onclick="recordAdClickAndOpen(${ad.id}, '${escapeHtml(ad.target_url || '#')}', 'offers_page')" class="px-3.5 py-1.5 bg-brand-900 hover:bg-brand-800 text-white font-bold text-xs rounded-lg shadow-2xs transition cursor-pointer">
+                                    <button type="button" data-ad-open-id="${Number(ad.id)}" class="px-3.5 py-1.5 bg-brand-900 hover:bg-brand-800 text-white font-bold text-xs rounded-lg shadow-2xs transition cursor-pointer">
                                         ${escapeHtml(ad.cta_text || 'Claim Offer')} →
                                     </button>
                                 </div>
@@ -166,6 +167,23 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 `;
             }).join('');
         }
+
+        document.addEventListener('click', (e) => {
+            const openBtn = e.target.closest('[data-ad-open-id]');
+            if (openBtn) {
+                const ad = allResidentOffers.find(o => Number(o.id) === Number(openBtn.dataset.adOpenId));
+                if (ad) recordAdClickAndOpen(Number(ad.id), ad.target_url || '', 'offers_page');
+                return;
+            }
+            const phoneLink = e.target.closest('[data-ad-phone-id]');
+            if (phoneLink) {
+                fetch(appPath('/api/track_ad_event.php'), {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ csrf_token: csrfToken, ad_id: Number(phoneLink.dataset.adPhoneId), event_type: 'click', placement: 'phone_call' })
+                }).catch(() => {});
+            }
+        });
 
         document.addEventListener('DOMContentLoaded', loadOffersPage);
     </script>

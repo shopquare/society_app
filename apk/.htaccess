@@ -3,7 +3,7 @@
 </IfModule>
 <IfModule mod_headers.c>
     <FilesMatch "\.apk$">
-        Header set Content-Disposition "attachment; filename=\"SocietyHub.apk\""
+        Header set Content-Disposition "attachment; filename=\"SecureGate.apk\""
         Header set Content-Type "application/vnd.android.package-archive"
         Header set Cache-Control "no-cache, no-store, must-revalidate"
     </FilesMatch>

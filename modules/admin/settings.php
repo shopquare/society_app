@@ -5,6 +5,7 @@ if (!isset($_SESSION['logged_in']) || !hasRole([1, 2])) {
     header('Location: ' . appBasePath() . '/login');
     exit();
 }
+requirePermission('admins.manage');
 if (function_exists('isPlatformSuperAdmin') && isPlatformSuperAdmin()) {
     header('Location: ' . appBasePath() . '/platform/dashboard');
     exit();
@@ -418,13 +419,20 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 const res = await fetch(appPath('/api/admin_manage_ads.php'));
                 const json = await res.json();
                 if (res.ok && json.status === 'success') {
-                    const s = json.data.settings;
+                    const payload = json.data || json;
+                    const s = payload.settings || null;
                     if (s) {
-                        document.getElementById('adsense_enabled').checked = Boolean(Number(s.adsense_enabled));
-                        document.getElementById('adsense_pub_id').value = s.adsense_publisher_id || '';
-                        document.getElementById('adsense_slot_id').value = s.adsense_slot_id || '';
+                        const enEl = document.getElementById('adsense_enabled');
+                        const pubEl = document.getElementById('adsense_pub_id');
+                        const slotEl = document.getElementById('adsense_slot_id');
+                        if (enEl) enEl.checked = Boolean(Number(s.adsense_enabled));
+                        if (pubEl) pubEl.value = s.adsense_publisher_id || '';
+                        if (slotEl) slotEl.value = s.adsense_slot_id || '';
                     }
-                    renderAdminAds(json.data.ads || []);
+                    renderAdminAds(payload.ads || []);
+                } else {
+                    const c = document.getElementById('admin-ads-container');
+                    if (c) c.innerHTML = `<div class="text-center py-6 text-slate-500 text-xs">${escapeHtml(json.message || 'Unable to load advertisements.')}</div>`;
                 }
             } catch (e) {
                 console.warn('Ad settings load error:', e);

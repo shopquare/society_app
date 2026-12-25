@@ -4,8 +4,10 @@
 
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 
-initApi(['GET', 'POST']);
+initApi(['POST']);
 requireApiPermission('saas.platform');
+$data = getJsonInput();
+requireValidCsrfToken($data['csrf_token'] ?? ($_POST['csrf_token'] ?? ''));
 
 $result = runDatabaseMigration($conn);
 

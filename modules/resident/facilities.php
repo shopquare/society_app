@@ -80,12 +80,16 @@ async function loadSlots() {
     document.getElementById('res_pay_ref').classList.toggle('hidden', Number(f.booking_cost_per_slot) <= 0);
     document.getElementById('slots-grid').innerHTML = (j.slots||[]).map(s => {
         const isOpen = s.status === 'available';
-        return `<button type="button" ${!isOpen?'disabled':''} onclick="pickSlot('${s.start_time}','${s.end_time}',${Number(f.booking_cost_per_slot)})" class="p-2.5 rounded-lg border text-left transition ${isOpen?'bg-emerald-50 border-emerald-300 hover:bg-emerald-100 text-emerald-900 cursor-pointer font-bold':'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'}">
+        return `<button type="button" ${!isOpen?'disabled':''} data-slot-start="${escapeHtml(s.start_time)}" data-slot-end="${escapeHtml(s.end_time)}" data-slot-fee="${Number(f.booking_cost_per_slot)}" class="p-2.5 rounded-lg border text-left transition ${isOpen?'bg-emerald-50 border-emerald-300 hover:bg-emerald-100 text-emerald-900 cursor-pointer font-bold':'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'}">
             <div>${s.start_time} – ${s.end_time}</div>
             <div class="text-[10px]">${isOpen ? 'Available' : escapeHtml(s.reason || s.status)}</div>
         </button>`;
     }).join('');
 }
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-slot-start]');
+    if (btn && !btn.disabled) pickSlot(btn.dataset.slotStart, btn.dataset.slotEnd, Number(btn.dataset.slotFee || 0));
+});
 function pickSlot(st, et, fee) {
     chosenSlot = { start_time: st, end_time: et };
     document.getElementById('selected-slot-label').textContent = `Selected: ${st} – ${et}` + (fee>0 ? ` (Fee: ₹${fee})` : ' (Free)');

@@ -5,11 +5,12 @@ require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/saas_guard.php';
 
 initApi(['GET']);
+requireApiAuth([1, 2, 3]);
 
 $page = strtolower(trim((string)($_GET['page'] ?? 'resident_dashboard')));
 $placement = strtolower(trim((string)($_GET['placement'] ?? '')));
 $category = trim((string)($_GET['category'] ?? ''));
-$societyId = isset($_SESSION['society_id']) ? (int)$_SESSION['society_id'] : 1;
+$societyId = (int)($_SESSION['society_id'] ?? 0);
 
 // SAFETY INVARIANT: Strictly forbid ads on Emergency, Login, Auth, and Guard Security terminals
 $prohibitedPages = ['emergency', 'sos', 'login', 'register', 'forgot_password', 'reset_password', 'guard_dashboard', 'auth', 'terminal'];
@@ -37,7 +38,7 @@ try {
     $query = "SELECT id, society_id, advertiser_name, company_name, company_logo_path,
                      headline, body_text, banner_image_path, target_url, contact_phone,
                      category, offer_badge, cta_text, display_locations, target_audience,
-                     target_plan_tier, priority, start_date, end_date, impressions_count, clicks_count
+                     target_plan_tier, priority, start_date, end_date
               FROM sms_advertisements
               WHERE (
                     society_id = :society_id

@@ -352,11 +352,12 @@ $societyName = $_SESSION['society_name'] ?? 'Your Society';
                 const res = await fetch(appPath('/api/marketplace_action.php'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'toggle_save', listing_id: id, csrf_token: csrfToken })
+                    body: JSON.stringify({ action: 'save', listing_id: id, csrf_token: csrfToken })
                 });
                 const json = await res.json();
                 if (res.ok && btn) {
-                    btn.textContent = (json.data && json.data.saved) ? '❤️' : '🤍';
+                    const isSaved = Boolean((json.data && json.data.saved !== undefined) ? json.data.saved : json.saved);
+                    btn.textContent = isSaved ? '❤️' : '🤍';
                 }
             } catch (_) {}
         }

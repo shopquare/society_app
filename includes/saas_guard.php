@@ -19,15 +19,16 @@ function getSocietySubscriptionContext(PDO $conn, int $societyId): array {
     $row = $stmt->fetch();
 
     if (!$row) {
+        // M9: Fail closed to read-only free tier when no active subscription row exists
         return [
-            'plan_slug' => 'enterprise',
-            'plan_name' => 'Default Plan',
-            'status' => 'Active',
-            'is_writable' => true,
-            'max_flats' => 5000,
-            'max_guards' => 100,
-            'max_gates' => 30,
-            'features' => ['multi_gate' => true, 'community_suite' => true, 'financial_v2' => true, 'service_directory' => true, 'document_vault' => true, 'whatsapp_alerts' => true, 'api_access' => true, 'company_ads' => true]
+            'plan_slug' => 'free',
+            'plan_name' => 'No Active Plan',
+            'status' => 'Expired',
+            'is_writable' => false,
+            'max_flats' => 25,
+            'max_guards' => 2,
+            'max_gates' => 1,
+            'features' => ['multi_gate' => false, 'community_suite' => false, 'financial_v2' => false, 'service_directory' => false, 'document_vault' => false, 'whatsapp_alerts' => false, 'api_access' => false, 'company_ads' => false]
         ];
     }
 
@@ -60,7 +61,7 @@ function getSocietySubscriptionContext(PDO $conn, int $societyId): array {
  */
 function hasSocietyFeature(PDO $conn, int $societyId, string $featureKey): bool {
     $ctx = getSocietySubscriptionContext($conn, $societyId);
-    if ($ctx['status'] === 'Expired') {
+    if (in_array($ctx['status'], ['Expired', 'Cancelled'], true) || (($ctx['is_writable'] ?? false) === false)) {
         return false;
     }
     return !empty($ctx['features'][$featureKey]);

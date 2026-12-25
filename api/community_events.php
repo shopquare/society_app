@@ -144,7 +144,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 jsonError('Event participant capacity reached.', 409);
             }
 
-            $payStatus = ((int)$ev['is_paid'] === 1) ? ($payRef !== '' ? 'Paid' : 'Pending') : 'Free';
+            // H8: Never auto-mark self-declared payment_ref as Paid — hold as Pending until admin verifies
+            $payStatus = ((int)$ev['is_paid'] === 1) ? 'Pending' : 'Free';
             $conn->prepare(
                 "INSERT INTO sms_event_registrations (event_id, society_id, user_id, guests_count, payment_status, payment_ref, status)
                  VALUES (:eid, :sid, :uid, :gc, :ps, :pref, 'Registered')

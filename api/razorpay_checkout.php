@@ -136,18 +136,53 @@ try {
             jsonError('Razorpay payment signature verification failed.', 403);
         }
 
+        // Server-side verification directly against Razorpay API (C2: never trust client amount/invoice/order notes)
+        $rzpOrder = fetchRazorpayOrder($creds, $orderId);
+        $rzpPayment = fetchRazorpayPayment($creds, $paymentId);
+
+        if (($rzpPayment['order_id'] ?? '') !== $orderId) {
+            jsonError('Payment does not belong to the specified order.', 403);
+        }
+        if (strtoupper((string)($rzpPayment['currency'] ?? '')) !== 'INR') {
+            jsonError('Invalid payment currency.', 400);
+        }
+        if (($rzpPayment['status'] ?? '') !== 'captured') {
+            jsonError('Payment has not been captured by Razorpay yet.', 400);
+        }
+        $paidPaise = (int)($rzpPayment['amount'] ?? 0);
+        $orderPaise = (int)($rzpOrder['amount'] ?? -1);
+        if ($paidPaise < 100 || $paidPaise !== $orderPaise) {
+            jsonError('Captured payment amount does not match the Razorpay order amount.', 400);
+        }
+        $orderNotes = is_array($rzpOrder['notes'] ?? null) ? $rzpOrder['notes'] : [];
+        if (($orderNotes['scope'] ?? '') !== $scope || (int)($orderNotes['society_id'] ?? 0) !== $societyId) {
+            jsonError('Order scope or society mismatch.', 403);
+        }
+        $amount = round($paidPaise / 100, 2);
+
         if ($scope === 'saas') {
-            $saasInvId = (int)($data['saas_invoice_id'] ?? 0);
+            $saasInvId = (int)($orderNotes['saas_invoice_id'] ?? 0);
             if ($saasInvId <= 0) {
-                jsonError('Valid SaaS invoice ID is required.', 400);
+                jsonError('Order is missing a valid SaaS invoice reference.', 400);
             }
             $conn->beginTransaction();
+            $refDup = $conn->prepare("SELECT id FROM sms_saas_invoices WHERE payment_ref = :ref LIMIT 1 FOR UPDATE");
+            $refDup->execute([':ref' => $paymentId]);
+            if ($refDup->fetch()) {
+                $conn->rollBack();
+                jsonError('This Razorpay payment reference has already been used.', 409);
+            }
             $sStmt = $conn->prepare("SELECT * FROM sms_saas_invoices WHERE id = :id AND society_id = :sid FOR UPDATE");
             $sStmt->execute([':id' => $saasInvId, ':sid' => $societyId]);
             $sInv = $sStmt->fetch();
             if (!$sInv || $sInv['status'] === 'Paid') {
                 $conn->rollBack();
                 jsonError('SaaS invoice not found or already paid.', 409);
+            }
+            $expectedPaise = (int)round(((float)$sInv['amount']) * 100);
+            if ($paidPaise !== $expectedPaise) {
+                $conn->rollBack();
+                jsonError('Paid amount does not match the SaaS invoice total.', 400);
             }
             $conn->prepare("UPDATE sms_saas_invoices SET status = 'Paid', paid_at = NOW(), payment_ref = :ref WHERE id = :id")
                 ->execute([':ref' => $paymentId, ':id' => $saasInvId]);
@@ -178,11 +213,11 @@ try {
             jsonSuccess(['message' => 'SaaS subscription payment verified! Plan is now Active.', 'payment_ref' => $paymentId]);
         }
 
-        $invoiceId = !empty($data['invoice_id']) ? (int)$data['invoice_id'] : null;
-        $amount = (float)($data['amount'] ?? 0);
-        if ($amount <= 0) {
-            jsonError('Invalid payment amount.', 400);
+        if ((int)($orderNotes['resident_id'] ?? 0) !== $userId) {
+            jsonError('Order does not belong to the signed-in resident.', 403);
         }
+        $orderInvoiceId = (int)($orderNotes['invoice_id'] ?? 0);
+        $invoiceId = $orderInvoiceId > 0 ? $orderInvoiceId : null;
 
         $conn->beginTransaction();
 

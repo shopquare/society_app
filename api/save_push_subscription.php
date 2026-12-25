@@ -10,8 +10,14 @@ $data = getJsonInput();
 requireValidCsrfToken($data['csrf_token'] ?? '');
 
 $subscription = $data['subscription'] ?? null;
-if (!is_array($subscription) || empty($subscription['endpoint']) || !filter_var($subscription['endpoint'], FILTER_VALIDATE_URL)) {
-    jsonError('Invalid subscription data.', 400);
+$endpoint = is_array($subscription) ? trim((string)($subscription['endpoint'] ?? '')) : '';
+$epParts = $endpoint !== '' ? parse_url($endpoint) : false;
+$epHost = is_array($epParts) ? strtolower((string)($epParts['host'] ?? '')) : '';
+$epScheme = is_array($epParts) ? strtolower((string)($epParts['scheme'] ?? '')) : '';
+$epIp = $epHost !== '' ? gethostbyname($epHost) : '';
+$isPublicIp = $epIp !== '' && filter_var($epIp, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+if (!is_array($subscription) || $endpoint === '' || !filter_var($endpoint, FILTER_VALIDATE_URL) || $epScheme !== 'https' || !$isPublicIp) {
+    jsonError('Invalid push subscription endpoint (HTTPS public endpoint required).', 400);
 }
 
 try {

@@ -90,18 +90,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 jsonError('Invalid status update.', 400);
             }
 
-            $up = $conn->prepare(
-                "UPDATE sms_gate_incidents
-                 SET status = :st,
-                     resolution_notes = COALESCE(NULLIF(:notes, ''), resolution_notes),
-                     resolved_by = CASE WHEN :st2 = 'Resolved' THEN :uid ELSE resolved_by END,
-                     resolved_at = CASE WHEN :st3 = 'Resolved' THEN NOW() ELSE resolved_at END
-                 WHERE id = :id AND society_id = :sid"
-            );
-            $up->execute([
-                ':st' => $status, ':notes' => $notes, ':st2' => $status,
-                ':uid' => $guardId, ':st3' => $status, ':id' => $incId, ':sid' => $societyId
-            ]);
+            if ($status === 'Resolved') {
+                $up = $conn->prepare(
+                    "UPDATE sms_gate_incidents
+                     SET status = :st,
+                         resolution_notes = COALESCE(NULLIF(:notes, ''), resolution_notes),
+                         resolved_by = :uid,
+                         resolved_at = NOW()
+                     WHERE id = :id AND society_id = :sid"
+                );
+                $up->execute([':st' => $status, ':notes' => $notes, ':uid' => $guardId, ':id' => $incId, ':sid' => $societyId]);
+            } else {
+                $up = $conn->prepare(
+                    "UPDATE sms_gate_incidents
+                     SET status = :st,
+                         resolution_notes = COALESCE(NULLIF(:notes, ''), resolution_notes)
+                     WHERE id = :id AND society_id = :sid"
+                );
+                $up->execute([':st' => $status, ':notes' => $notes, ':id' => $incId, ':sid' => $societyId]);
+            }
             logAudit($conn, $societyId, $guardId, 'UPDATE_GATE_INCIDENT', 'gate_incident', $incId, ['status' => $status]);
             jsonSuccess(['message' => "Incident status updated to {$status}."]);
         } else {

@@ -5,6 +5,7 @@ if (!isset($_SESSION['logged_in']) || !hasRole([1, 2])) {
     header('Location: ' . appBasePath() . '/login');
     exit();
 }
+requirePermission('community.moderate');
 $csrfToken = generateCsrfToken();
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 ?>

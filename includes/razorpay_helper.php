@@ -21,9 +21,12 @@ function ensureSocietyRazorpayColumns(PDO $conn): void {
 }
 
 function getRazorpayEncKey(): string {
-    $appKey = (string)envValue('APP_KEY', '');
-    if ($appKey === '') {
-        $appKey = (string)envValue('DB_PASS', 'securegate-rzp-key');
+    $appKey = trim((string)(envValue('APP_KEY', '') ?: envValue('APP_SECRET', '')));
+    if (strlen($appKey) < 32) {
+        throw new RuntimeException('APP_KEY environment variable must be set and at least 32 characters long.');
+    }
+    if (function_exists('hash_hkdf')) {
+        return hash_hkdf('sha256', $appKey, 32, 'razorpay-secret-encryption-v1');
     }
     return hash('sha256', 'rzp|' . $appKey, true);
 }
@@ -116,6 +119,8 @@ function createRazorpayOrder(array $creds, float $amountInr, string $receipt, ar
         CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
         CURLOPT_TIMEOUT => 15,
         CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
     ]);
 
     $raw = curl_exec($ch);
@@ -146,6 +151,54 @@ function verifyRazorpaySignature(array $creds, string $orderId, string $paymentI
     if (empty($creds['configured']) || $orderId === '' || $paymentId === '' || $signature === '') {
         return false;
     }
+    if (!preg_match('/^order_[A-Za-z0-9]+$/', $orderId) || !preg_match('/^pay_[A-Za-z0-9]+$/', $paymentId)) {
+        return false;
+    }
     $expected = hash_hmac('sha256', $orderId . '|' . $paymentId, $creds['key_secret']);
     return hash_equals($expected, $signature);
+}
+
+function razorpayApiGet(array $creds, string $path): array {
+    if (empty($creds['configured'])) {
+        throw new RuntimeException('Razorpay gateway keys are not configured.');
+    }
+    $ch = curl_init('https://api.razorpay.com' . $path);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPGET => true,
+        CURLOPT_USERPWD => $creds['key_id'] . ':' . $creds['key_secret'],
+        CURLOPT_HTTPHEADER => ['Accept: application/json'],
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
+    ]);
+    $raw = curl_exec($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlErr = curl_error($ch);
+    curl_close($ch);
+
+    if ($raw === false || $httpCode < 200 || $httpCode >= 300) {
+        error_log("Razorpay GET {$path} failed (HTTP {$httpCode}): {$curlErr}");
+        throw new RuntimeException('Unable to verify transaction details with Razorpay.');
+    }
+    $decoded = json_decode($raw, true);
+    if (!is_array($decoded)) {
+        throw new RuntimeException('Invalid response received from Razorpay.');
+    }
+    return $decoded;
+}
+
+function fetchRazorpayOrder(array $creds, string $orderId): array {
+    if (!preg_match('/^order_[A-Za-z0-9]+$/', $orderId)) {
+        throw new InvalidArgumentException('Invalid Razorpay order ID format.');
+    }
+    return razorpayApiGet($creds, '/v1/orders/' . rawurlencode($orderId));
+}
+
+function fetchRazorpayPayment(array $creds, string $paymentId): array {
+    if (!preg_match('/^pay_[A-Za-z0-9]+$/', $paymentId)) {
+        throw new InvalidArgumentException('Invalid Razorpay payment ID format.');
+    }
+    return razorpayApiGet($creds, '/v1/payments/' . rawurlencode($paymentId));
 }

@@ -238,8 +238,7 @@ try {
     if ($conn->inTransaction()) {
         $conn->rollBack();
     }
-    error_log('Register runtime error: ' . $e->getMessage());
-    jsonError($e->getMessage(), 500);
+    logAndFail($e, 'Unable to complete registration. Please try again later.');
 } catch (PDOException $e) {
     if ($conn->inTransaction()) {
         $conn->rollBack();

@@ -87,19 +87,24 @@ if ($method === 'POST') {
     ]);
     $parcelId = (int)$conn->lastInsertId();
 
-    // Create resident in-app notification
+    // Create resident in-app notification using centralized notification service (H9)
     try {
-        $notifStmt = $conn->prepare("
-            INSERT INTO sms_notifications (user_id, society_id, title, message, type, created_at)
-            VALUES (:uid, :sid, :title, :msg, 'delivery', NOW())
-        ");
-        $notifStmt->execute([
-            ':uid' => $residentId,
-            ':sid' => $societyId,
-            ':title' => '📦 Parcel Arrived at Security Gate',
-            ':msg' => "A parcel from {$courier} for Flat {$unitNumber} has been received by security and is safely held at the gate."
+        require_once __DIR__ . '/../includes/notification_service.php';
+        dispatchNotification($conn, [
+            'society_id' => $societyId,
+            'user_ids' => [$residentId],
+            'category' => 'visitor_arrival',
+            'priority' => 'Normal',
+            'title' => '📦 Parcel Arrived at Security Gate',
+            'message' => "A parcel from {$courier} for Flat {$unitNumber} has been received by security and is safely held at the gate.",
+            'action_url' => '/resident/dashboard',
+            'reference_type' => 'parcel',
+            'reference_id' => $parcelId,
+            'channels' => ['in_app'],
         ]);
-    } catch (Throwable $ignore) {}
+    } catch (Throwable $ignore) {
+        error_log('Parcel notification dispatch failed: ' . $ignore->getMessage());
+    }
 
     logAudit($conn, $societyId, $guardId, 'PARCEL_LOGGED_AT_GATE', 'sms_gate_parcels', $parcelId, [
         'unit_number' => $unitNumber,

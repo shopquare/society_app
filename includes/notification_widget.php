@@ -90,7 +90,7 @@ $notifWidgetCsrf = generateCsrfToken();
                 const pCls = prioColors[n.priority] || prioColors.Normal;
                 const timeStr = typeof formatDisplayDateTime === 'function' ? formatDisplayDateTime(n.created_at) : (n.created_at || '');
                 return `
-                    <button type="button" onclick="handleNotifClick(${Number(n.id)}, '${escapeHtml(n.action_url || '')}')" class="w-full text-left p-3.5 hover:bg-slate-100 transition cursor-pointer block ${pCls} ${unreadCls}">
+                    <button type="button" data-notif-id="${Number(n.id)}" data-notif-url="${escapeHtml(n.action_url || '')}" class="w-full text-left p-3.5 hover:bg-slate-100 transition cursor-pointer block ${pCls} ${unreadCls}">
                         <div class="flex items-start justify-between gap-2">
                             <span class="text-xs text-slate-900 font-bold">${escapeHtml(n.title)}</span>
                             <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(timeStr)}</span>
@@ -128,7 +128,7 @@ $notifWidgetCsrf = generateCsrfToken();
                 body: JSON.stringify({ action: 'mark_read', id: id, csrf_token: widgetCsrf })
             });
             refreshNotifications(true);
-            if (actionUrl) {
+            if (actionUrl && typeof actionUrl === 'string' && actionUrl.startsWith('/') && !actionUrl.startsWith('//')) {
                 window.location.href = appPath(actionUrl);
             }
         } catch (_) {}
@@ -165,11 +165,11 @@ $notifWidgetCsrf = generateCsrfToken();
                         <div class="font-bold text-slate-800 text-xs">${escapeHtml(p.label)}</div>
                         ${p.locked ? '<span class="text-[11px] text-rose-700 font-semibold">Locked On for Safety</span>' : ''}
                     </div>
-                    <div class="flex flex-wrap items-center gap-3 text-xs">
-                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="rounded border-slate-300" ${p.in_app_enabled ? 'checked' : ''} ${p.locked ? 'disabled' : ''} onchange="saveNotifPref('${escapeHtml(p.category)}', this.closest('.rounded-xl'))"> In-App</label>
-                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="rounded border-slate-300" ${p.push_enabled ? 'checked' : ''} ${p.locked ? 'disabled' : ''} onchange="saveNotifPref('${escapeHtml(p.category)}', this.closest('.rounded-xl'))"> Push</label>
-                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="rounded border-slate-300" ${p.email_enabled ? 'checked' : ''} onchange="saveNotifPref('${escapeHtml(p.category)}', this.closest('.rounded-xl'))"> Email</label>
-                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="rounded border-slate-300" ${p.whatsapp_enabled ? 'checked' : ''} onchange="saveNotifPref('${escapeHtml(p.category)}', this.closest('.rounded-xl'))"> WhatsApp</label>
+                    <div class="flex flex-wrap items-center gap-3 text-xs" data-pref-category="${escapeHtml(p.category)}">
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="rounded border-slate-300 notif-pref-cb" ${p.in_app_enabled ? 'checked' : ''} ${p.locked ? 'disabled' : ''}> In-App</label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="rounded border-slate-300 notif-pref-cb" ${p.push_enabled ? 'checked' : ''} ${p.locked ? 'disabled' : ''}> Push</label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="rounded border-slate-300 notif-pref-cb" ${p.email_enabled ? 'checked' : ''}> Email</label>
+                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" class="rounded border-slate-300 notif-pref-cb" ${p.whatsapp_enabled ? 'checked' : ''}> WhatsApp</label>
                     </div>
                 </div>
             `).join('');
@@ -177,6 +177,20 @@ $notifWidgetCsrf = generateCsrfToken();
             body.innerHTML = `<div class="text-rose-700 text-center py-4 font-medium">${escapeHtml(err.message)}</div>`;
         }
     };
+
+    document.addEventListener('click', (ev) => {
+        const notifBtn = ev.target.closest('[data-notif-id]');
+        if (notifBtn) {
+            handleNotifClick(Number(notifBtn.dataset.notifId), notifBtn.dataset.notifUrl || '');
+        }
+    });
+    document.addEventListener('change', (ev) => {
+        const cb = ev.target.closest('.notif-pref-cb');
+        if (cb) {
+            const wrap = cb.closest('[data-pref-category]');
+            if (wrap) saveNotifPref(wrap.dataset.prefCategory, wrap);
+        }
+    });
 
     window.saveNotifPref = async function (category, rowEl) {
         const boxes = rowEl.querySelectorAll('input[type="checkbox"]');

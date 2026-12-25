@@ -95,7 +95,7 @@ $finUiCode = file_get_contents($appRoot . '/modules/resident/financials.php');
 assertTrue(str_contains($mktCode, 'item_condition') && str_contains($mktCode, 'contact_number'), 'BUG-006: marketplace_create_listing uses valid schema columns');
 assertTrue(str_contains($modCode, 'dr.target_id') && str_contains($modCode, 'dr.reporter_id'), 'BUG-007: admin_moderation_center uses valid sms_discussion_reports columns');
 assertTrue(str_contains($rptCode, 'v.entry_time') && str_contains($rptCode, "h.handover_type = 'Emergency'"), 'BUG-008: admin_reports queries valid visitor & handover columns');
-assertTrue(str_contains($payV1Code, 'INSERT INTO sms_payments') && str_contains($payV1Code, 'balance_amount = 0.00'), 'BUG-011: resident_pay_invoice syncs paid_amount, balance_amount & sms_payments');
+assertTrue(str_contains($payV1Code, '410') && !str_contains($payV1Code, 'INSERT INTO sms_payments'), 'C1/BUG-011: resident_pay_invoice is retired (410 Gone) to prevent free invoice discharge');
 assertTrue(str_contains($vehCode, 'requireValidCsrfToken') && str_contains($parcelsCode, 'requireValidCsrfToken') && str_contains($lookupCode, 'requireValidCsrfToken'), 'BUG-013: Mutating vehicle/parcel/plate APIs enforce CSRF');
 assertTrue(str_contains($healthCode, 'Asia/Kolkata'), 'BUG-016: api/health.php configures IST timezone');
 assertTrue(str_contains($loginCode, 'if ($remember)') && str_contains($logoutCode, 'config/db.php'), 'BUG-018/AUTH: login respects remember flag and logout loads DB handle to revoke tokens');

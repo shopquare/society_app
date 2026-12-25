@@ -98,9 +98,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!verifyRazorpaySignature($platformCreds, $rzpOrderId, $rzpPaymentId, $rzpSignature)) {
                 jsonError('Razorpay payment signature verification failed. Paid plans require completed payment.', 403);
             }
+            // Server-side verification directly against Razorpay API (C2)
+            $rzpOrder = fetchRazorpayOrder($platformCreds, $rzpOrderId);
+            $rzpPayment = fetchRazorpayPayment($platformCreds, $rzpPaymentId);
+            $expectedPaise = (int)round($planPrice * 100);
+            $orderNotes = is_array($rzpOrder['notes'] ?? null) ? $rzpOrder['notes'] : [];
+            if (
+                ($rzpPayment['order_id'] ?? '') !== $rzpOrderId ||
+                strtoupper((string)($rzpPayment['currency'] ?? '')) !== 'INR' ||
+                ($rzpPayment['status'] ?? '') !== 'captured' ||
+                (int)($rzpPayment['amount'] ?? 0) !== $expectedPaise ||
+                (int)($rzpOrder['amount'] ?? 0) !== $expectedPaise ||
+                ($orderNotes['scope'] ?? '') !== 'saas_signup' ||
+                (int)($orderNotes['plan_id'] ?? 0) !== $planId ||
+                ($orderNotes['billing_cycle'] ?? '') !== $billingCycle ||
+                strtoupper((string)($orderNotes['society_code'] ?? '')) !== $societyCode
+            ) {
+                jsonError('Payment verification failed: amount, plan, or billing cycle mismatch.', 403);
+            }
         }
 
         $conn->beginTransaction();
+
+        if ($isPaidPlan) {
+            $refChk = $conn->prepare("SELECT id FROM sms_saas_invoices WHERE payment_ref = :pref LIMIT 1 FOR UPDATE");
+            $refChk->execute([':pref' => $rzpPaymentId]);
+            if ($refChk->fetch()) {
+                $conn->rollBack();
+                jsonError('This Razorpay payment reference has already been redeemed.', 409);
+            }
+        }
 
         $socStatus = 'Active';
         $subDays = $isPaidPlan ? (($billingCycle === 'Annual') ? 365 : 30) : 3650;

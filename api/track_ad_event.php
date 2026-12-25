@@ -32,9 +32,10 @@ try {
     $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
     checkRateLimit("ad_event_{$ip}_{$adId}_{$eventType}", 30, 300);
 
-    // 1. Fetch active advertisement
-    $stmt = $conn->prepare("SELECT id, society_id, target_url, status FROM sms_advertisements WHERE id = :id AND status = 'Active' LIMIT 1");
-    $stmt->execute([':id' => $adId]);
+    // 1. Fetch active advertisement within campaign schedule
+    $today = date('Y-m-d');
+    $stmt = $conn->prepare("SELECT id, society_id, target_url, status FROM sms_advertisements WHERE id = :id AND status IN ('Active', 'Approved') AND start_date <= :t1 AND end_date >= :t2 LIMIT 1");
+    $stmt->execute([':id' => $adId, ':t1' => $today, ':t2' => $today]);
     $ad = $stmt->fetch();
 
     if (!$ad) {

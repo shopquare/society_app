@@ -61,27 +61,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $limit;
 
+        $phoneExpr = $isAdmin
+            ? 'p.phone_number AS phone_number'
+            : 'CASE WHEN COALESCE(rps.show_phone, 0) = 1 THEN p.phone_number ELSE NULL END AS phone_number';
+        $emailExpr = $isAdmin
+            ? 'u.email AS email'
+            : 'CASE WHEN COALESCE(rps.show_email, 0) = 1 THEN u.email ELSE NULL END AS email';
+
         $sql = "SELECT u.id, p.first_name, p.last_name,
                        uu.unit_number, uu.occupancy_type,
                        b.building_name, un.flat_type,
                        COALESCE(rps.show_phone, 0) AS show_phone,
                        COALESCE(rps.show_email, 0) AS show_email,
                        COALESCE(rps.show_family, 0) AS show_family,
-                       CASE WHEN COALESCE(rps.show_phone, 0) = 1 OR :adm1 = 1 THEN p.phone_number ELSE NULL END AS phone_number,
-                       CASE WHEN COALESCE(rps.show_email, 0) = 1 OR :adm2 = 1 THEN u.email ELSE NULL END AS email
+                       {$phoneExpr},
+                       {$emailExpr}
                 FROM sms_users u
                 INNER JOIN sms_user_profiles p ON u.id = p.user_id
-                LEFT JOIN sms_user_units uu ON u.id = uu.user_id AND uu.is_current_occupant = 1
+                LEFT JOIN sms_user_units uu ON u.id = uu.user_id AND uu.society_id = u.society_id AND uu.is_current_occupant = 1
                 LEFT JOIN sms_units un ON uu.society_id = un.society_id AND uu.unit_number = un.unit_number
-                LEFT JOIN sms_buildings b ON un.building_id = b.id
+                LEFT JOIN sms_buildings b ON un.building_id = b.id AND b.society_id = un.society_id
                 LEFT JOIN sms_resident_privacy_settings rps ON u.id = rps.user_id
                 WHERE {$where}
                 ORDER BY uu.unit_number ASC, p.first_name ASC
                 LIMIT {$limit} OFFSET {$offset}";
 
         $stmt = $conn->prepare($sql);
-        $params[':adm1'] = $isAdmin ? 1 : 0;
-        $params[':adm2'] = $isAdmin ? 1 : 0;
         $stmt->execute($params);
         $residents = $stmt->fetchAll();
 

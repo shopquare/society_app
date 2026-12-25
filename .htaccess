@@ -6,6 +6,8 @@ Options -Indexes
     Header always set X-Frame-Options "DENY"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(self)"
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" "expr=%{HTTPS} == 'on'"
+    Header always set Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none';"
 </IfModule>
 
 <IfModule mod_mime.c>
@@ -16,13 +18,14 @@ Options -Indexes
     RewriteEngine On
 
     # Allow direct download of APK files, public advertisement creatives, and marketplace photos
+    RewriteRule ^apk/SecureGate\.apk$ - [L]
     RewriteRule ^apk/SocietyHub\.apk$ - [L]
     RewriteRule ^uploads/ads/ - [L]
     RewriteRule ^uploads/marketplace/ - [L]
 
     # Block direct HTTP access to internal directories and sensitive files
-    RewriteRule ^(config|includes|modules|docs|vendor|tests|uploads|\.github)/ - [F,L]
-    RewriteRule ^(\.env.*|\.ftp-deploy-sync-state\.json|composer\.(json|lock)|\.git.*)$ - [F,L]
+    RewriteRule ^(config|includes|modules|docs|vendor|tests|uploads|android|logs|\.github)/ - [F,L]
+    RewriteRule ^(\.env.*|\.ftp-deploy-sync-state\.json|composer\.(json|lock)|\.git.*|test\.php)$ - [F,L]
 
     # Allow direct access to physical files (assets, api/*.php, sw.js, manifest.json)
     RewriteCond %{REQUEST_FILENAME} !-f

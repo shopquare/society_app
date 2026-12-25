@@ -59,7 +59,7 @@ $navGroups = [
             ['tab' => 'documents', 'href' => '/admin/documents', 'label' => 'Digital Office & NOC', 'perm' => 'documents.manage'],
             ['tab' => 'notifications', 'href' => '/admin/notifications', 'label' => 'Broadcast & Logs', 'perm' => 'notifications.broadcast'],
             ['tab' => 'reports', 'href' => '/admin/reports', 'label' => 'Reports & Audit', 'perm' => 'reports.view'],
-            ['tab' => 'settings', 'href' => '/admin/settings', 'label' => 'Society Settings', 'perm' => 'buildings.manage'],
+            ['tab' => 'settings', 'href' => '/admin/settings', 'label' => 'Society Settings', 'perm' => 'admins.manage'],
             ['tab' => 'platform', 'href' => '/platform/dashboard', 'label' => 'SaaS Platform Console', 'perm' => 'saas.platform'],
         ]
     ]

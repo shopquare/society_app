@@ -160,7 +160,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
                         <a href="tel:${escapeHtml(p.phone_number)}" class="flex-1 text-center py-2 text-xs font-bold bg-brand-900 text-white rounded-lg hover:bg-brand-800">📞 Call</a>
                         <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center py-2 text-xs font-bold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700">💬 WhatsApp</a>
-                        <button onclick="openReviews(${p.id}, '${escapeHtml(p.business_name).replace(/'/g, '')}')" class="px-3 py-2 text-xs font-bold bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 cursor-pointer">★ Reviews</button>
+                        <button type="button" data-rev-pid="${Number(p.id)}" data-rev-name="${escapeHtml(p.business_name)}" class="px-3 py-2 text-xs font-bold bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 cursor-pointer">★ Reviews</button>
                     </div>
                 </div>`;
             }).join('') : '<div class="col-span-full text-center py-12 bg-white rounded-xl border border-slate-200 text-slate-400">No service providers matched your filter.</div>';
@@ -170,6 +170,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             const res = await fetch(appPath('/api/services_directory.php'), { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ csrf_token: csrfToken, action: 'toggle_favorite', provider_id: pid }) });
             if (res.ok) loadServices();
         }
+
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-rev-pid]');
+            if (btn) openReviews(Number(btn.dataset.revPid), btn.dataset.revName || '');
+        });
 
         async function openReviews(pid, name) {
             document.getElementById('rev-provider-id').value = pid;

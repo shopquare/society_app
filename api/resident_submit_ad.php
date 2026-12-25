@@ -23,6 +23,13 @@ if ($packageId <= 0 || $title === '') {
     jsonError('Package selection and ad title are required.', 400);
 }
 
+if ($targetUrl !== '') {
+    $scheme = strtolower((string)(parse_url($targetUrl, PHP_URL_SCHEME) ?? ''));
+    if (!filter_var($targetUrl, FILTER_VALIDATE_URL) || !in_array($scheme, ['http', 'https'], true)) {
+        jsonError('Please provide a valid destination URL starting with http:// or https://.', 400);
+    }
+}
+
 if ($paymentRef === '' || strlen($paymentRef) < 4) {
     jsonError('A valid manual payment reference (UPI Transaction ID, Bank Reference, or Cheque No.) is required.', 400);
 }

@@ -143,6 +143,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'toggle_favorite') {
             $pid = (int)($data['provider_id'] ?? 0);
             if ($pid <= 0) jsonError('Provider ID required.', 400);
+            $pChk = $conn->prepare("SELECT id FROM sms_service_providers WHERE id = :pid AND society_id = :sid LIMIT 1");
+            $pChk->execute([':pid' => $pid, ':sid' => $societyId]);
+            if (!$pChk->fetch()) jsonError('Service provider not found in your society.', 404);
             $exists = $conn->prepare("SELECT id FROM sms_service_favorites WHERE provider_id = :pid AND resident_id = :uid");
             $exists->execute([':pid' => $pid, ':uid' => $userId]);
             if ($row = $exists->fetch()) {
@@ -158,6 +161,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $reason = trim((string)($data['reason'] ?? ''));
             $details = trim((string)($data['details'] ?? ''));
             if ($pid <= 0 || $reason === '') jsonError('Provider and report reason required.', 400);
+            $pChk = $conn->prepare("SELECT id FROM sms_service_providers WHERE id = :pid AND society_id = :sid LIMIT 1");
+            $pChk->execute([':pid' => $pid, ':sid' => $societyId]);
+            if (!$pChk->fetch()) jsonError('Service provider not found in your society.', 404);
 
             $conn->prepare(
                 "INSERT INTO sms_service_reports (provider_id, society_id, reported_by, reason, details) VALUES (:pid, :sid, :uid, :rs, :dt)"

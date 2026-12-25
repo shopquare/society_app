@@ -46,13 +46,18 @@ if ($doc['visibility'] === 'Resident_Private' && (int)$doc['owner_user_id'] !== 
 
 $uploadsRoot = realpath(__DIR__ . '/../uploads/private_docs');
 $candidate = realpath(__DIR__ . '/../uploads/' . ltrim((string)$doc['file_path'], '/'));
-if (!$uploadsRoot || !$candidate || strpos($candidate, $uploadsRoot) !== 0 || !is_file($candidate)) {
+if (!$uploadsRoot || !$candidate || strpos($candidate, $uploadsRoot . DIRECTORY_SEPARATOR) !== 0 || !is_file($candidate)) {
     jsonError('Protected document binary not found on disk.', 404);
 }
 
 $mime = (string)($doc['mime_type'] ?: 'application/pdf');
 $safeTitle = preg_replace('/[^a-zA-Z0-9._-]/', '_', (string)$doc['title']);
-$ext = str_contains($mime, 'pdf') ? 'pdf' : (str_contains($mime, 'png') ? 'png' : 'jpg');
+$ext = match (true) {
+    str_contains($mime, 'pdf') => 'pdf',
+    str_contains($mime, 'png') => 'png',
+    str_contains($mime, 'webp') => 'webp',
+    default => 'jpg',
+};
 
 header('Content-Type: ' . $mime);
 header('X-Content-Type-Options: nosniff');

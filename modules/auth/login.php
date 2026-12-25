@@ -42,9 +42,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 
         <div class="p-8 pt-8">
             <?php
-                $regSuccessMsg = (!empty($_GET['registered']) && !empty($_GET['msg']))
-                    ? trim((string)$_GET['msg'])
-                    : '';
+                // M14: Never reflect arbitrary ?msg= query text onto login page
+                $regSuccessMsg = '';
+                if (!empty($_GET['registered'])) {
+                    $regSuccessMsg = 'Registration successful! Please sign in with your email and password.';
+                }
             ?>
             <?php if ($regSuccessMsg !== ''): ?>
             <div id="success-alert" role="status" class="mb-6 p-4 bg-emerald-50 border-l-4 border-emerald-500 rounded-r-md flex items-start gap-3 text-sm">

@@ -249,7 +249,6 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
     <script>
         const csrfToken = document.getElementById('csrf_token').value;
         let currentInvoices = [];
-        let activeUpiInvoiceId = null;
         let transparencyLoaded = false;
         let razorpayConfig = { configured: false, key_id: null };
 
@@ -576,12 +575,19 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             let paidCount = 0;
 
             invoices.forEach(inv => {
-                const amt = parseFloat(inv.amount) || 0;
+                const totalDue = (parseFloat(inv.amount) || 0) + (parseFloat(inv.penalty_amount) || 0);
+                const paidSoFar = inv.status === 'Paid' ? totalDue : (parseFloat(inv.paid_amount) || 0);
+                const balance = inv.status === 'Paid'
+                    ? 0
+                    : (inv.balance_amount !== null && inv.balance_amount !== undefined && inv.balance_amount !== ''
+                        ? Math.max(0, parseFloat(inv.balance_amount) || 0)
+                        : Math.max(0, totalDue - paidSoFar));
+
+                paidAmount += paidSoFar;
                 if (inv.status === 'Paid') {
-                    paidAmount += amt;
                     paidCount++;
                 } else {
-                    pendingAmount += amt;
+                    pendingAmount += balance;
                     pendingCount++;
                 }
             });
@@ -592,53 +598,20 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             document.getElementById('stat-paid-count').innerText = `${paidCount} bill(s) completed`;
         }
 
-        function openUpiModal(invoiceId) {
-            const inv = currentInvoices.find(i => Number(i.id) === Number(invoiceId));
-            if (!inv) return;
-            activeUpiInvoiceId = inv.id;
-
-            const amt = parseFloat(inv.amount).toFixed(2);
-            document.getElementById('upi-modal-title').innerText = `${inv.title} (Bill #${inv.id})`;
-            document.getElementById('upi-modal-amount').innerText = `₹${amt}`;
-
-            // Generate UPI Intent URL
-            const upiUrl = `upi://pay?pa=societyhub@upi&pn=${encodeURIComponent(inv.society_name || 'SocietyHub')}&am=${amt}&cu=INR&tn=${encodeURIComponent('Inv ' + inv.id)}`;
-            const qrApi = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(upiUrl)}`;
-            document.getElementById('upi-qr-image').src = qrApi;
-
-            document.getElementById('upi-modal').classList.remove('hidden');
-        }
-
-        function closeUpiModal() {
-            document.getElementById('upi-modal').classList.add('hidden');
-            activeUpiInvoiceId = null;
-        }
-
-        async function confirmUpiPayment() {
-            if (!activeUpiInvoiceId) return;
-            const btn = document.getElementById('btn-upi-confirm');
-            btn.innerText = 'Verifying Payment...';
-            btn.disabled = true;
-
-            await processPayment(activeUpiInvoiceId, btn);
-            closeUpiModal();
-            btn.innerText = '✓ I Have Completed Payment';
-            btn.disabled = false;
-        }
-
         function viewReceipt(invoiceId) {
             const inv = currentInvoices.find(i => Number(i.id) === Number(invoiceId));
             if (!inv) return;
 
-            const amtFormatted = `₹${parseFloat(inv.amount).toFixed(2)}`;
-            document.getElementById('receipt-society-name').innerText = inv.society_name || 'Sunshine Residency';
-            document.getElementById('receipt-society-address').innerText = inv.society_address || 'Pune, Maharashtra';
-            document.getElementById('receipt-number').innerText = `REC-${new Date().getFullYear()}-${String(inv.id).padStart(4, '0')}`;
-            document.getElementById('receipt-date').innerText = `Date: ${new Date().toLocaleDateString('en-GB')}`;
+            const totalDue = (parseFloat(inv.amount) || 0) + (parseFloat(inv.penalty_amount) || 0);
+            const amtFormatted = `₹${totalDue.toFixed(2)}`;
+            document.getElementById('receipt-society-name').innerText = inv.society_name || 'Society';
+            document.getElementById('receipt-society-address').innerText = inv.society_address || '';
+            document.getElementById('receipt-number').innerText = inv.receipt_number || `INV-${String(inv.id).padStart(4, '0')}`;
+            document.getElementById('receipt-date').innerText = `Date: ${inv.updated_at ? formatDisplayDate(inv.updated_at) : (inv.due_date ? formatDisplayDate(inv.due_date) : '—')}`;
             document.getElementById('receipt-resident-name').innerText = inv.resident_name || 'Resident';
-            document.getElementById('receipt-unit').innerText = `Unit ${inv.unit_number || '101'}`;
-            document.getElementById('receipt-txnid').innerText = `TXN-UPI-${inv.id}-${Date.now().toString().slice(-6)}`;
-            document.getElementById('receipt-bill-title').innerText = inv.title;
+            document.getElementById('receipt-unit').innerText = inv.unit_number ? `Unit ${inv.unit_number}` : 'Unit —';
+            document.getElementById('receipt-txnid').innerText = inv.transaction_id || 'Recorded Payment';
+            document.getElementById('receipt-bill-title').innerText = inv.title || 'Maintenance Bill';
             document.getElementById('receipt-amount-row').innerText = amtFormatted;
             document.getElementById('receipt-total-amount').innerText = amtFormatted;
 
@@ -647,43 +620,6 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 
         function closeReceiptModal() {
             document.getElementById('receipt-modal').classList.add('hidden');
-        }
-
-        async function processPayment(invoiceId, btnElement) {
-            if (btnElement) {
-                btnElement.innerText = 'Processing...';
-                btnElement.disabled = true;
-                btnElement.classList.add('opacity-50');
-            }
-
-            try {
-                const response = await fetch(appPath('/api/resident_pay_invoice.php'), {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ invoice_id: invoiceId, csrf_token: csrfToken })
-                });
-
-                const result = await response.json();
-
-                if (response.ok) {
-                    showToast(result.message || 'Payment successful! Receipt generated.', 'success');
-                    fetchMyInvoices();
-                } else {
-                    showToast(result.message || 'Payment failed.', 'error');
-                    if (btnElement) {
-                        btnElement.innerText = 'Pay Now';
-                        btnElement.disabled = false;
-                        btnElement.classList.remove('opacity-50');
-                    }
-                }
-            } catch (error) {
-                showToast('Payment error.', 'error');
-                if (btnElement) {
-                    btnElement.innerText = 'Pay Now';
-                    btnElement.disabled = false;
-                    btnElement.classList.remove('opacity-50');
-                }
-            }
         }
     </script>
 </body>

@@ -8,9 +8,20 @@ require_once __DIR__ . '/../../includes/auth_middleware.php';
 require_once __DIR__ . '/../../includes/permissions.php';
 require_once __DIR__ . '/../../includes/db_migrator.php';
 
+require_once __DIR__ . '/../../includes/csrf.php';
 requirePermission('saas.platform');
 
-$migrationResult = runDatabaseMigration($conn);
+$csrfToken = generateCsrfToken();
+$migrationResult = null;
+$error = null;
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? '')) {
+        http_response_code(403);
+        $error = 'Invalid CSRF token.';
+    } else {
+        $migrationResult = runDatabaseMigration($conn);
+    }
+}
 $tables = [];
 $societiesCount = 0;
 $usersCount = 0;

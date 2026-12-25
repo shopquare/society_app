@@ -286,7 +286,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conn->prepare("UPDATE sms_saas_invoices SET status = 'Paid', paid_at = NOW(), payment_ref = :ref WHERE id = :id")
                 ->execute([':ref' => $ref, ':id' => $iid]);
             $conn->commit();
-            logAudit($conn, (int)$inv['society_id'], $actorId, 'saas_invoice_paid', "Marked SaaS invoice #{$iid} Paid ({$ref})");
+            logAudit($conn, (int)$inv['society_id'], $actorId, 'saas_invoice_paid', 'saas_invoice', $iid, "Marked SaaS invoice #{$iid} Paid ({$ref})");
 
             $invInfo = $conn->prepare(
                 "SELECT si.invoice_number, si.amount, si.billing_period, s.society_name,
@@ -346,7 +346,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conn->prepare("UPDATE sms_subscription_plans SET plan_name=:pn, monthly_price=:mo, annual_price=:an, max_flats=:mf, max_guards=:mg, max_gates=:mt, is_active=:ia WHERE id=:id")
                     ->execute([':pn' => $name, ':mo' => $mo, ':an' => $ann, ':mf' => $flats, ':mg' => $guards, ':mt' => $gates, ':ia' => $isActive, ':id' => $id]);
             }
-            logAudit($conn, 1, $actorId, 'platform_plan_updated', "Updated plan #{$id} ({$name})");
+            logAudit($conn, 1, $actorId, 'platform_plan_updated', 'subscription_plan', $id, "Updated plan #{$id} ({$name})");
             jsonSuccess(['message' => 'Subscription tier parameters updated.']);
         } elseif ($action === 'create_plan') {
             $slug = strtolower(preg_replace('/[^a-z0-9_-]/', '', (string)($data['plan_slug'] ?? '')));
@@ -380,7 +380,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':fj' => json_encode($cleanFlags),
                 ':ia' => $isActive,
             ]);
-            logAudit($conn, 1, $actorId, 'platform_plan_created', "Created plan {$name} ({$slug})");
+            $newPlanId = (int)$conn->lastInsertId();
+            logAudit($conn, 1, $actorId, 'platform_plan_created', 'subscription_plan', $newPlanId, "Created plan {$name} ({$slug})");
             jsonSuccess(['message' => "Subscription plan '{$name}' created."], 201);
         } elseif ($action === 'extend_trial') {
             $sid = (int)($data['society_id'] ?? 0);
@@ -390,7 +391,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ->execute([':d1' => $days, ':d2' => $days + 7, ':sid' => $sid]);
             $conn->prepare("UPDATE sms_societies SET status = 'Trial', trial_ends_at = DATE_ADD(GREATEST(COALESCE(trial_ends_at, NOW()), NOW()), INTERVAL :d DAY) WHERE id = :sid")
                 ->execute([':d' => $days, ':sid' => $sid]);
-            logAudit($conn, $sid, $actorId, 'platform_trial_extended', "Extended trial by {$days} days for society #{$sid}");
+            logAudit($conn, $sid, $actorId, 'platform_trial_extended', 'society', $sid, "Extended trial by {$days} days for society #{$sid}");
             jsonSuccess(['message' => "Extended trial by {$days} days."]);
         } elseif ($action === 'save_platform_adsense') {
             $enabled = !empty($data['adsense_enabled']) ? 1 : 0;
@@ -405,7 +406,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                  adsense_publisher_id = VALUES(adsense_publisher_id),
                  adsense_slot_id = VALUES(adsense_slot_id)"
             )->execute([':sid' => $primarySid, ':en' => $enabled, ':pub' => $pubId ?: null, ':slot' => $slotId ?: null]);
-            logAudit($conn, $primarySid, $actorId, 'platform_adsense_updated', "Updated platform AdSense (enabled={$enabled})");
+            logAudit($conn, $primarySid, $actorId, 'platform_adsense_updated', 'ad_settings', $primarySid, "Updated platform AdSense (enabled={$enabled})");
             jsonSuccess(['message' => 'Platform Google AdSense settings saved (applies to Free Plan societies only).']);
         } elseif ($action === 'toggle_user_status') {
             $uid = (int)($data['user_id'] ?? 0);
@@ -422,7 +423,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$target) jsonError('User not found.', 404);
             $conn->prepare("UPDATE sms_users SET status = :st WHERE id = :id")->execute([':st' => $newSt, ':id' => $uid]);
             $auditSid = (int)($target['society_id'] ?: ($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1));
-            logAudit($conn, $auditSid, $actorId, 'platform_user_status', "Set {$target['email']} status to {$newSt}");
+            logAudit($conn, $auditSid, $actorId, 'platform_user_status', 'user', $uid, "Set {$target['email']} status to {$newSt}");
             jsonSuccess(['message' => "User {$target['email']} marked {$newSt}."]);
         } elseif ($action === 'reset_user_password') {
             $uid = (int)($data['user_id'] ?? 0);
@@ -436,8 +437,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$target) jsonError('User not found.', 404);
             $hash = password_hash($newPass, PASSWORD_BCRYPT);
             $conn->prepare("UPDATE sms_users SET password_hash = :ph WHERE id = :id")->execute([':ph' => $hash, ':id' => $uid]);
+            $conn->prepare("DELETE FROM sms_persistent_tokens WHERE user_id = :id")->execute([':id' => $uid]);
             $auditSid = (int)($target['society_id'] ?: ($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1));
-            logAudit($conn, $auditSid, $actorId, 'platform_user_password_reset', "Reset password for {$target['email']}");
+            logAudit($conn, $auditSid, $actorId, 'platform_user_password_reset', 'user', $uid, "Reset password for {$target['email']}");
             jsonSuccess(['message' => "Password updated for {$target['email']}."]);
         } elseif ($action === 'create_developer') {
             $email = trim((string)($data['email'] ?? ''));
@@ -458,7 +460,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conn->prepare("INSERT INTO sms_user_profiles (user_id, first_name, last_name) VALUES (:uid, :fn, :ln)")
                 ->execute([':uid' => $newUid, ':fn' => $first ?: 'Platform', ':ln' => $last ?: 'Developer']);
             $primarySid = (int)($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1);
-            logAudit($conn, $primarySid, $actorId, 'platform_developer_created', "Created Developer account {$email}");
+            logAudit($conn, $primarySid, $actorId, 'platform_developer_created', 'user', $newUid, "Created Developer account {$email}");
             jsonSuccess(['message' => "Developer account {$email} created."], 201);
         } elseif ($action === 'delete_society') {
             $sid = (int)($data['society_id'] ?? 0);
@@ -469,7 +471,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$socName) jsonError('Society not found.', 404);
             $conn->prepare("DELETE FROM sms_societies WHERE id = :sid")->execute([':sid' => $sid]);
             $primarySid = (int)($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1);
-            logAudit($conn, $primarySid, $actorId, 'platform_society_deleted', "Deleted society #{$sid} ({$socName})");
+            logAudit($conn, $primarySid, $actorId, 'platform_society_deleted', 'society', $sid, "Deleted society #{$sid} ({$socName})");
             jsonSuccess(['message' => "Society '{$socName}' deleted."]);
         } elseif ($action === 'broadcast_admins') {
             $title = trim((string)($data['title'] ?? ''));
@@ -504,7 +506,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $sent += (int)($res['dispatched'] ?? 0);
             }
             $primarySid = $targetSid > 0 ? $targetSid : (int)($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1);
-            logAudit($conn, $primarySid, $actorId, 'platform_admin_broadcast', "Broadcast '{$title}' to {$sent} society admin(s)");
+            logAudit($conn, $primarySid, $actorId, 'platform_admin_broadcast', 'broadcast', $primarySid, "Broadcast '{$title}' to {$sent} society admin(s)");
             jsonSuccess(['message' => "Announcement delivered to {$sent} Society Admin(s)."]);
         } elseif ($action === 'send_test_email') {
             $to = trim((string)($data['to_email'] ?? ''));

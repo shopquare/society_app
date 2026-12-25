@@ -91,10 +91,25 @@ function logAndFail(Throwable $e, string $publicMessage = 'An internal server er
 }
 
 /**
+ * Derives a domain-separated 32-byte binary subkey from APP_KEY/APP_SECRET via HKDF-SHA256.
+ * Fails closed (throws RuntimeException) if APP_KEY is missing or shorter than 32 characters.
+ */
+function deriveAppSubkey(string $purpose): string {
+    $master = trim((string)(envValue('APP_KEY', '') ?: envValue('APP_SECRET', '')));
+    if (strlen($master) < 32) {
+        throw new RuntimeException('APP_KEY environment variable must be configured (minimum 32 characters).');
+    }
+    if (function_exists('hash_hkdf')) {
+        return hash_hkdf('sha256', $master, 32, $purpose);
+    }
+    return hash('sha256', $purpose . '|' . $master, true);
+}
+
+/**
  * Generates an HMAC-SHA256 signed token for background Service Worker visitor actions.
  */
 function signVisitorActionToken(int $visitorId, int $residentId, int $ttlSeconds = 86400): string {
-    $secret = envValue('APP_KEY', 'societyhub_app_secret_fallback_key_2026') ?? 'societyhub_app_secret_fallback_key_2026';
+    $secret = deriveAppSubkey('visitor-action-v1');
     $exp = time() + $ttlSeconds;
     $payload = $visitorId . '|' . $residentId . '|' . $exp;
     $sig = hash_hmac('sha256', $payload, $secret);
@@ -105,7 +120,7 @@ function signVisitorActionToken(int $visitorId, int $residentId, int $ttlSeconds
  * Verifies a Service Worker visitor action token and returns the bound resident_id, or null if invalid.
  */
 function verifyVisitorActionToken(string $token, int $expectedVisitorId): ?int {
-    $secret = envValue('APP_KEY', 'societyhub_app_secret_fallback_key_2026') ?? 'societyhub_app_secret_fallback_key_2026';
+    $secret = deriveAppSubkey('visitor-action-v1');
     if ($token === '') {
         return null;
     }
@@ -129,24 +144,20 @@ function verifyVisitorActionToken(string $token, int $expectedVisitorId): ?int {
 }
 
 /**
- * Returns a deterministic HMAC key for private document streaming using APP_KEY/APP_SECRET.
+ * Returns a deterministic HKDF-derived HMAC key for private document streaming.
  */
 function getDocumentHmacSecret(): string {
-    $secret = (string)(envValue('APP_KEY', '') ?: envValue('APP_SECRET', ''));
-    if ($secret !== '') {
-        return $secret;
-    }
-    $salt = (defined('DB_NAME') ? DB_NAME : 'sg') . '|' . (defined('DB_USER') ? DB_USER : 'u');
-    return hash('sha256', $salt . '|document_stream_v2');
+    return bin2hex(deriveAppSubkey('document-stream-v2'));
 }
 
 /**
  * Generates an HMAC signed token specifically authorizing access to a visitor photo.
  */
-function signVisitorPhotoToken(string $fileName, int $ttlSeconds = 86400): string {
-    $secret = envValue('APP_KEY', 'societyhub_app_secret_fallback_key_2026') ?? 'societyhub_app_secret_fallback_key_2026';
+function signVisitorPhotoToken(string $fileName, int $ttlSeconds = 86400, int $societyId = 0): string {
+    $secret = deriveAppSubkey('visitor-photo-v1');
     $exp = time() + $ttlSeconds;
-    $payload = $fileName . '|' . $exp;
+    $sid = $societyId > 0 ? $societyId : (int)($_SESSION['society_id'] ?? 0);
+    $payload = $fileName . '|' . $sid . '|' . $exp;
     $sig = hash_hmac('sha256', $payload, $secret);
     return base64_encode($payload . '|' . $sig);
 }
@@ -154,8 +165,8 @@ function signVisitorPhotoToken(string $fileName, int $ttlSeconds = 86400): strin
 /**
  * Verifies an HMAC signed visitor photo token.
  */
-function verifyVisitorPhotoToken(string $token, string $fileName): bool {
-    $secret = envValue('APP_KEY', 'societyhub_app_secret_fallback_key_2026') ?? 'societyhub_app_secret_fallback_key_2026';
+function verifyVisitorPhotoToken(string $token, string $fileName, int $expectedSocietyId = 0): bool {
+    $secret = deriveAppSubkey('visitor-photo-v1');
     if ($token === '' || $fileName === '') {
         return false;
     }
@@ -164,15 +175,18 @@ function verifyVisitorPhotoToken(string $token, string $fileName): bool {
         return false;
     }
     $parts = explode('|', $decoded);
-    if (count($parts) !== 3) {
-        return false;
+    if (count($parts) === 4) {
+        [$fn, $sid, $exp, $sig] = $parts;
+        if ($fn !== $fileName || (int)$exp < time()) {
+            return false;
+        }
+        if ($expectedSocietyId > 0 && (int)$sid !== $expectedSocietyId) {
+            return false;
+        }
+        $expectedSig = hash_hmac('sha256', $fn . '|' . $sid . '|' . $exp, $secret);
+        return hash_equals($expectedSig, $sig);
     }
-    [$fn, $exp, $sig] = $parts;
-    if ($fn !== $fileName || (int)$exp < time()) {
-        return false;
-    }
-    $expectedSig = hash_hmac('sha256', $fn . '|' . $exp, $secret);
-    return hash_equals($expectedSig, $sig);
+    return false;
 }
 
 /**
@@ -225,20 +239,45 @@ function checkRateLimit(string $bucketKey, int $maxAttempts = 10, int $windowSec
     $now = time();
     $attempts = [];
 
-    if (is_file($file)) {
-        $raw = @file_get_contents($file);
-        $parsed = $raw ? json_decode($raw, true) : null;
-        if (is_array($parsed)) {
-            $attempts = array_values(array_filter($parsed, static fn($ts) => is_int($ts) && ($now - $ts) < $windowSeconds));
-        }
+    // Check rate limit with atomic flock to prevent TOCTOU bypass (M10)
+    $fp = @fopen($file, 'c+');
+    if ($fp === false) {
+        return;
+    }
+    if (!flock($fp, LOCK_EX)) {
+        fclose($fp);
+        return;
+    }
+    $raw = stream_get_contents($fp);
+    $parsed = $raw ? json_decode($raw, true) : null;
+    if (is_array($parsed)) {
+        $attempts = array_values(array_filter($parsed, static fn($ts) => is_int($ts) && ($now - $ts) < $windowSeconds));
     }
 
     if (count($attempts) >= $maxAttempts) {
+        flock($fp, LOCK_UN);
+        fclose($fp);
         jsonError('Too many requests. Please wait a few minutes and try again.', 429);
     }
 
     $attempts[] = $now;
-    @file_put_contents($file, json_encode($attempts), LOCK_EX);
+    ftruncate($fp, 0);
+    rewind($fp);
+    fwrite($fp, (string)json_encode($attempts));
+    fflush($fp);
+    flock($fp, LOCK_UN);
+    fclose($fp);
+}
+
+/**
+ * Neutralizes CSV formula injection (CWE-1236) before passing values to fputcsv().
+ */
+function csvSafeCell(mixed $value): string {
+    $s = (string)($value ?? '');
+    if ($s !== '' && preg_match('/^[=+\-@\t\r]/', $s)) {
+        return "'" . $s;
+    }
+    return $s;
 }
 
 /**

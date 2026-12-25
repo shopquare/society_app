@@ -32,10 +32,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                     COALESCE(d.status, 'Open') AS discussion_status,
                     CONCAT(p.first_name, ' ', p.last_name) AS reporter_name
              FROM sms_discussion_reports dr
-             LEFT JOIN sms_discussions d ON dr.target_id = d.id AND dr.target_type IN ('discussion', 'post')
+             LEFT JOIN sms_discussions d ON dr.target_id = d.id AND dr.target_type = 'discussion' AND d.society_id = dr.society_id
              LEFT JOIN sms_user_profiles p ON dr.reporter_id = p.user_id
              WHERE dr.society_id = :sid
-             ORDER BY FIELD(dr.status, 'Open', 'Reviewed', 'Dismissed'), dr.created_at DESC LIMIT 60"
+             ORDER BY FIELD(dr.status, 'Pending', 'Action_Taken', 'Dismissed'), dr.created_at DESC LIMIT 60"
         );
         $discReports->execute([':sid' => $societyId]);
 
@@ -92,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($op === 'archive_listing') {
                 $conn->prepare(
                     "UPDATE sms_marketplace_listings l
-                     INNER JOIN sms_marketplace_reports r ON l.id = r.listing_id
+                     INNER JOIN sms_marketplace_reports r ON l.id = r.listing_id AND l.society_id = r.society_id
                      SET l.status = 'Archived', r.status = 'Reviewed'
                      WHERE r.id = :rid AND r.society_id = :sid"
                 )->execute([':rid' => $rid, ':sid' => $societyId]);
@@ -114,11 +114,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($op === 'remove_post') {
                 $upd = $conn->prepare(
                     "UPDATE sms_discussions d
-                     INNER JOIN sms_discussion_reports r ON d.id = r.target_id AND r.target_type IN ('discussion', 'post')
-                     SET d.status = 'Removed', r.status = 'Reviewed', r.reviewed_by = :by
-                     WHERE r.id = :rid AND r.society_id = :sid AND d.society_id = :dsid"
+                     INNER JOIN sms_discussion_reports r ON d.id = r.target_id AND r.target_type = 'discussion' AND d.society_id = r.society_id
+                     SET d.status = 'Removed', r.status = 'Action_Taken', r.reviewed_by = :by
+                     WHERE r.id = :rid AND r.society_id = :sid"
                 );
-                $upd->execute([':by' => $actorId, ':rid' => $rid, ':sid' => $societyId, ':dsid' => $societyId]);
+                $upd->execute([':by' => $actorId, ':rid' => $rid, ':sid' => $societyId]);
             } else {
                 $upd = $conn->prepare("UPDATE sms_discussion_reports SET status = 'Dismissed', reviewed_by = :by WHERE id = :rid AND society_id = :sid");
                 $upd->execute([':by' => $actorId, ':rid' => $rid, ':sid' => $societyId]);
@@ -137,7 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($op === 'disable_provider') {
                 $conn->prepare(
                     "UPDATE sms_service_providers sp
-                     INNER JOIN sms_service_reports sr ON sp.id = sr.provider_id
+                     INNER JOIN sms_service_reports sr ON sp.id = sr.provider_id AND sp.society_id = sr.society_id
                      SET sp.is_active = 0, sr.status = 'Resolved', sr.reviewed_by = :by
                      WHERE sr.id = :rid AND sr.society_id = :sid"
                 )->execute([':by' => $actorId, ':rid' => $rid, ':sid' => $societyId]);

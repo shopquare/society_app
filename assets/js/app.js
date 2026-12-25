@@ -6,7 +6,11 @@
 function appPath(path) {
     const meta = document.querySelector('meta[name="app-base"]');
     const base = meta ? meta.getAttribute('content').replace(/\/+$/, '') : '';
-    const clean = path.startsWith('/') ? path : '/' + path;
+    const raw = String(path || '/');
+    if (/^https?:\/\//i.test(raw) || raw.startsWith('//')) {
+        return base + '/';
+    }
+    const clean = raw.startsWith('/') ? raw : '/' + raw;
     return base + clean;
 }
 
@@ -30,7 +34,9 @@ function parseMySqlDate(dateString) {
     if (!dateString) return null;
     let s = String(dateString).trim();
     if (!s) return null;
-    if (!s.includes('+') && !s.includes('Z') && !/-\d\d:\d\d$/.test(s)) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+        s = s + 'T00:00:00+05:30';
+    } else if (!s.includes('+') && !s.includes('Z') && !/-\d\d:\d\d$/.test(s)) {
         s = s.replace(' ', 'T') + '+05:30';
     } else {
         s = s.replace(' ', 'T');
@@ -390,8 +396,8 @@ function closePhotoLightbox() {
             }
             lastActionBtn = submitBtn;
             lastActionTs = Date.now();
-            // For native non-JS POST forms (e.g. logout), prevent double native submit
-            if (!form.hasAttribute('onsubmit') && (form.method || '').toUpperCase() === 'POST') {
+            // For explicit native POST forms (e.g. logout), prevent double native submit
+            if (!form.hasAttribute('onsubmit') && form.hasAttribute('action') && (form.method || '').toUpperCase() === 'POST') {
                 submitBtn.dataset.sgInFlight = '1';
                 setTimeout(() => { submitBtn.disabled = true; }, 0);
             }
@@ -406,15 +412,21 @@ function closePhotoLightbox() {
                 return nativeFetch(input, init);
             }
 
+            // Do not deduplicate FormData/Blob uploads or return a shared consumed Response stream (M2)
+            const body = init && init.body;
+            if (body instanceof FormData || body instanceof Blob || body instanceof ArrayBuffer) {
+                return nativeFetch(input, init);
+            }
+
             const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-            const bodyKey = (init && typeof init.body === 'string') ? init.body.slice(0, 512) : '';
+            const bodyKey = (typeof body === 'string') ? body : '';
             const reqKey = `${method}|${url}|${bodyKey}`;
 
             if (inFlightMutations.has(reqKey)) {
-                return inFlightMutations.get(reqKey);
+                return inFlightMutations.get(reqKey).then(resp => resp.clone());
             }
 
-            const btn = (lastActionBtn && (Date.now() - lastActionTs) < 1500 && document.contains(lastActionBtn))
+            const btn = (lastActionBtn && (Date.now() - lastActionTs) < 500 && document.contains(lastActionBtn))
                 ? lastActionBtn
                 : null;
             const prevDisabled = btn ? btn.disabled : false;
@@ -436,7 +448,7 @@ function closePhotoLightbox() {
             });
 
             inFlightMutations.set(reqKey, p);
-            return p;
+            return p.then(resp => resp.clone());
         };
     }
 })();

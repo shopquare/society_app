@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['ID', 'Gate', 'Shift', 'Type', 'Status', 'Outgoing Guard', 'Incoming Guard', 'Pending Visitors', 'Pending Parcels', 'Open Incidents', 'Notes', 'Equipment Issues', 'Discrepancies', 'Started At', 'Acknowledged At']);
             foreach ($rows as $r) {
-                fputcsv($out, array_values($r));
+                fputcsv($out, array_map('csvSafeCell', array_values($r)));
             }
             fclose($out);
             exit;
@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Gate ID', 'Gate Name', 'Type', 'Active', 'Total Visitors', 'Deliveries', 'Incidents']);
             foreach ($rows as $r) {
-                fputcsv($out, array_values($r));
+                fputcsv($out, array_map('csvSafeCell', array_values($r)));
             }
             fclose($out);
             exit;

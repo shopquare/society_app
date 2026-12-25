@@ -796,6 +796,10 @@ try {
                 stream.getTracks().forEach(t => t.stop());
                 stream = null;
             }
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(t => t.stop());
+                mediaStream = null;
+            }
 
             const promptBox = document.getElementById('camera-prompt-container');
             if (promptBox) promptBox.classList.add('hidden');
@@ -1114,7 +1118,7 @@ try {
             }
 
             const avatarHtml = vis.photo_url
-                ? `<img src="${escapeHtml(vis.photo_url)}" class="w-12 h-12 min-w-[48px] rounded-full object-cover border-2 ${isApproved ? 'border-emerald-400 ring-2 ring-emerald-500/30' : 'border-rose-400 ring-2 ring-rose-500/30'} shadow cursor-pointer" onclick="openPhotoLightbox('${escapeHtml(vis.photo_url)}', '${safeName}', '${safePurpose} | Flat ${safeUnit}')" alt="${safeName}" onerror="this.onerror=null; this.outerHTML='<div class=\\\'w-12 h-12 min-w-[48px] rounded-full flex items-center justify-center font-black text-lg ${isApproved ? 'bg-emerald-800 text-emerald-200 border-2 border-emerald-400' : 'bg-rose-900 text-rose-200 border-2 border-rose-400'} shadow\\\'>${escapeHtml(initial)}</div>';">`
+                ? `<img src="${escapeHtml(vis.photo_url)}" data-lb-url="${escapeHtml(vis.photo_url)}" data-lb-name="${safeName}" data-lb-purpose="${safePurpose} | Flat ${safeUnit}" data-initial="${escapeHtml(initial)}" class="w-12 h-12 min-w-[48px] rounded-full object-cover border-2 ${isApproved ? 'border-emerald-400 ring-2 ring-emerald-500/30' : 'border-rose-400 ring-2 ring-rose-500/30'} shadow cursor-pointer" onclick="openPhotoLightbox(this.dataset.lbUrl, this.dataset.lbName, this.dataset.lbPurpose)" alt="${safeName}" onerror="this.onerror=null; const d=document.createElement('div'); d.className='w-12 h-12 min-w-[48px] rounded-full flex items-center justify-center font-black text-lg ${isApproved ? 'bg-emerald-800 text-emerald-200 border-2 border-emerald-400' : 'bg-rose-900 text-rose-200 border-2 border-rose-400'} shadow'; d.textContent=this.dataset.initial||'?'; this.replaceWith(d);">`
                 : `<div class="w-12 h-12 min-w-[48px] rounded-full flex items-center justify-center font-black text-lg ${isApproved ? 'bg-emerald-800 text-emerald-200 border-2 border-emerald-400' : 'bg-rose-900 text-rose-200 border-2 border-rose-400'} shadow">${escapeHtml(initial)}</div>`;
 
             const card = document.createElement('div');
@@ -1300,7 +1304,7 @@ try {
                 const initial = (vis.visitor_name || '?').charAt(0).toUpperCase();
                 const photoSrc = vis.photo_url || '';
                 const avatarHTML = photoSrc
-                    ? `<img src="${escapeHtml(photoSrc)}" class="w-10 h-10 min-w-[40px] rounded-full object-cover border border-slate-200 shadow-sm cursor-pointer hover:ring-2 hover:ring-brand-500 transition-all" alt="${safeName}" onclick="openPhotoLightbox('${escapeHtml(photoSrc)}', '${safeName}', '${escapeHtml(vis.purpose || 'Visitor')} | Flat ${escapeHtml(vis.unit_number || 'Unit')}')" onerror="this.onerror=null; this.outerHTML='<div class=\\\'w-10 h-10 min-w-[40px] rounded-full bg-slate-200 flex items-center justify-center text-slate-500 font-bold shadow-sm\\\'>${escapeHtml(initial)}</div>';">`
+                    ? `<img src="${escapeHtml(photoSrc)}" data-lb-url="${escapeHtml(photoSrc)}" data-lb-name="${safeName}" data-lb-purpose="${escapeHtml(vis.purpose || 'Visitor')} | Flat ${escapeHtml(vis.unit_number || 'Unit')}" data-initial="${escapeHtml(initial)}" class="w-10 h-10 min-w-[40px] rounded-full object-cover border border-slate-200 shadow-sm cursor-pointer hover:ring-2 hover:ring-brand-500 transition-all" alt="${safeName}" onclick="openPhotoLightbox(this.dataset.lbUrl, this.dataset.lbName, this.dataset.lbPurpose)" onerror="this.onerror=null; const d=document.createElement('div'); d.className='w-10 h-10 min-w-[40px] rounded-full bg-slate-200 flex items-center justify-center text-slate-500 font-bold shadow-sm'; d.textContent=this.dataset.initial||'?'; this.replaceWith(d);">`
                     : `<div class="w-10 h-10 min-w-[40px] rounded-full bg-slate-200 flex items-center justify-center text-slate-500 font-bold shadow-sm">${escapeHtml(initial)}</div>`;
 
                 if (vis.status === 'Entered') {
@@ -1672,7 +1676,7 @@ try {
                         <div class="text-[11px] text-slate-600 mt-0.5">Resident: <span class="font-bold text-slate-900">${escapeHtml(p.resident_name)}</span> • Slot: <span class="font-bold text-brand-900">${escapeHtml(p.parking_slot)}</span></div>
                         <div class="mt-2 pt-2 border-t border-emerald-200 flex justify-between items-center">
                             <span class="text-[10px] text-emerald-700">Resident Verified • Allow Direct Entry</span>
-                            <button type="button" onclick="autoFillResidentVehicle('${escapeHtml(p.unit_number)}', '${escapeHtml(p.resident_name)}', '${escapeHtml(p.vehicle_number)}')" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] rounded transition">Fill Log</button>
+                            <button type="button" data-fill-uid="${Number(p.resident_id || 0)}" data-fill-unit="${escapeHtml(p.unit_number)}" data-fill-name="${escapeHtml(p.resident_name)}" data-fill-plate="${escapeHtml(p.vehicle_number)}" onclick="autoFillResidentVehicle(this.dataset.fillUnit, this.dataset.fillName, this.dataset.fillPlate, Number(this.dataset.fillUid || 0))" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] rounded transition">Fill Log</button>
                         </div>
                     `;
                     showToast(`✅ Plate verified: Flat ${p.unit_number} (Slot ${p.parking_slot})`, 'success');
@@ -1695,10 +1699,24 @@ try {
             }
         }
 
-        function autoFillResidentVehicle(unit, name, plate) {
-            document.getElementById('resident_search').value = `Unit ${unit} - ${name}`;
+        function autoFillResidentVehicle(unit, name, plate, residentId) {
+            const searchEl = document.getElementById('resident_search');
+            const matchedOpt = residentId
+                ? Array.from(document.querySelectorAll('#residents-list option')).find(o => Number(o.getAttribute('data-id')) === Number(residentId))
+                : Array.from(document.querySelectorAll('#residents-list option')).find(o => (o.value || '').includes(`(${unit})`) || (o.value || '').startsWith(`Unit ${unit}`));
+            if (matchedOpt) {
+                searchEl.value = matchedOpt.value;
+                const hidId = document.getElementById('verified_resident_id');
+                if (hidId) hidId.value = matchedOpt.getAttribute('data-id') || String(residentId || '');
+            } else {
+                searchEl.value = `Unit ${unit} - ${name}`;
+                const hidId = document.getElementById('verified_resident_id');
+                if (hidId && residentId) hidId.value = String(residentId);
+            }
             document.getElementById('visitor_name').value = `${name} (Self)`;
             document.getElementById('purpose').value = 'Guest';
+            const vehEl = document.getElementById('vehicle_number');
+            if (vehEl && plate) vehEl.value = plate;
             showToast('Form pre-filled for resident vehicle.', 'info');
         }
 

@@ -88,6 +88,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $newHash = password_hash($newPass, PASSWORD_DEFAULT);
             $conn->prepare('UPDATE sms_users SET password_hash = :ph WHERE id = :uid AND society_id = :sid')
                 ->execute([':ph' => $newHash, ':uid' => $userId, ':sid' => $societyId]);
+            // M16: Revoke existing remember-me tokens on password change
+            $conn->prepare('DELETE FROM sms_persistent_tokens WHERE user_id = :uid')
+                ->execute([':uid' => $userId]);
             logAudit($conn, $societyId, $userId, 'GUARD_PASSWORD_CHANGED', 'user', $userId, []);
             jsonSuccess(['message' => 'Password changed successfully.']);
         } else {

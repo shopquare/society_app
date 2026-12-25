@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             header('Content-Disposition: attachment; filename="outstanding_dues_' . date('Ymd') . '.csv"');
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Invoice #', 'Resident', 'Unit', 'Title', 'Base', 'Penalty', 'Paid', 'Balance', 'Due Date', 'Status']);
-            foreach ($stmt->fetchAll() as $r) fputcsv($out, array_values($r));
+            foreach ($stmt->fetchAll() as $r) fputcsv($out, array_map('csvSafeCell', array_values($r)));
             fclose($out);
             exit;
         }

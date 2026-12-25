@@ -18,11 +18,7 @@ if (!function_exists('logAudit')) {
     function logAudit(PDO $conn, int $societyId, ?int $userId, string $action, string $entityType, ?int $entityId = null, $details = null): bool {
         try {
             $detailsStr = is_array($details) ? json_encode($details, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : (string)$details;
-            $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-            if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-                $ips = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
-                $ip = trim($ips[0]);
-            }
+            $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
 
             $stmt = $conn->prepare("
                 INSERT INTO sms_audit_logs (society_id, user_id, action, entity_type, entity_id, details, ip_address, created_at)

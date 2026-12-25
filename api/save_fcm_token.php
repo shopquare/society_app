@@ -10,7 +10,8 @@ requireApiAuth([1, 2, 3, 4]);
 
 $data = getJsonInput();
 $xReq = trim((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? ''));
-if ($xReq !== 'com.nexaquare.societyhub') {
+$isBrowserRequest = !empty($_SERVER['HTTP_ORIGIN']) || !empty($_SERVER['HTTP_REFERER']);
+if ($isBrowserRequest || $xReq !== 'com.nexaquare.societyhub') {
     requireValidCsrfToken($data['csrf_token'] ?? '');
 }
 

@@ -120,11 +120,13 @@ async function verifyClaim(claimId, decision) {
     loadLostFound();
 }
 async function updateLfStatus(itemId, status) {
-    await fetch(appPath('/api/community_lost_found.php'), {
+    const res = await fetch(appPath('/api/community_lost_found.php'), {
         method:'POST', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({action:'admin_update_item', item_id:itemId, status, csrf_token:csrf})
     });
-    showToast('Status updated', 'success');
+    const j = await res.json().catch(() => ({}));
+    showToast(j.message || (res.ok ? 'Status updated' : 'Update failed'), res.ok ? 'success' : 'error');
+    if (res.ok) loadLostFound();
 }
 async function loadReports() {
     const res = await fetch(appPath('/api/community_discussions.php'));
@@ -141,12 +143,13 @@ async function loadReports() {
     `).join('') : '<div class="text-slate-400">No discussion reports pending.</div>';
 }
 async function modForum(modAction, targetId) {
-    await fetch(appPath('/api/community_discussions.php'), {
+    const res = await fetch(appPath('/api/community_discussions.php'), {
         method:'POST', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({action:'moderate', mod_action:modAction, target_id:targetId, csrf_token:csrf})
     });
-    showToast('Moderation action logged', 'success');
-    loadReports();
+    const j = await res.json().catch(() => ({}));
+    showToast(j.message || (res.ok ? 'Moderation action logged' : 'Moderation failed'), res.ok ? 'success' : 'error');
+    if (res.ok) loadReports();
 }
 </script>
 </body></html>

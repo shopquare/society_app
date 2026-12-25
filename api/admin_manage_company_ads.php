@@ -278,7 +278,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             @mkdir($uploadDir . '/banners', 0755, true);
         }
 
-        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'];
+        // C5: Reject SVG uploads (allow raster images only)
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
 
         // 1. Process Logo
         if (!empty($_FILES['company_logo']['tmp_name'])) {
@@ -292,13 +293,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 finfo_close($finfo);
 
                 if (!in_array($mime, $allowedMimes, true)) {
-                    jsonError('Invalid logo file format. Permitted formats: JPEG, PNG, WebP, SVG.', 400);
+                    jsonError('Invalid logo file format. Permitted formats: JPEG, PNG, WebP.', 400);
                 }
 
                 $ext = match ($mime) {
                     'image/png' => 'png',
                     'image/webp' => 'webp',
-                    'image/svg+xml' => 'svg',
                     default => 'jpg'
                 };
                 $safeName = 'logos/logo_' . bin2hex(random_bytes(8)) . '.' . $ext;
@@ -320,13 +320,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 finfo_close($finfo);
 
                 if (!in_array($mime, $allowedMimes, true)) {
-                    jsonError('Invalid banner image format. Permitted formats: JPEG, PNG, WebP, SVG.', 400);
+                    jsonError('Invalid banner image format. Permitted formats: JPEG, PNG, WebP.', 400);
                 }
 
                 $ext = match ($mime) {
                     'image/png' => 'png',
                     'image/webp' => 'webp',
-                    'image/svg+xml' => 'svg',
                     default => 'jpg'
                 };
                 $safeName = 'banners/banner_' . bin2hex(random_bytes(8)) . '.' . $ext;

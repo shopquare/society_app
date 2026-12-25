@@ -17,17 +17,21 @@ class NotificationActionReceiver : BroadcastReceiver() {
 
         when (intent.action) {
             "com.nexaquare.societyhub.ACTION_APPROVE_VISITOR" -> {
+                val pendingResult = goAsync()
                 Toast.makeText(context, "Approving visitor entry...", Toast.LENGTH_SHORT).show()
                 GateAlertManager.submitApproval(context, visitorId, "Entered", actionToken) { success, _ ->
                     val msg = if (success) "Visitor approved successfully!" else "Approval failed. Please check network."
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    pendingResult.finish()
                 }
             }
             "com.nexaquare.societyhub.ACTION_DENY_VISITOR" -> {
+                val pendingResult = goAsync()
                 Toast.makeText(context, "Denying visitor entry...", Toast.LENGTH_SHORT).show()
                 GateAlertManager.submitApproval(context, visitorId, "Denied", actionToken) { success, _ ->
                     val msg = if (success) "Visitor denied entry." else "Action failed. Please check network."
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    pendingResult.finish()
                 }
             }
             else -> {

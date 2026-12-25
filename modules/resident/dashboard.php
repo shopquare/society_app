@@ -762,11 +762,11 @@ try {
                                             </td>
                                             <td class="px-5 py-3.5 text-center">
                                                 <div class="flex items-center justify-center gap-1.5">
-                                                    <button type="button" onclick="showPassQrModal('<?php echo addslashes($p['visitor_name']); ?>', '<?php echo $p['pin_code']; ?>', '<?php echo addslashes($formattedExpiry); ?>')" class="p-1.5 bg-brand-900 hover:bg-brand-800 text-white rounded-md shadow-sm transition cursor-pointer text-[11px] font-bold" title="View QR Code">QR</button>
-                                                    <button type="button" onclick="sharePassRowWhatsApp('<?php echo addslashes($p['visitor_name']); ?>', '<?php echo $p['pin_code']; ?>', '<?php echo addslashes($formattedExpiry); ?>')" class="p-1.5 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-md shadow-sm transition cursor-pointer" title="Share via WhatsApp">
+                                                    <button type="button" data-pass-name="<?php echo htmlspecialchars($p['visitor_name'], ENT_QUOTES, 'UTF-8'); ?>" data-pass-pin="<?php echo htmlspecialchars($p['pin_code'], ENT_QUOTES, 'UTF-8'); ?>" data-pass-exp="<?php echo htmlspecialchars($formattedExpiry, ENT_QUOTES, 'UTF-8'); ?>" onclick="showPassQrModal(this.dataset.passName, this.dataset.passPin, this.dataset.passExp)" class="p-1.5 bg-brand-900 hover:bg-brand-800 text-white rounded-md shadow-sm transition cursor-pointer text-[11px] font-bold" title="View QR Code">QR</button>
+                                                    <button type="button" data-pass-name="<?php echo htmlspecialchars($p['visitor_name'], ENT_QUOTES, 'UTF-8'); ?>" data-pass-pin="<?php echo htmlspecialchars($p['pin_code'], ENT_QUOTES, 'UTF-8'); ?>" data-pass-exp="<?php echo htmlspecialchars($formattedExpiry, ENT_QUOTES, 'UTF-8'); ?>" onclick="sharePassRowWhatsApp(this.dataset.passName, this.dataset.passPin, this.dataset.passExp)" class="p-1.5 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-md shadow-sm transition cursor-pointer" title="Share via WhatsApp">
                                                         <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
                                                     </button>
-                                                    <button type="button" onclick="copyPassRowText('<?php echo addslashes($p['visitor_name']); ?>', '<?php echo $p['pin_code']; ?>', '<?php echo addslashes($formattedExpiry); ?>')" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition cursor-pointer" title="Copy Invite Text">
+                                                    <button type="button" data-pass-name="<?php echo htmlspecialchars($p['visitor_name'], ENT_QUOTES, 'UTF-8'); ?>" data-pass-pin="<?php echo htmlspecialchars($p['pin_code'], ENT_QUOTES, 'UTF-8'); ?>" data-pass-exp="<?php echo htmlspecialchars($formattedExpiry, ENT_QUOTES, 'UTF-8'); ?>" onclick="copyPassRowText(this.dataset.passName, this.dataset.passPin, this.dataset.passExp)" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition cursor-pointer" title="Copy Invite Text">
                                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
                                                     </button>
                                                 </div>
@@ -966,14 +966,15 @@ try {
                                                 <div class="flex items-center gap-3">
                                                     <?php
                                                     $visPhotoUrl = !empty($v['photo_path']) ? resolveVisitorPhotoUrl($v['photo_path'], true) : null;
-                                                    $initial = strtoupper(substr($v['visitor_name'] ?? 'V', 0, 1));
+                                                    $initial = htmlspecialchars(strtoupper(substr($v['visitor_name'] ?? 'V', 0, 1)), ENT_QUOTES, 'UTF-8');
                                                     if (!empty($visPhotoUrl)):
                                                     ?>
-                                                        <div class="relative group cursor-pointer" onclick="openPhotoLightbox('<?php echo htmlspecialchars($visPhotoUrl, ENT_QUOTES, 'UTF-8'); ?>', '<?php echo htmlspecialchars($v['visitor_name'], ENT_QUOTES, 'UTF-8'); ?>', '<?php echo htmlspecialchars($v['purpose'] ?? 'Visitor', ENT_QUOTES, 'UTF-8'); ?>')">
+                                                        <div class="relative group cursor-pointer" data-lightbox-url="<?php echo htmlspecialchars($visPhotoUrl, ENT_QUOTES, 'UTF-8'); ?>" data-lightbox-name="<?php echo htmlspecialchars($v['visitor_name'], ENT_QUOTES, 'UTF-8'); ?>" data-lightbox-purpose="<?php echo htmlspecialchars($v['purpose'] ?? 'Visitor', ENT_QUOTES, 'UTF-8'); ?>" onclick="openPhotoLightbox(this.dataset.lightboxUrl, this.dataset.lightboxName, this.dataset.lightboxPurpose)">
                                                             <img src="<?php echo htmlspecialchars($visPhotoUrl, ENT_QUOTES, 'UTF-8'); ?>"
                                                                  alt="<?php echo htmlspecialchars($v['visitor_name'], ENT_QUOTES, 'UTF-8'); ?>"
+                                                                 data-initial="<?php echo $initial; ?>"
                                                                  class="w-10 h-10 min-w-[40px] rounded-full object-cover border-2 border-slate-200 shadow-sm group-hover:border-brand-600 group-hover:scale-105 transition-all"
-                                                                 onerror="this.onerror=null; this.outerHTML='<div class=\'w-10 h-10 min-w-[40px] rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-xs text-slate-700\'><?php echo $initial; ?></div>';">
+                                                                 onerror="this.onerror=null; const d=document.createElement('div'); d.className='w-10 h-10 min-w-[40px] rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-xs text-slate-700'; d.textContent=this.dataset.initial||'V'; this.replaceWith(d);">
                                                             <span class="absolute -bottom-1 -right-1 bg-slate-900 text-white p-0.5 rounded-full text-[9px] opacity-0 group-hover:opacity-100 transition-opacity" title="Click to enlarge">🔍</span>
                                                         </div>
                                                     <?php else: ?>
@@ -1872,11 +1873,11 @@ try {
             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
         function scrollToVisitorHistory() {
-            const el = document.getElementById('visitor-history-table') || document.getElementById('recent-visitors-section');
+            const el = document.getElementById('visitor-history-tbody') || document.getElementById('recent-visitors-section');
             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
         function scrollToNotices() {
-            const el = document.getElementById('notices-container');
+            const el = document.getElementById('resident-notices-container') || document.getElementById('notices-container');
             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
@@ -1989,7 +1990,7 @@ try {
                 const headline = escapeHtml(ad.headline || ad.title || (company + ' Deals'));
                 const cta = escapeHtml(ad.cta_text || 'Learn More');
                 return `
-                    <div onclick="recordAdClickAndOpen(${Number(ad.id)}, '${escapeHtml(ad.target_url || '#')}', 'below_welcome')" class="min-w-[300px] sm:min-w-[440px] max-w-[520px] shrink-0 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-4 text-white border border-indigo-500/30 shadow-md flex items-center justify-between gap-4 cursor-pointer hover:border-indigo-400 transition">
+                    <div data-ad-url="${escapeHtml(ad.target_url || '')}" data-ad-id="${Number(ad.id)}" data-ad-placement="below_welcome" onclick="recordAdClickAndOpen(Number(this.dataset.adId), this.dataset.adUrl, this.dataset.adPlacement)" class="min-w-[300px] sm:min-w-[440px] max-w-[520px] shrink-0 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-4 text-white border border-indigo-500/30 shadow-md flex items-center justify-between gap-4 cursor-pointer hover:border-indigo-400 transition">
                         <div class="flex items-center gap-3 min-w-0">
                             <span class="text-2xl shrink-0">📢</span>
                             <div class="min-w-0">
@@ -2022,11 +2023,11 @@ try {
             }
 
             const cardsHtml = items.map(item => {
-                const logoSrc = item.logo_url || `${appPath('/assets/img/app-logo.svg')}`;
+                const logoSrc = item.logo_url || `${appPath('/assets/icon-192.svg')}`;
                 const badge = item.offer_badge ? `<span class="bg-amber-100 text-amber-900 text-[9px] font-black px-1.5 py-0.2 rounded-full border border-amber-200 uppercase">${escapeHtml(item.offer_badge)}</span>` : '';
 
                 return `
-                    <div onclick="recordAdClickAndOpen(${item.id}, '${escapeHtml(item.target_url || '#')}', 'carousel')" class="flex items-center gap-2.5 p-2 pr-3.5 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 shadow-2xs transition shrink-0 cursor-pointer hover:border-brand-900 group">
+                    <div data-ad-url="${escapeHtml(item.target_url || '')}" data-ad-id="${Number(item.id)}" data-ad-placement="carousel" onclick="recordAdClickAndOpen(Number(this.dataset.adId), this.dataset.adUrl, this.dataset.adPlacement)" class="flex items-center gap-2.5 p-2 pr-3.5 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 shadow-2xs transition shrink-0 cursor-pointer hover:border-brand-900 group">
                         <div class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center p-0.5 overflow-hidden shadow-2xs shrink-0 group-hover:scale-105 transition">
                             <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(item.company_name)}" class="w-full h-full object-contain">
                         </div>
@@ -2094,11 +2095,12 @@ try {
             }
 
             grid.innerHTML = offers.map(ad => {
-                const logoSrc = ad.logo_url || `${appPath('/assets/img/app-logo.svg')}`;
+                const logoSrc = ad.logo_url || `${appPath('/assets/icon-192.svg')}`;
                 const bannerSrc = ad.banner_url || '';
                 const badge = ad.offer_badge ? `<span class="bg-amber-400 text-amber-950 font-black text-[10px] px-2 py-0.5 rounded-full shadow uppercase">${escapeHtml(ad.offer_badge)}</span>` : '';
-                const phoneBtn = ad.contact_phone ? `
-                    <a href="tel:${escapeHtml(ad.contact_phone)}" onclick="event.stopPropagation(); recordAdClickAndOpen(${ad.id}, 'tel:${escapeHtml(ad.contact_phone)}', 'phone_call')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-lg transition flex items-center gap-1 cursor-pointer">
+                const cleanAdPhone = String(ad.contact_phone || '').replace(/[^0-9+\- ]/g, '');
+                const phoneBtn = cleanAdPhone ? `
+                    <a href="tel:${escapeHtml(cleanAdPhone)}" data-ad-id="${Number(ad.id)}" onclick="event.stopPropagation(); fetch(appPath('/api/track_ad_event.php'), {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf_token:csrfToken,ad_id:Number(this.dataset.adId),event_type:'click',placement:'phone_call'})}).catch(()=>{});" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-lg transition flex items-center gap-1 cursor-pointer">
                         <span>📞</span> Call
                     </a>
                 ` : '';
@@ -2136,7 +2138,7 @@ try {
                                 <span class="text-[10px] text-slate-400">Valid until ${escapeHtml(ad.end_date)}</span>
                                 <div class="flex items-center gap-1.5">
                                     ${phoneBtn}
-                                    <button type="button" onclick="recordAdClickAndOpen(${ad.id}, '${escapeHtml(ad.target_url || '#')}', 'offers_modal')" class="px-3.5 py-1.5 bg-brand-900 hover:bg-brand-800 text-white font-bold text-xs rounded-lg shadow-2xs transition flex items-center gap-1 cursor-pointer">
+                                    <button type="button" data-ad-id="${Number(ad.id)}" data-ad-url="${escapeHtml(ad.target_url || '')}" onclick="recordAdClickAndOpen(Number(this.dataset.adId), this.dataset.adUrl, 'offers_modal')" class="px-3.5 py-1.5 bg-brand-900 hover:bg-brand-800 text-white font-bold text-xs rounded-lg shadow-2xs transition flex items-center gap-1 cursor-pointer">
                                         <span>${escapeHtml(ad.cta_text || 'View Offer')}</span>
                                         <span>→</span>
                                     </button>
@@ -2252,7 +2254,7 @@ try {
                             ${f.rules ? `<div>⚠️ ${escapeHtml(f.rules)}</div>` : ''}
                         </div>
                     </div>
-                    <button type="button" onclick="showFacBookingForm(${f.id}, '${escapeHtml(f.name)}')" class="w-full py-1.5 bg-brand-900 hover:bg-brand-800 text-white font-bold text-xs rounded-lg shadow-xs transition cursor-pointer">
+                    <button type="button" data-fac-id="${Number(f.id)}" data-fac-name="${escapeHtml(f.name)}" onclick="showFacBookingForm(Number(this.dataset.facId), this.dataset.facName)" class="w-full py-1.5 bg-brand-900 hover:bg-brand-800 text-white font-bold text-xs rounded-lg shadow-xs transition cursor-pointer">
                         Reserve Slot
                     </button>
                 </div>
@@ -2983,11 +2985,7 @@ try {
             document.getElementById(modalId).classList.toggle('hidden');
         }
 
-        function scrollToPassForm() {
-            const card = document.getElementById('guest-pass-card');
-            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            document.getElementById('visitor_name').focus();
-        }
+        // Duplicate scrollToPassForm removed (M14); unified helper defined above.
 
         let sharedAudioCtx = null;
         let isAudioUnlocked = false;
@@ -3212,8 +3210,8 @@ try {
                         const photoSrc = vis.photo_url || '';
                         const photoHtml = photoSrc
                             ? `
-                                <div class="relative group cursor-pointer" onclick="openPhotoLightbox('${escapeHtml(photoSrc)}', '${safeName}', '${escapeHtml(vis.purpose || 'Entry Request')} | Unit ${escapeHtml(verifiedUnit)}')">
-                                    <img src="${escapeHtml(photoSrc)}" alt="${safeName}" class="w-20 h-20 sm:w-24 sm:h-24 min-w-[80px] sm:min-w-[96px] rounded-2xl object-cover border-2 border-amber-400 shadow-md group-hover:scale-105 group-hover:border-amber-500 transition-all ring-2 ring-amber-300/50" onerror="this.onerror=null; this.outerHTML='<div class=\\\'w-20 h-20 sm:w-24 sm:h-24 min-w-[80px] sm:min-w-[96px] rounded-2xl bg-amber-200 border-2 border-amber-300 flex flex-col items-center justify-center font-bold text-amber-800 text-2xl shadow-inner\\\'><span>${escapeHtml(initial)}</span><span class=\\\'text-[10px] text-amber-700 font-normal mt-0.5\\\'>No Photo</span></div>';">
+                                <div class="relative group cursor-pointer" data-lb-url="${escapeHtml(photoSrc)}" data-lb-name="${safeName}" data-lb-purpose="${escapeHtml(vis.purpose || 'Entry Request')} | Unit ${escapeHtml(verifiedUnit)}" onclick="openPhotoLightbox(this.dataset.lbUrl, this.dataset.lbName, this.dataset.lbPurpose)">
+                                    <img src="${escapeHtml(photoSrc)}" alt="${safeName}" data-initial="${escapeHtml(initial)}" class="w-20 h-20 sm:w-24 sm:h-24 min-w-[80px] sm:min-w-[96px] rounded-2xl object-cover border-2 border-amber-400 shadow-md group-hover:scale-105 group-hover:border-amber-500 transition-all ring-2 ring-amber-300/50" onerror="this.onerror=null; const d=document.createElement('div'); d.className='w-20 h-20 sm:w-24 sm:h-24 min-w-[80px] sm:min-w-[96px] rounded-2xl bg-amber-200 border-2 border-amber-300 flex flex-col items-center justify-center font-bold text-amber-800 text-2xl shadow-inner'; const s=document.createElement('span'); s.textContent=this.dataset.initial||'V'; const t=document.createElement('span'); t.className='text-[10px] text-amber-700 font-normal mt-0.5'; t.textContent='No Photo'; d.append(s,t); this.replaceWith(d);">
                                     <span class="absolute bottom-1 right-1 bg-slate-900/80 text-white text-[9px] px-1.5 py-0.5 rounded-full font-bold flex items-center gap-0.5">🔍 Zoom</span>
                                 </div>
                               `
@@ -3345,8 +3343,8 @@ try {
                 const photoSrc = v.photo_url || '';
                 const avatarHtml = photoSrc
                     ? `
-                        <div class="relative group cursor-pointer" onclick="openPhotoLightbox('${escapeHtml(photoSrc)}', '${safeName}', '${escapeHtml(v.purpose || 'Visitor')}')">
-                            <img src="${escapeHtml(photoSrc)}" alt="${safeName}" class="w-10 h-10 min-w-[40px] rounded-full object-cover border-2 border-slate-200 shadow-sm group-hover:border-brand-600 group-hover:scale-105 transition-all" onerror="this.onerror=null; this.outerHTML='<div class=\\\'w-10 h-10 min-w-[40px] rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-xs text-slate-700\\\'>${escapeHtml(initial)}</div>';">
+                        <div class="relative group cursor-pointer" data-lb-url="${escapeHtml(photoSrc)}" data-lb-name="${safeName}" data-lb-purpose="${escapeHtml(v.purpose || 'Visitor')}" onclick="openPhotoLightbox(this.dataset.lbUrl, this.dataset.lbName, this.dataset.lbPurpose)">
+                            <img src="${escapeHtml(photoSrc)}" alt="${safeName}" data-initial="${escapeHtml(initial)}" class="w-10 h-10 min-w-[40px] rounded-full object-cover border-2 border-slate-200 shadow-sm group-hover:border-brand-600 group-hover:scale-105 transition-all" onerror="this.onerror=null; const d=document.createElement('div'); d.className='w-10 h-10 min-w-[40px] rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-xs text-slate-700'; d.textContent=this.dataset.initial||'V'; this.replaceWith(d);">
                             <span class="absolute -bottom-1 -right-1 bg-slate-900 text-white p-0.5 rounded-full text-[9px] opacity-0 group-hover:opacity-100 transition-opacity" title="Click to enlarge">🔍</span>
                         </div>
                       `
@@ -3451,11 +3449,11 @@ try {
                 <td class="px-5 py-3.5"><span class="bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full text-xs font-semibold border border-blue-200">Active</span></td>
                 <td class="px-5 py-3.5 text-center">
                     <div class="flex items-center justify-center gap-1.5">
-                        <button type="button" onclick="showPassQrModal('${escapeHtml(visitorName)}', '${escapeHtml(pinCode)}', '${escapeHtml(formattedExpiry)}')" class="p-1.5 bg-brand-900 hover:bg-brand-800 text-white rounded-md shadow-sm transition cursor-pointer text-[11px] font-bold" title="View QR Code">QR</button>
-                        <button type="button" onclick="sharePassRowWhatsApp('${escapeHtml(visitorName)}', '${escapeHtml(pinCode)}', '${escapeHtml(formattedExpiry)}')" class="p-1.5 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-md shadow-sm transition cursor-pointer" title="Share via WhatsApp">
+                        <button type="button" data-pass-name="${escapeHtml(visitorName)}" data-pass-pin="${escapeHtml(pinCode)}" data-pass-exp="${escapeHtml(formattedExpiry)}" onclick="showPassQrModal(this.dataset.passName, this.dataset.passPin, this.dataset.passExp)" class="p-1.5 bg-brand-900 hover:bg-brand-800 text-white rounded-md shadow-sm transition cursor-pointer text-[11px] font-bold" title="View QR Code">QR</button>
+                        <button type="button" data-pass-name="${escapeHtml(visitorName)}" data-pass-pin="${escapeHtml(pinCode)}" data-pass-exp="${escapeHtml(formattedExpiry)}" onclick="sharePassRowWhatsApp(this.dataset.passName, this.dataset.passPin, this.dataset.passExp)" class="p-1.5 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-md shadow-sm transition cursor-pointer" title="Share via WhatsApp">
                             <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
                         </button>
-                        <button type="button" onclick="copyPassRowText('${escapeHtml(visitorName)}', '${escapeHtml(pinCode)}', '${escapeHtml(formattedExpiry)}')" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition cursor-pointer" title="Copy Invite Text">
+                        <button type="button" data-pass-name="${escapeHtml(visitorName)}" data-pass-pin="${escapeHtml(pinCode)}" data-pass-exp="${escapeHtml(formattedExpiry)}" onclick="copyPassRowText(this.dataset.passName, this.dataset.passPin, this.dataset.passExp)" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition cursor-pointer" title="Copy Invite Text">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
                         </button>
                     </div>
@@ -3544,7 +3542,7 @@ try {
 
         // --- WHATSAPP & PASS SHARING UTILITIES ---
         let lastGeneratedPass = null;
-        const societyNameFallback = "<?php echo htmlspecialchars($societyName ?? 'Sunshine Residency', ENT_QUOTES, 'UTF-8'); ?>";
+        const societyNameFallback = <?php echo json_encode((string)($societyName ?? 'Sunshine Residency'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 
         function buildPassInviteMessage(visitorName, pinCode, expiryStr) {
             const soc = societyNameFallback || 'Sunshine Residency';
@@ -3933,7 +3931,7 @@ try {
                     let statusText = 'ACTIVE ALARM - Siren ringing at gate terminal';
                     if (a.status === 'Acknowledged') {
                         statusColor = 'bg-amber-600 text-white';
-                        statusText = `ACKNOWLEDGED by Security${a.guard_first_name ? ' (' + a.guard_first_name + ')' : ''} - Help on the way`;
+                        statusText = `ACKNOWLEDGED by Security${a.guard_first_name ? ' (' + escapeHtml(a.guard_first_name) + ')' : ''} - Help on the way`;
                     } else if (a.status === 'Responding') {
                         statusColor = 'bg-blue-600 text-white';
                         statusText = 'RESPONDING - Guard is proceeding to your flat';

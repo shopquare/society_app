@@ -2,7 +2,7 @@
 // modules/admin/services.php
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../includes/saas_guard.php';
-requirePermission('services.view');
+requirePermission('services.manage');
 $csrfToken = generateCsrfToken();
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 ?>

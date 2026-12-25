@@ -99,7 +99,7 @@ try {
         'alert_id' => $alertId,
         'alert_type' => $alertType,
         'unit_number' => $unitNumber,
-        'status' => 'Active',
+        'alert_status' => 'Active',
         'created_at' => $nowIst
     ], 201);
 } catch (Throwable $e) {

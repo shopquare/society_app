@@ -1,4 +1,4 @@
 <?php
-// Immediate redirect to the latest v1.0.3 APK release hosted on GitHub
-header('Location: https://github.com/shopquare/society_app/releases/download/v1.0.4/SocietyHub.apk', true, 302);
+// Redirect to the latest SecureGate APK download endpoint
+header('Location: /download', true, 302);
 exit;

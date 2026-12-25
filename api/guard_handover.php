@@ -47,21 +47,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $pendingAck = $pendStmt->fetchAll();
 
         // Handover history for authorized gates
-        $gateIds = array_map(fn($g) => (int)$g['id'], $authorizedGates);
-        $inPlaceholders = implode(',', array_fill(0, count($gateIds), '?'));
-        $histStmt = $conn->prepare(
-            "SELECT h.*, g.gate_name,
-                    CONCAT(COALESCE(op.first_name,'System'), ' ', COALESCE(op.last_name,'')) AS outgoing_guard_name,
-                    CONCAT(COALESCE(ip.first_name,'Pending'), ' ', COALESCE(ip.last_name,'')) AS incoming_guard_name
-             FROM sms_gate_handovers h
-             INNER JOIN sms_gates g ON h.gate_id = g.id
-             LEFT JOIN sms_user_profiles op ON h.outgoing_guard_id = op.user_id
-             LEFT JOIN sms_user_profiles ip ON h.incoming_guard_id = ip.user_id
-             WHERE h.society_id = ? AND h.gate_id IN ({$inPlaceholders})
-             ORDER BY h.started_at DESC LIMIT 20"
-        );
-        $histStmt->execute(array_merge([$societyId], $gateIds));
-        $history = $histStmt->fetchAll();
+        $gateIds = array_values(array_filter(array_map(fn($g) => (int)$g['id'], $authorizedGates), fn($id) => $id > 0));
+        if (empty($gateIds)) {
+            $history = [];
+        } else {
+            $inPlaceholders = implode(',', array_fill(0, count($gateIds), '?'));
+            $histStmt = $conn->prepare(
+                "SELECT h.*, g.gate_name,
+                        CONCAT(COALESCE(op.first_name,'System'), ' ', COALESCE(op.last_name,'')) AS outgoing_guard_name,
+                        CONCAT(COALESCE(ip.first_name,'Pending'), ' ', COALESCE(ip.last_name,'')) AS incoming_guard_name
+                 FROM sms_gate_handovers h
+                 INNER JOIN sms_gates g ON h.gate_id = g.id
+                 LEFT JOIN sms_user_profiles op ON h.outgoing_guard_id = op.user_id
+                 LEFT JOIN sms_user_profiles ip ON h.incoming_guard_id = ip.user_id
+                 WHERE h.society_id = ? AND h.gate_id IN ({$inPlaceholders})
+                 ORDER BY h.started_at DESC LIMIT 20"
+            );
+            $histStmt->execute(array_merge([$societyId], $gateIds));
+            $history = $histStmt->fetchAll();
+        }
 
         // Other society guards for optional handover recipient selection
         $oGuards = $conn->prepare(
@@ -223,7 +227,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
             }
 
-            jsonSuccess(['message' => $newStatus === 'Acknowledged' ? 'Handover acknowledged. You are now on duty.' : 'Discrepancy logged and reported to security admin.', 'status' => $newStatus]);
+            jsonSuccess(['message' => $newStatus === 'Acknowledged' ? 'Handover acknowledged. You are now on duty.' : 'Discrepancy logged and reported to security admin.', 'handover_status' => $newStatus]);
         } else {
             jsonError('Unknown handover action.', 400);
         }

@@ -141,7 +141,9 @@ class GateAlertActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        GateAlertManager.stopAlarm(this)
+        if (isFinishing) {
+            GateAlertManager.stopAlarm(this)
+        }
     }
 }
 
@@ -256,7 +258,13 @@ fun GateAlertScreen(
 
                 val imageRequest = remember(resolvedPhotoUrl) {
                     if (resolvedPhotoUrl == null) null else {
-                        val cookies = try { CookieManager.getInstance().getCookie(GateAlertManager.BASE_URL).orEmpty() } catch (_: Exception) { "" }
+                        val baseHost = android.net.Uri.parse(GateAlertManager.BASE_URL).host?.lowercase().orEmpty()
+                        val photoUri = android.net.Uri.parse(resolvedPhotoUrl)
+                        val isTrustedPhoto = (photoUri.scheme?.lowercase() == "https" || (BuildConfig.DEBUG && photoUri.scheme?.lowercase() == "http")) &&
+                            baseHost.isNotEmpty() && photoUri.host?.lowercase() == baseHost
+                        val cookies = if (isTrustedPhoto) {
+                            try { CookieManager.getInstance().getCookie(GateAlertManager.BASE_URL).orEmpty() } catch (_: Exception) { "" }
+                        } else ""
                         val builder = ImageRequest.Builder(context)
                             .data(resolvedPhotoUrl)
                             .crossfade(true)
