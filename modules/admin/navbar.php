@@ -83,8 +83,11 @@ $navGroups = [
                 <div class="hidden lg:flex items-center space-x-1 ml-2">
                     <?php if (isPlatformSuperAdmin()): ?>
                         <a href="<?php echo $navBase; ?>/platform/dashboard"
-                           aria-current="page"
-                           class="px-3 py-2 rounded-lg text-sm font-medium text-white bg-slate-800 ring-1 ring-white/10">SaaS Platform Console</a>
+                           <?php echo $activeTab === 'platform' ? 'aria-current="page"' : ''; ?>
+                           class="px-3 py-2 rounded-lg text-sm font-medium transition-colors <?php echo $activeTab === 'platform' ? 'text-white bg-slate-800 ring-1 ring-white/10' : 'text-slate-300 hover:text-white hover:bg-slate-800/70'; ?>">SaaS Platform Console</a>
+                        <a href="<?php echo $navBase; ?>/admin/advertisements"
+                           <?php echo $activeTab === 'advertisements' ? 'aria-current="page"' : ''; ?>
+                           class="px-3 py-2 rounded-lg text-sm font-bold text-amber-300 hover:text-amber-200 hover:bg-slate-800/70 transition-colors <?php echo $activeTab === 'advertisements' ? 'bg-slate-800 ring-1 ring-amber-400/30' : ''; ?>">Company Ads</a>
                     <?php else: ?>
                     <?php foreach ($navGroups as $grp):
                         $visibleItems = array_filter($grp['items'], fn($it) => hasPermission($it['perm']));
@@ -158,6 +161,19 @@ $navGroups = [
             <span class="px-2 py-0.5 text-[11px] font-bold rounded bg-slate-900 text-slate-300 border border-slate-700">Admin Session</span>
         </div>
         <div class="px-3 pt-2 pb-4 space-y-3">
+            <?php if (isPlatformSuperAdmin()): ?>
+                <div>
+                    <div class="px-2 py-1 text-[11px] font-black uppercase tracking-wider text-slate-400">Developer Console</div>
+                    <div class="space-y-0.5">
+                        <a href="<?php echo $navBase; ?>/platform/dashboard"
+                           <?php echo $activeTab === 'platform' ? 'aria-current="page"' : ''; ?>
+                           class="block px-3 py-2 rounded-lg text-sm font-medium transition-colors <?php echo $activeTab === 'platform' ? 'text-white bg-slate-900 ring-1 ring-white/10' : 'text-slate-200 hover:text-white hover:bg-slate-700'; ?>">SaaS Platform Console</a>
+                        <a href="<?php echo $navBase; ?>/admin/advertisements"
+                           <?php echo $activeTab === 'advertisements' ? 'aria-current="page"' : ''; ?>
+                           class="block px-3 py-2 rounded-lg text-sm font-bold transition-colors <?php echo $activeTab === 'advertisements' ? 'text-amber-300 bg-slate-900 ring-1 ring-amber-400/30' : 'text-amber-300 hover:text-amber-200 hover:bg-slate-700'; ?>">Company Ads</a>
+                    </div>
+                </div>
+            <?php else: ?>
             <?php foreach ($navGroups as $grp):
                 $visibleItems = array_filter($grp['items'], fn($it) => hasPermission($it['perm']));
                 if (empty($visibleItems)) continue;
@@ -175,6 +191,7 @@ $navGroups = [
                     </div>
                 </div>
             <?php endforeach; ?>
+            <?php endif; ?>
             <a href="<?php echo $navBase; ?>/admin/profile" class="block px-3 py-2 rounded-lg text-sm font-medium <?php echo $activeTab === 'profile' ? 'text-white bg-slate-900 ring-1 ring-white/10' : 'text-slate-200 hover:text-white hover:bg-slate-700'; ?>">My Profile &amp; Password</a>
             <form action="<?php echo $navBase; ?>/api/logout.php" method="POST" class="pt-3 border-t border-slate-700">
                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($navCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">

@@ -11,6 +11,7 @@ if (!isset($_SESSION['logged_in']) || !hasRole([1, 2])) {
 $csrfToken = generateCsrfToken();
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 $activeTab = 'advertisements';
+$isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdmin();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -32,7 +33,7 @@ $activeTab = 'advertisements';
     <?php require_once __DIR__ . '/navbar.php'; ?>
 
     <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
-        <?php if (renderPlanUpgradeGateIfLocked($conn, (int)$_SESSION['society_id'], 'company_ads', 'Company & Brand Advertisements')): ?>
+        <?php if (!$isPlatformAdmin && renderPlanUpgradeGateIfLocked($conn, (int)($_SESSION['society_id'] ?? 0), 'company_ads', 'Company & Brand Advertisements')): ?>
     </main>
 </body>
 </html>
@@ -123,6 +124,12 @@ $activeTab = 'advertisements';
                     <option value="Expired">⏱️ Expired</option>
                     <option value="Draft">📝 Draft</option>
                 </select>
+                <?php if ($isPlatformAdmin): ?>
+                <select id="ad-society-filter" aria-label="Filter by society" onchange="loadAdsList()" class="px-3 py-2 bg-indigo-50 border border-indigo-200 rounded-lg text-xs font-semibold text-indigo-900">
+                    <option value="all">All Societies + Global</option>
+                    <option value="global">🌐 Global (All Societies)</option>
+                </select>
+                <?php endif; ?>
             </div>
             <div class="flex items-center gap-2 text-xs text-slate-500">
                 <span>Placements:</span>
@@ -181,6 +188,17 @@ $activeTab = 'advertisements';
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     <!-- Left Form Fields (8 Cols) -->
                     <div class="lg:col-span-7 space-y-4">
+                        <?php if ($isPlatformAdmin): ?>
+                        <!-- Target Society (Developer Only) -->
+                        <div class="p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl">
+                            <label for="form-target-society" class="block text-xs font-bold text-indigo-950 mb-1">Target Society <span class="text-rose-500">*</span></label>
+                            <select id="form-target-society" name="target_society_id" class="w-full px-3 py-2 bg-white border border-indigo-300 rounded-lg text-xs font-semibold text-slate-800 focus:ring-2 focus:border-brand-900">
+                                <option value="global">🌐 All Societies (Global — Shows Everywhere)</option>
+                            </select>
+                            <span class="text-[10px] text-indigo-700 mt-1 block">Choose Global to display this ad across every society, or pick one specific society.</span>
+                        </div>
+                        <?php endif; ?>
+
                         <!-- Company & Category -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
@@ -422,8 +440,11 @@ $activeTab = 'advertisements';
     </div>
 
     <script>
+        const IS_PLATFORM_ADMIN = <?php echo $isPlatformAdmin ? 'true' : 'false'; ?>;
         let companyAds = [];
         let adPackages = [];
+        let allSocieties = [];
+        let societiesPopulated = false;
         let debounceTimer = null;
 
         document.addEventListener('DOMContentLoaded', () => {
@@ -437,14 +458,32 @@ $activeTab = 'advertisements';
             }, 300);
         }
 
+        function populateSocietyDropdowns(societies) {
+            if (!IS_PLATFORM_ADMIN || societiesPopulated || !Array.isArray(societies)) return;
+            allSocieties = societies;
+            const filterSel = document.getElementById('ad-society-filter');
+            const formSel = document.getElementById('form-target-society');
+            const optionsHtml = societies.map(s => {
+                const label = `${escapeHtml(s.society_name)}${s.society_code ? ' (' + escapeHtml(s.society_code) + ')' : ''}`;
+                return `<option value="${Number(s.id)}">🏢 ${label}</option>`;
+            }).join('');
+            if (filterSel) filterSel.insertAdjacentHTML('beforeend', optionsHtml);
+            if (formSel) formSel.insertAdjacentHTML('beforeend', optionsHtml);
+            societiesPopulated = true;
+        }
+
         async function loadAdsList() {
             const tbody = document.getElementById('ads-table-body');
             const search = document.getElementById('ad-search-input')?.value || '';
             const category = document.getElementById('ad-category-filter')?.value || 'all';
             const status = document.getElementById('ad-status-filter')?.value || 'all';
+            const societyId = document.getElementById('ad-society-filter')?.value || 'all';
 
             try {
                 const params = new URLSearchParams({ search, category, status });
+                if (IS_PLATFORM_ADMIN) {
+                    params.set('society_id', societyId);
+                }
                 const res = await fetch(appPath(`/api/admin_manage_company_ads.php?${params.toString()}`));
                 const data = await res.json();
 
@@ -452,6 +491,9 @@ $activeTab = 'advertisements';
                     const payload = data.data || data;
                     companyAds = payload.ads || [];
                     adPackages = payload.packages || [];
+                    if (payload.societies) {
+                        populateSocietyDropdowns(payload.societies);
+                    }
                     updateMetrics(payload.metrics || {});
                     renderAdsTable(companyAds);
                 } else {
@@ -506,6 +548,12 @@ $activeTab = 'advertisements';
 
                 const locations = (ad.display_locations || '').split(',').map(l => l.trim()).filter(Boolean);
                 const locBadges = locations.slice(0, 2).map(l => `<span class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded text-[9px] font-medium border border-slate-200">${escapeHtml(l)}</span>`).join(' ') + (locations.length > 2 ? ` <span class="text-[9px] text-slate-400">+${locations.length - 2}</span>` : '');
+                const isGlobalAd = ad.society_id === null || ad.society_id === '';
+                const targetSocBadge = isGlobalAd
+                    ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">🌐 All Societies (Global)</span>'
+                    : `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-700 border border-slate-200">🏢 ${escapeHtml(ad.society_name || ('Society #' + ad.society_id))}</span>`;
+                const canManageRow = IS_PLATFORM_ADMIN || !isGlobalAd;
+                const safeHref = /^https?:\/\//i.test(ad.target_url || '') ? ad.target_url : '#';
 
                 return `
                     <tr class="hover:bg-slate-50 transition-colors">
@@ -529,6 +577,7 @@ $activeTab = 'advertisements';
                         <td class="px-4 py-3.5">
                             <div class="space-y-1">
                                 <div>${locBadges}</div>
+                                <div>${targetSocBadge}</div>
                                 <span class="text-[10px] text-slate-400 block capitalize">Audience: ${escapeHtml(ad.target_audience || 'All')}</span>
                             </div>
                         </td>
@@ -547,18 +596,20 @@ $activeTab = 'advertisements';
                         </td>
                         <td class="px-5 py-3.5 text-right">
                             <div class="inline-flex items-center gap-1.5">
-                                <a href="${escapeHtml(ad.target_url || '#')}" target="_blank" rel="noopener noreferrer" class="p-1.5 text-slate-500 hover:text-brand-900 hover:bg-slate-100 rounded-lg transition" title="Open Destination URL">
+                                <a href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer" class="p-1.5 text-slate-500 hover:text-brand-900 hover:bg-slate-100 rounded-lg transition" title="Open Destination URL">
                                     🔗
                                 </a>
-                                <button type="button" onclick="toggleAdStatus(${ad.id}, '${calculatedStatus === 'Active' ? 'Paused' : 'Active'}')" class="p-1.5 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition cursor-pointer" title="${calculatedStatus === 'Active' ? 'Pause Campaign' : 'Resume Campaign'}">
+                                ${canManageRow ? `
+                                <button type="button" onclick="toggleAdStatus(${Number(ad.id)}, '${calculatedStatus === 'Active' ? 'Paused' : 'Active'}')" class="p-1.5 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition cursor-pointer" title="${calculatedStatus === 'Active' ? 'Pause Campaign' : 'Resume Campaign'}">
                                     ${calculatedStatus === 'Active' ? '⏸️' : '▶️'}
                                 </button>
-                                <button type="button" onclick="editAd(${ad.id})" class="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition cursor-pointer" title="Edit Campaign">
+                                <button type="button" onclick="editAd(${Number(ad.id)})" class="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition cursor-pointer" title="Edit Campaign">
                                     ✏️
                                 </button>
-                                <button type="button" onclick="deleteAd(${ad.id}, '${escapeHtml(ad.company_name || ad.advertiser_name)}')" class="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer" title="Delete Campaign">
+                                <button type="button" onclick="deleteAd(${Number(ad.id)})" class="p-1.5 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer" title="Delete Campaign">
                                     🗑️
                                 </button>
+                                ` : '<span class="text-[10px] text-slate-400 px-1.5">Platform</span>'}
                             </div>
                         </td>
                     </tr>
@@ -571,6 +622,8 @@ $activeTab = 'advertisements';
             document.getElementById('form-action').value = 'create';
             document.getElementById('form-ad-id').value = '0';
             document.getElementById('ad-campaign-form').reset();
+            const targetSocEl = document.getElementById('form-target-society');
+            if (targetSocEl) targetSocEl.value = 'global';
             document.getElementById('form-cta-text').value = 'View Offer';
             document.getElementById('form-start-date').value = new Date().toISOString().split('T')[0];
             const future = new Date();
@@ -587,6 +640,11 @@ $activeTab = 'advertisements';
             document.getElementById('ad-modal-title').textContent = `Edit Advertisement #${ad.id}`;
             document.getElementById('form-action').value = 'update';
             document.getElementById('form-ad-id').value = ad.id;
+
+            const targetSocEl = document.getElementById('form-target-society');
+            if (targetSocEl) {
+                targetSocEl.value = (ad.society_id !== null && ad.society_id !== '') ? String(ad.society_id) : 'global';
+            }
 
             document.getElementById('form-company-name').value = ad.company_name || ad.advertiser_name || '';
             document.getElementById('form-category').value = ad.category || 'Food';
@@ -719,7 +777,9 @@ $activeTab = 'advertisements';
             }
         }
 
-        async function deleteAd(adId, companyName) {
+        async function deleteAd(adId) {
+            const ad = companyAds.find(a => Number(a.id) === Number(adId));
+            const companyName = ad ? (ad.company_name || ad.advertiser_name || 'this campaign') : 'this campaign';
             const ok = await showConfirmDialog({
                 title: 'Delete Advertisement Campaign',
                 message: `Are you sure you want to permanently delete the campaign for "${companyName}"?`,
