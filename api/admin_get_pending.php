@@ -29,11 +29,17 @@ try {
         );
         $dStmt->execute([':sid' => (int)$_SESSION['society_id'], ':sid2' => (int)$_SESSION['society_id']]);
         $docsByUser = [];
+        $actorId = (int)$_SESSION['user_id'];
+        $exp = time() + 1800;
+        $secret = getDocumentHmacSecret();
         foreach ($dStmt->fetchAll() as $doc) {
+            $docId = (int)$doc['id'];
+            $sig = hash_hmac('sha256', "doc|{$docId}|{$actorId}|{$exp}", $secret);
             $docsByUser[(int)$doc['owner_user_id']][] = [
-                'id' => (int)$doc['id'],
+                'id' => $docId,
                 'title' => $doc['title'],
                 'category' => $doc['category'],
+                'stream_url' => appBasePath() . "/api/stream_document.php?id={$docId}&exp={$exp}&sig={$sig}",
             ];
         }
         foreach ($pendingUsers as &$pu) {
