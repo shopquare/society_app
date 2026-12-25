@@ -513,16 +513,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 jsonError('Please enter a valid recipient email address.', 400);
             }
             $sender = resolveEmailSenderConfig($bucketCat === 'default' ? null : $bucketCat);
-            $res = sendEmailMessage(
-                $to,
-                'Platform Developer',
-                'SecureGate SMTP Test [' . strtoupper($bucketCat) . '] — ' . date('d M Y H:i:s'),
-                '<p>Live SMTP test from <strong>SecureGate</strong> (' . htmlspecialchars((string)($_SERVER['HTTP_HOST'] ?? 'society.nexaquare.com'), ENT_QUOTES, 'UTF-8') . ').</p>'
-                . '<p><strong>Bucket:</strong> ' . htmlspecialchars(strtoupper($bucketCat), ENT_QUOTES, 'UTF-8')
-                . '<br><strong>From:</strong> ' . htmlspecialchars($sender['from'], ENT_QUOTES, 'UTF-8') . '</p>',
-                true,
-                $bucketCat === 'default' ? null : $bucketCat
-            );
+            if ($bucketCat === 'billing') {
+                $res = sendSaasInvoiceEmail([
+                    'invoice_number' => 'SAAS-TEST-' . date('YmdHis'),
+                    'society_name' => 'Demo Test Society',
+                    'billing_period' => 'Monthly (Basic Guard)',
+                    'amount' => 999.00,
+                    'status' => 'Paid (Test)',
+                    'payment_ref' => 'pay_test_' . substr(bin2hex(random_bytes(5)), 0, 10),
+                    'paid_at' => date('d M Y, h:i A'),
+                ], $to, 'Platform Developer');
+            } else {
+                $res = sendEmailMessage(
+                    $to,
+                    'Platform Developer',
+                    'SecureGate SMTP Test [' . strtoupper($bucketCat) . '] — ' . date('d M Y H:i:s'),
+                    '<p>Live SMTP test from <strong>SecureGate</strong> (' . htmlspecialchars((string)($_SERVER['HTTP_HOST'] ?? 'society.nexaquare.com'), ENT_QUOTES, 'UTF-8') . ').</p>'
+                    . '<p><strong>Bucket:</strong> ' . htmlspecialchars(strtoupper($bucketCat), ENT_QUOTES, 'UTF-8')
+                    . '<br><strong>From:</strong> ' . htmlspecialchars($sender['from'], ENT_QUOTES, 'UTF-8') . '</p>',
+                    true,
+                    $bucketCat === 'default' ? null : $bucketCat
+                );
+            }
             if ($res['status'] !== 'Sent') {
                 jsonError($res['detail'] ?? 'Email send failed.', 500);
             }
@@ -591,6 +603,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             logAudit($conn, $sid, $actorId, 'EMAIL_RESEND_WELCOME', 'email', $sid, ['to' => $row['admin_email']]);
             jsonSuccess(['message' => "Welcome email resent to {$row['admin_email']}."]);
+        } elseif ($action === 'resend_saas_invoice') {
+            $iid = (int)($data['invoice_id'] ?? 0);
+            if ($iid <= 0) jsonError('Valid invoice ID required.', 400);
+            $invInfo = $conn->prepare(
+                "SELECT si.id, si.society_id, si.invoice_number, si.amount, si.billing_period, si.status, si.payment_ref, si.paid_at,
+                        s.society_name, u.email AS admin_email,
+                        TRIM(CONCAT(COALESCE(p.first_name, ''), ' ', COALESCE(p.last_name, ''))) AS admin_name
+                 FROM sms_saas_invoices si
+                 INNER JOIN sms_societies s ON si.society_id = s.id
+                 LEFT JOIN sms_users u ON u.society_id = s.id AND u.role_id = 1 AND COALESCE(u.is_platform_admin, 0) = 0
+                 LEFT JOIN sms_user_profiles p ON u.id = p.user_id
+                 WHERE si.id = :id ORDER BY u.id ASC LIMIT 1"
+            );
+            $invInfo->execute([':id' => $iid]);
+            $ii = $invInfo->fetch();
+            if (!$ii || empty($ii['admin_email'])) {
+                jsonError('SaaS invoice or Society Admin email not found.', 404);
+            }
+            $res = sendSaasInvoiceEmail([
+                'invoice_number' => $ii['invoice_number'],
+                'society_name' => $ii['society_name'],
+                'billing_period' => $ii['billing_period'],
+                'amount' => $ii['amount'],
+                'status' => $ii['status'],
+                'payment_ref' => $ii['payment_ref'] ?: 'Pending',
+                'paid_at' => $ii['paid_at'] ? date('d M Y, h:i A', strtotime($ii['paid_at'])) : date('d M Y, h:i A'),
+            ], $ii['admin_email'], $ii['admin_name'] ?: 'Society Admin');
+            if ($res['status'] !== 'Sent') {
+                jsonError($res['detail'] ?? 'Failed to resend invoice email.', 500);
+            }
+            logAudit($conn, (int)$ii['society_id'], $actorId, 'EMAIL_RESEND_SAAS_INVOICE', 'email', $iid, ['to' => $ii['admin_email'], 'invoice' => $ii['invoice_number']]);
+            jsonSuccess(['message' => "Invoice #{$ii['invoice_number']} resent to {$ii['admin_email']}."]);
         } else {
             jsonError('Invalid platform action.', 400);
         }

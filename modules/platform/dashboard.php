@@ -556,7 +556,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             document.getElementById('saas-inv-list').innerHTML = invs.length ? invs.map(i => `
                 <div class="p-3 border border-slate-100 rounded-lg flex justify-between items-center">
                     <div><strong>${escapeHtml(i.invoice_number)}</strong> • ${escapeHtml(i.society_name)} (${escapeHtml(i.billing_period)})</div>
-                    <div class="flex items-center gap-2"><span class="font-bold">₹${parseFloat(i.amount).toFixed(0)}</span>${i.status === 'Unpaid' ? `<button onclick="markPaid(${i.id})" class="px-2 py-1 bg-emerald-700 text-white rounded cursor-pointer">Mark Paid</button>` : `<span class="text-emerald-700 font-bold">${escapeHtml(i.status)}</span>`}</div>
+                    <div class="flex items-center gap-2"><span class="font-bold">₹${parseFloat(i.amount).toFixed(0)}</span>${i.status === 'Unpaid' ? `<button onclick="markPaid(${i.id})" class="px-2 py-1 bg-emerald-700 text-white rounded cursor-pointer">Mark Paid</button>` : `<span class="text-emerald-700 font-bold">${escapeHtml(i.status)}</span>`}<button onclick="resendSaasInvoice(${i.id})" class="px-2 py-1 rounded border border-indigo-200 text-indigo-800 font-semibold cursor-pointer">Resend Invoice</button></div>
                 </div>`).join('') : '<p class="text-slate-400">No SaaS billing invoices generated yet.</p>';
 
             const tkts = d.tickets || [];
@@ -744,6 +744,15 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             const res = await fetch(appPath('/api/platform_admin.php'), {
                 method: 'POST', headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({ csrf_token: csrfToken, action: 'resend_welcome_email', society_id: societyId })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Done', res.ok ? 'success' : 'error');
+        }
+
+        async function resendSaasInvoice(invoiceId) {
+            const res = await fetch(appPath('/api/platform_admin.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ csrf_token: csrfToken, action: 'resend_saas_invoice', invoice_id: invoiceId })
             });
             const r = await res.json();
             showToast(r.message || 'Done', res.ok ? 'success' : 'error');
