@@ -59,13 +59,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 <span class="text-xs text-emerald-600 font-medium" id="stat-paid-count">0 bill(s) completed</span>
             </div>
             <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
-                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Accepted Payment Modes</span>
-                <div class="flex items-center gap-2 mt-2">
-                    <span class="px-2 py-0.5 bg-indigo-50 text-indigo-700 text-xs font-bold rounded border border-indigo-200">UPI / QR</span>
-                    <span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-xs font-bold rounded border border-emerald-200">GPay</span>
-                    <span class="px-2 py-0.5 bg-amber-50 text-amber-700 text-xs font-bold rounded border border-amber-200">PhonePe</span>
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Online Payment Gateway</span>
+                <div class="flex items-center gap-2 mt-2" id="rzp-status-badges">
+                    <span class="px-2 py-0.5 bg-slate-100 text-slate-600 text-xs font-bold rounded border border-slate-200">Checking Razorpay...</span>
                 </div>
-                <span class="text-xs text-slate-400 block mt-1">Instant digital receipt issued</span>
+                <span class="text-xs text-slate-400 block mt-1" id="rzp-status-note">Instant digital receipt issued</span>
             </div>
         </div>
 
@@ -89,7 +87,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                         <option value="Gateway">Payment Gateway</option>
                         <option value="Bank_Transfer">Bank Transfer</option>
                     </select>
-                    <button type="submit" class="px-4 py-1.5 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer">Pay Advance</button>
+                    <button type="submit" id="adv-pay-btn" class="px-4 py-1.5 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer">Pay Advance</button>
                 </form>
             </div>
 
@@ -170,43 +168,6 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             </div>
         </div>
     </main>
-
-    <!-- UPI Payment QR Modal -->
-    <div id="upi-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden no-print">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 text-center relative animate-in fade-in zoom-in-95 duration-150">
-            <button type="button" onclick="closeUpiModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-1 rounded-lg">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-            </button>
-
-            <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-3">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
-            </div>
-
-            <h3 class="text-xl font-bold text-slate-900 font-serif">Instant UPI Payment</h3>
-            <p class="text-xs text-slate-500 mt-1" id="upi-modal-title">Society Maintenance Charges</p>
-
-            <div class="my-5 p-4 bg-slate-50 rounded-xl border border-slate-200 inline-block">
-                <img id="upi-qr-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="UPI Payment QR Code" class="w-48 h-48 mx-auto rounded-lg shadow-xs bg-white p-2">
-                <div class="text-xs font-mono text-slate-500 mt-2 font-medium">societyhub@upi</div>
-            </div>
-
-            <div class="mb-5">
-                <div class="text-xs text-slate-400 uppercase font-bold tracking-wider">Amount Payable</div>
-                <div class="text-3xl font-black text-slate-900 mt-0.5" id="upi-modal-amount">₹0.00</div>
-            </div>
-
-            <p class="text-xs text-slate-500 mb-6 px-4">Scan with any UPI App (Google Pay, PhonePe, Paytm, BHIM) to complete payment instantly.</p>
-
-            <div class="flex flex-col gap-2">
-                <button type="button" id="btn-upi-confirm" onclick="confirmUpiPayment()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow transition cursor-pointer flex items-center justify-center gap-2">
-                    <span>✓</span> I Have Completed Payment
-                </button>
-                <button type="button" onclick="closeUpiModal()" class="w-full py-2.5 text-xs text-slate-500 hover:text-slate-700 font-medium transition">
-                    Cancel
-                </button>
-            </div>
-        </div>
-    </div>
 
     <!-- Official Maintenance Receipt Modal -->
     <div id="receipt-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
@@ -305,8 +266,31 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     razorpayConfig = cfg.data || cfg;
                 }
             } catch (_) {}
+            updateRazorpayUiState();
             fetchMyInvoices();
         });
+
+        function updateRazorpayUiState() {
+            const badges = document.getElementById('rzp-status-badges');
+            const note = document.getElementById('rzp-status-note');
+            const advBtn = document.getElementById('adv-pay-btn');
+            if (razorpayConfig.configured) {
+                if (badges) badges.innerHTML = '<span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-xs font-bold rounded border border-emerald-200">Razorpay Enabled</span><span class="px-2 py-0.5 bg-indigo-50 text-indigo-700 text-xs font-bold rounded border border-indigo-200">UPI / Cards</span>';
+                if (note) note.textContent = 'Instant digital receipt issued';
+                if (advBtn) {
+                    advBtn.disabled = false;
+                    advBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                }
+            } else {
+                if (badges) badges.innerHTML = '<span class="px-2 py-0.5 bg-rose-50 text-rose-700 text-xs font-bold rounded border border-rose-200">Online Pay Disabled</span>';
+                if (note) note.textContent = 'Society Admin has not configured Razorpay API keys';
+                if (advBtn) {
+                    advBtn.disabled = true;
+                    advBtn.title = 'Online payment disabled until Society Admin enables Razorpay';
+                    advBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+            }
+        }
 
         function switchResTab(tab) {
             document.getElementById('res-tab-bills').classList.toggle('hidden', tab !== 'bills');
@@ -358,11 +342,15 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                                 const isPartial = st === 'Partially_Paid';
                                 const badgeCls = isOverdue ? 'bg-red-50 text-red-700 border-red-200' : (isPartial ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-amber-50 text-amber-700 border-amber-200');
                                 statusBadge = `<span class="${badgeCls} px-2.5 py-1 rounded-full text-xs font-semibold border">${escapeHtml(st.replace('_', ' '))}</span>`;
-                                actionBtn = `
+                                actionBtn = razorpayConfig.configured
+                                    ? `
                                     <div class="flex flex-wrap items-center justify-end gap-1.5">
                                         <input type="number" id="pay-amt-${inv.id}" step="0.01" min="1" max="${balance.toFixed(2)}" value="${balance.toFixed(2)}" class="w-24 px-2 py-1 text-xs border border-slate-300 rounded-lg text-right font-semibold" title="Full or partial payment amount">
-                                        <button type="button" onclick="openUpiModal(${inv.id})" class="px-2.5 py-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition cursor-pointer">UPI QR</button>
                                         <button type="button" onclick="submitResidentPayment(${Number(inv.id)}, this)" class="px-3 py-1.5 text-xs font-bold text-white bg-brand-900 hover:bg-brand-800 rounded-lg transition cursor-pointer">Pay</button>
+                                    </div>`
+                                    : `
+                                    <div class="flex flex-wrap items-center justify-end gap-1.5">
+                                        <button type="button" disabled title="Online payment is disabled until Society Admin enables Razorpay" class="px-3 py-1.5 text-xs font-bold text-slate-400 bg-slate-100 border border-slate-200 rounded-lg cursor-not-allowed">Pay (Disabled)</button>
                                     </div>`;
                             } else {
                                 statusBadge = `<span class="bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full text-xs font-semibold border border-emerald-200">Paid</span>`;
@@ -417,7 +405,12 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         }
 
         async function startRazorpayOrManual(invoiceId, amt, method, btnElement) {
-            if (razorpayConfig.configured && typeof Razorpay === 'function' && (method === 'Gateway' || method === 'UPI')) {
+            if (!razorpayConfig.configured || typeof Razorpay !== 'function') {
+                showToast('Online payments are disabled until your Society Admin configures Razorpay.', 'warning');
+                if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
+                return;
+            }
+            if (razorpayConfig.configured && typeof Razorpay === 'function') {
                 try {
                     const ordRes = await fetch(appPath('/api/razorpay_checkout.php'), {
                         method: 'POST', headers: {'Content-Type': 'application/json'},
