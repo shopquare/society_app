@@ -4090,7 +4090,10 @@ try {
                 }
             } catch (e) {}
         }
-        document.addEventListener('DOMContentLoaded', reloadDeliveryPreapprovals);
+        document.addEventListener('DOMContentLoaded', () => {
+            reloadDeliveryPreapprovals();
+            setInterval(reloadDeliveryPreapprovals, 15000);
+        });
 
         // --- VISITOR HISTORY FILTER ---
         function filterVisitorHistoryTable() {

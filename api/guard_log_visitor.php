@@ -221,6 +221,7 @@ try {
             ':society_id' => $societyId,
             ':resident_id' => $residentId,
             ':now' => $now,
+            ':vtag_match' => $visitorTag,
         ];
         if ($targetUnitNumber !== '') {
             $preOwnerClause = '(resident_id = :resident_id OR unit_number = :unit_number)';
@@ -233,7 +234,9 @@ try {
              WHERE society_id = :society_id
                AND {$preOwnerClause}
                AND status = 'Active' AND valid_until > :now
-             ORDER BY created_at DESC LIMIT 1"
+             ORDER BY (LOWER(:vtag_match) LIKE CONCAT('%', LOWER(company), '%')) DESC, created_at DESC
+             LIMIT 1
+             FOR UPDATE"
         );
         $preStmt->execute($preParams);
         $preRow = $preStmt->fetch();
@@ -242,6 +245,8 @@ try {
             if ($deliveryInstruction === 'Allow Entry') {
                 $visitorStatus = 'Entered';
             }
+            $fulfillPre = $conn->prepare("UPDATE sms_delivery_preapprovals SET status = 'Fulfilled' WHERE id = :id AND status = 'Active'");
+            $fulfillPre->execute([':id' => (int)$preRow['id']]);
         }
     }
 
