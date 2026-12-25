@@ -28,6 +28,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -102,6 +103,19 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                 Log.e("MainActivity", "Error reading camera capture: ${e.message}")
             }
         }
+    }
+
+    // Multi-image Photo Picker launcher (Android 11-16 native checkboxes up to 5 photos)
+    private val pickMultipleMediaLauncher = registerForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(5)
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            fileUploadCallback?.onReceiveValue(uris.toTypedArray())
+        } else {
+            fileUploadCallback?.onReceiveValue(null)
+        }
+        fileUploadCallback = null
+        cameraPhotoUri = null
     }
 
     // File chooser launcher for guard visitor camera photo upload
@@ -505,6 +519,16 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                 }
 
                 val allowMultiple = fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE
+                if (allowMultiple && fileChooserParams?.isCaptureEnabled != true) {
+                    try {
+                        pickMultipleMediaLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                        return true
+                    } catch (e: Exception) {
+                        Log.w("MainActivity", "PickMultipleVisualMedia fallback: ${e.message}")
+                    }
+                }
                 val contentIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "image/*"

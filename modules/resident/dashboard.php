@@ -192,7 +192,7 @@ try {
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
     <script src="<?php echo $base; ?>/assets/js/tailwind-config.js"></script>
     <link rel="stylesheet" href="<?php echo $base; ?>/assets/css/style.css?v=20261127">
-    <script src="<?php echo $base; ?>/assets/js/app.js?v=20261202"></script>
+    <script src="<?php echo $base; ?>/assets/js/app.js?v=20261226"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased font-sans flex flex-col min-h-screen">
@@ -3188,24 +3188,26 @@ try {
                     const dt = typeof formatDisplayDate === 'function' ? formatDisplayDate(p.created_at) : (p.created_at || '');
                     const imgs = Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []);
                     const imgHtml = imgs.length
-                        ? `<div class="relative mb-2 cursor-zoom-in" data-disc-idx="${idx}" onclick="event.preventDefault(); event.stopPropagation(); const post=(window.__dashDiscPosts||[])[${idx}]; if(post){ const u=(Array.isArray(post.image_urls)&&post.image_urls.length)?post.image_urls:[post.image_url]; openImageGalleryModal(u, 0, post.title || 'Discussion Photo'); }"><img src="${escapeHtml(imgs[0])}" alt="${escapeHtml(p.title)}" class="w-full h-28 object-cover rounded-lg border border-slate-200 hover:opacity-95">${imgs.length > 1 ? `<span class="absolute bottom-1.5 right-1.5 bg-slate-900/80 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">+${imgs.length - 1} more</span>` : ''}</div>`
+                        ? `<button type="button" data-disc-idx="${idx}" onclick="const post=(window.__dashDiscPosts||[])[${idx}]; if(post && typeof openImageGalleryModal==='function'){ const u=(Array.isArray(post.image_urls)&&post.image_urls.length)?post.image_urls:[post.image_url]; openImageGalleryModal(u, 0, post.title || 'Discussion Photo'); }" class="block w-full text-left relative mb-2 cursor-zoom-in"><img src="${escapeHtml(imgs[0])}" alt="${escapeHtml(p.title)}" class="w-full h-28 object-cover rounded-lg border border-slate-200 hover:opacity-95">${imgs.length > 1 ? `<span class="absolute bottom-1.5 right-1.5 bg-slate-900/80 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">+${imgs.length - 1} more</span>` : ''}</button>`
                         : '';
                     return `
-                        <a href="${appPath('/resident/community?tab=discussions')}" class="block p-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-brand-300 hover:shadow-xs transition flex flex-col justify-between gap-2.5">
+                        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-brand-300 hover:shadow-xs transition flex flex-col justify-between gap-2.5">
                             <div class="space-y-1.5">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 truncate">${escapeHtml(p.category || 'General')}</span>
                                     <span class="text-[10px] text-slate-400 shrink-0">${escapeHtml(dt)}</span>
                                 </div>
                                 ${imgHtml}
-                                <h3 class="font-bold text-sm text-slate-900 line-clamp-1">${escapeHtml(p.title)}</h3>
-                                <p class="text-xs text-slate-600 line-clamp-2">${escapeHtml(p.content || '')}</p>
+                                <a href="${appPath('/resident/community?tab=discussions')}" class="block space-y-1">
+                                    <h3 class="font-bold text-sm text-slate-900 line-clamp-1 hover:text-brand-900">${escapeHtml(p.title)}</h3>
+                                    <p class="text-xs text-slate-600 line-clamp-2">${escapeHtml(p.content || '')}</p>
+                                </a>
                             </div>
-                            <div class="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500">
+                            <a href="${appPath('/resident/community?tab=discussions')}" class="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500 hover:text-brand-900">
                                 <span class="truncate font-medium">${author}${unit}</span>
                                 <span class="shrink-0 font-semibold">👍 ${Number(p.likes_count || 0)} • 💬 ${Number(p.comments_count || 0)}</span>
-                            </div>
-                        </a>`;
+                            </a>
+                        </div>`;
                 }).join('');
             } catch (_) {
                 container.innerHTML = '<p class="text-xs text-slate-400 col-span-full">Unable to load community discussions.</p>';
