@@ -29,6 +29,7 @@ Welcome to the technical documentation for **SecureGate** (formerly SocietyHub),
 * [**`CONFIGURATION_GUIDE.md`**](./CONFIGURATION_GUIDE.md) — Environment variables (`.env`), database settings, VAPID Web Push, and Android build config.
 * [**`DEPLOYMENT_GUIDE.md`**](./DEPLOYMENT_GUIDE.md) — Production hosting checklist and FTP deployment procedures.
 * [**`TESTING.md`**](./TESTING.md) & [**`TESTING_GUIDE.md`**](./TESTING_GUIDE.md) — Automated testing guide for the 322-assertion test suite in `tests/run_tests.php`.
+* [**`legal/README.md`**](./legal/README.md) — Legal & Society Onboarding Pack (SaaS Agreement, DPDP Act 2023 DPA, Mutual NDA, MC Resolution, and Resident/Visitor Privacy Notice).
 * [**`GIT_GUIDE.md`**](./GIT_GUIDE.md) — Git workflow, branch hygiene, and `.gitignore` standards.
 * [**`CHANGELOG.md`**](./CHANGELOG.md) — Chronological release history from v1.0.0 through v2.0.0.
 
