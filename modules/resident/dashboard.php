@@ -834,6 +834,22 @@ try {
                     </div>
                 </div>
 
+                <!-- Community Discussions (Top 3 Latest Posts) -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                    <div class="flex items-center justify-between gap-2 mb-4 border-b border-slate-100 pb-2">
+                        <h2 class="text-lg font-semibold text-slate-800 flex items-center gap-2">
+                            <span>💬 Community Discussions</span>
+                            <span id="dashboard-disc-count" class="hidden bg-indigo-50 text-indigo-800 text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wide">0</span>
+                        </h2>
+                        <a href="<?php echo $base; ?>/resident/community?tab=discussions" class="inline-flex items-center gap-1 px-3 py-1.5 bg-brand-900 hover:bg-brand-800 text-white text-xs font-bold rounded-lg transition shrink-0">
+                            View All →
+                        </a>
+                    </div>
+                    <div id="resident-discussions-preview" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <p class="text-xs text-slate-400 col-span-full">Loading community discussions...</p>
+                    </div>
+                </div>
+
                 <!-- Gate Security Parcel Locker Banner -->
                 <?php if (!empty($waitingParcels)): ?>
                 <div class="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white rounded-xl shadow-md p-5 border border-indigo-700">
@@ -2842,6 +2858,7 @@ try {
             const validDateEl = document.getElementById('valid_date');
             if (validDateEl) validDateEl.value = new Date().toISOString().split('T')[0];
             fetchNotices();
+            loadDashboardDiscussions();
             fetchMyTickets();
             checkPendingVisitors();
             startVisitorPolling();
@@ -3129,6 +3146,57 @@ try {
                         showToast('Alert test completed.', 'info');
                     }
                 }, 6500);
+            }
+        }
+
+        async function loadDashboardDiscussions() {
+            const container = document.getElementById('resident-discussions-preview');
+            const badge = document.getElementById('dashboard-disc-count');
+            if (!container) return;
+            try {
+                const res = await fetch(appPath('/api/community_discussions.php'));
+                const json = await res.json();
+                if (!res.ok || json.status !== 'success') {
+                    container.innerHTML = '<p class="text-xs text-slate-400 col-span-full">Community discussions unavailable.</p>';
+                    return;
+                }
+                const payload = json.data || json;
+                const posts = (payload.discussions || []).slice(0, 3);
+                const total = (payload.discussions || []).length;
+                if (badge) {
+                    badge.textContent = String(total);
+                    badge.classList.toggle('hidden', total === 0);
+                }
+                if (posts.length === 0) {
+                    container.innerHTML = `
+                        <div class="col-span-full py-6 text-center bg-slate-50 rounded-xl border border-slate-100">
+                            <p class="text-xs text-slate-500">No community discussions posted yet.</p>
+                            <a href="${appPath('/resident/community?tab=discussions')}" class="inline-block mt-2 text-xs font-bold text-brand-900 hover:underline">Start a Discussion →</a>
+                        </div>`;
+                    return;
+                }
+                container.innerHTML = posts.map(p => {
+                    const author = escapeHtml(p.author_name || 'Resident');
+                    const unit = p.unit_number ? ` • Flat ${escapeHtml(p.unit_number)}` : '';
+                    const dt = typeof formatDisplayDate === 'function' ? formatDisplayDate(p.created_at) : (p.created_at || '');
+                    return `
+                        <a href="${appPath('/resident/community?tab=discussions')}" class="block p-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-brand-300 hover:shadow-xs transition flex flex-col justify-between gap-2.5">
+                            <div class="space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 truncate">${escapeHtml(p.category || 'General')}</span>
+                                    <span class="text-[10px] text-slate-400 shrink-0">${escapeHtml(dt)}</span>
+                                </div>
+                                <h3 class="font-bold text-sm text-slate-900 line-clamp-1">${escapeHtml(p.title)}</h3>
+                                <p class="text-xs text-slate-600 line-clamp-2">${escapeHtml(p.content || '')}</p>
+                            </div>
+                            <div class="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500">
+                                <span class="truncate font-medium">${author}${unit}</span>
+                                <span class="shrink-0 font-semibold">👍 ${Number(p.likes_count || 0)} • 💬 ${Number(p.comments_count || 0)}</span>
+                            </div>
+                        </a>`;
+                }).join('');
+            } catch (_) {
+                container.innerHTML = '<p class="text-xs text-slate-400 col-span-full">Unable to load community discussions.</p>';
             }
         }
 

@@ -8,7 +8,7 @@ if (!isset($_SESSION['logged_in']) || !hasRole([1, 2, 3])) {
 require_once __DIR__ . '/../../includes/saas_guard.php';
 $csrfToken = generateCsrfToken();
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
-$initTab = htmlspecialchars((string)($_GET['tab'] ?? 'polls'), ENT_QUOTES, 'UTF-8');
+$initTab = htmlspecialchars((string)($_GET['tab'] ?? 'discussions'), ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -34,11 +34,11 @@ $initTab = htmlspecialchars((string)($_GET['tab'] ?? 'polls'), ENT_QUOTES, 'UTF-
     </div>
     <div class="flex flex-wrap gap-2">
         <?php foreach ([
+            'discussions' => '💬 Discussions',
             'polls' => '🗳️ Polls & Voting',
             'events' => '🎉 Events Calendar',
             'lostfound' => '🔍 Lost & Found',
             'suggestions' => '💡 Suggestions',
-            'discussions' => '💬 Discussions',
             'notices' => '📢 Circulars'
         ] as $k => $lbl): ?>
             <button type="button" id="ctab-btn-<?php echo $k; ?>" onclick="switchCommTab('<?php echo $k; ?>')" class="px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer bg-white text-slate-700 border-slate-200"><?php echo $lbl; ?></button>
@@ -143,8 +143,8 @@ let eventsCache = [];
 document.addEventListener('DOMContentLoaded', () => switchCommTab(<?php echo json_encode($initTab); ?>));
 
 function switchCommTab(tab) {
-    const valid = ['polls','events','lostfound','suggestions','discussions','notices'];
-    if (!valid.includes(tab)) tab = 'polls';
+    const valid = ['discussions','polls','events','lostfound','suggestions','notices'];
+    if (!valid.includes(tab)) tab = 'discussions';
     valid.forEach(t => {
         document.getElementById('ctab-' + t).classList.toggle('hidden', t !== tab);
         document.getElementById('ctab-btn-' + t).className = t === tab
