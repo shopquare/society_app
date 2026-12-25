@@ -452,3 +452,127 @@ function closePhotoLightbox() {
         };
     }
 })();
+
+/**
+ * Opens a scrollable, zoomable full-image lightbox modal with multi-image navigation
+ * and an "Open in External App" action (triggers native Gallery/Viewer on Android).
+ */
+(function initImageGalleryModal() {
+    if (typeof window === 'undefined' || window.openImageGalleryModal) return;
+
+    let galleryUrls = [];
+    let galleryIdx = 0;
+    let galleryTitle = '';
+    let isZoomed = false;
+
+    function ensureModal() {
+        let modal = document.getElementById('sg-image-gallery-modal');
+        if (modal) return modal;
+        modal = document.createElement('div');
+        modal.id = 'sg-image-gallery-modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.className = 'fixed inset-0 z-[120] hidden bg-slate-950/90 backdrop-blur-sm flex flex-col p-3 sm:p-5';
+        modal.innerHTML = `
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 text-white shrink-0">
+                <div class="min-w-0">
+                    <div id="sg-gal-title" class="text-sm font-bold truncate">Photo</div>
+                    <div id="sg-gal-counter" class="text-[11px] text-slate-300"></div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" id="sg-gal-zoom" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer">🔍 Full Size</button>
+                    <a id="sg-gal-ext" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-brand-900 hover:bg-brand-800 border border-white/20 text-xs font-bold text-white">↗ Open External</a>
+                    <button type="button" id="sg-gal-close" aria-label="Close image preview" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
+                </div>
+            </div>
+            <div id="sg-gal-scroll" class="flex-1 overflow-auto flex items-center justify-center my-3 rounded-xl">
+                <img id="sg-gal-img" src="" alt="Full Preview" class="max-w-full max-h-[75vh] object-contain rounded-lg shadow-2xl transition-all">
+            </div>
+            <div id="sg-gal-nav" class="hidden items-center justify-center gap-4 pt-2 border-t border-white/10 shrink-0">
+                <button type="button" id="sg-gal-prev" class="px-4 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer">‹ Prev</button>
+                <button type="button" id="sg-gal-next" class="px-4 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer">Next ›</button>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeGallery();
+        });
+        document.getElementById('sg-gal-close').addEventListener('click', closeGallery);
+        document.getElementById('sg-gal-prev').addEventListener('click', () => {
+            if (galleryUrls.length > 1) {
+                galleryIdx = (galleryIdx - 1 + galleryUrls.length) % galleryUrls.length;
+                renderSlide();
+            }
+        });
+        document.getElementById('sg-gal-next').addEventListener('click', () => {
+            if (galleryUrls.length > 1) {
+                galleryIdx = (galleryIdx + 1) % galleryUrls.length;
+                renderSlide();
+            }
+        });
+        document.getElementById('sg-gal-zoom').addEventListener('click', () => {
+            isZoomed = !isZoomed;
+            applyZoom();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (!modal.classList.contains('hidden') && e.key === 'Escape') closeGallery();
+        });
+        return modal;
+    }
+
+    function applyZoom() {
+        const img = document.getElementById('sg-gal-img');
+        const scroll = document.getElementById('sg-gal-scroll');
+        const btn = document.getElementById('sg-gal-zoom');
+        if (!img || !scroll || !btn) return;
+        if (isZoomed) {
+            img.className = 'max-w-none w-auto h-auto rounded-lg shadow-2xl';
+            scroll.className = 'flex-1 overflow-auto block my-3 rounded-xl text-center';
+            btn.textContent = '⤢ Fit Screen';
+        } else {
+            img.className = 'max-w-full max-h-[75vh] object-contain rounded-lg shadow-2xl transition-all';
+            scroll.className = 'flex-1 overflow-auto flex items-center justify-center my-3 rounded-xl';
+            btn.textContent = '🔍 Full Size';
+        }
+    }
+
+    function renderSlide() {
+        const url = galleryUrls[galleryIdx] || '';
+        const img = document.getElementById('sg-gal-img');
+        const ext = document.getElementById('sg-gal-ext');
+        const cnt = document.getElementById('sg-gal-counter');
+        const nav = document.getElementById('sg-gal-nav');
+        if (img) img.src = url;
+        if (ext) {
+            const sep = url.includes('?') ? '&' : '?';
+            ext.href = url ? (url + sep + 'download=1') : '#';
+        }
+        if (cnt) cnt.textContent = galleryUrls.length > 1 ? `Image ${galleryIdx + 1} of ${galleryUrls.length}` : 'Tap "Full Size" to scroll or "Open External" for Gallery';
+        if (nav) {
+            nav.classList.toggle('hidden', galleryUrls.length <= 1);
+            nav.classList.toggle('flex', galleryUrls.length > 1);
+        }
+    }
+
+    function closeGallery() {
+        const modal = document.getElementById('sg-image-gallery-modal');
+        if (modal) modal.classList.add('hidden');
+        const img = document.getElementById('sg-gal-img');
+        if (img) img.removeAttribute('src');
+    }
+
+    window.openImageGalleryModal = function (urls, startIndex = 0, title = 'Photo') {
+        const list = Array.isArray(urls) ? urls.filter(Boolean) : (urls ? [urls] : []);
+        if (!list.length) return;
+        ensureModal();
+        galleryUrls = list;
+        galleryIdx = Math.max(0, Math.min(Number(startIndex) || 0, list.length - 1));
+        galleryTitle = String(title || 'Photo');
+        isZoomed = false;
+        document.getElementById('sg-gal-title').textContent = galleryTitle;
+        applyZoom();
+        renderSlide();
+        document.getElementById('sg-image-gallery-modal').classList.remove('hidden');
+    };
+})();

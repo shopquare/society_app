@@ -78,10 +78,11 @@ $mimeMap = [
 ];
 $mime = $mimeMap[$ext] ?? 'application/octet-stream';
 
+$disposition = !empty($_GET['download']) ? 'attachment' : 'inline';
 header('Content-Type: ' . $mime);
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: private, max-age=300');
-header('Content-Disposition: inline; filename="' . $file . '"');
+header('Content-Disposition: ' . $disposition . '; filename="' . $file . '"');
 header('Content-Length: ' . filesize($fullPath));
 readfile($fullPath);
 exit;

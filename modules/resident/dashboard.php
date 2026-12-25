@@ -848,6 +848,11 @@ try {
                     <div id="resident-discussions-preview" class="grid grid-cols-1 md:grid-cols-3 gap-3">
                         <p class="text-xs text-slate-400 col-span-full">Loading community discussions...</p>
                     </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 text-center">
+                        <a href="<?php echo $base; ?>/resident/community?tab=discussions" class="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto px-5 py-2.5 bg-slate-100 hover:bg-brand-900 hover:text-white text-slate-800 text-xs font-bold rounded-xl transition">
+                            View More Discussions →
+                        </a>
+                    </div>
                 </div>
 
                 <!-- Gate Security Parcel Locker Banner -->
@@ -3176,13 +3181,14 @@ try {
                         </div>`;
                     return;
                 }
-                container.innerHTML = posts.map(p => {
+                window.__dashDiscPosts = posts;
+                container.innerHTML = posts.map((p, idx) => {
                     const author = escapeHtml(p.author_name || 'Resident');
                     const unit = p.unit_number ? ` • Flat ${escapeHtml(p.unit_number)}` : '';
                     const dt = typeof formatDisplayDate === 'function' ? formatDisplayDate(p.created_at) : (p.created_at || '');
                     const imgs = Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []);
                     const imgHtml = imgs.length
-                        ? `<div class="relative mb-2"><img src="${escapeHtml(imgs[0])}" alt="${escapeHtml(p.title)}" class="w-full h-28 object-cover rounded-lg border border-slate-200">${imgs.length > 1 ? `<span class="absolute bottom-1.5 right-1.5 bg-slate-900/80 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">+${imgs.length - 1} more</span>` : ''}</div>`
+                        ? `<div class="relative mb-2 cursor-zoom-in" data-disc-idx="${idx}" onclick="event.preventDefault(); event.stopPropagation(); const post=(window.__dashDiscPosts||[])[${idx}]; if(post){ const u=(Array.isArray(post.image_urls)&&post.image_urls.length)?post.image_urls:[post.image_url]; openImageGalleryModal(u, 0, post.title || 'Discussion Photo'); }"><img src="${escapeHtml(imgs[0])}" alt="${escapeHtml(p.title)}" class="w-full h-28 object-cover rounded-lg border border-slate-200 hover:opacity-95">${imgs.length > 1 ? `<span class="absolute bottom-1.5 right-1.5 bg-slate-900/80 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">+${imgs.length - 1} more</span>` : ''}</div>`
                         : '';
                     return `
                         <a href="${appPath('/resident/community?tab=discussions')}" class="block p-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-brand-300 hover:shadow-xs transition flex flex-col justify-between gap-2.5">

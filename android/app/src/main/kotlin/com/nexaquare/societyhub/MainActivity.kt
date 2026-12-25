@@ -391,6 +391,7 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                 val query = uri.query.orEmpty().lowercase()
                 if (isInternalHost && (
                         path.endsWith("/api/stream_document.php") ||
+                        (path.endsWith("/api/stream_media.php") && query.contains("download=1")) ||
                         query.contains("action=receipt_pdf") ||
                         query.contains("export=income_expense_pdf") ||
                         query.contains("export=dues_csv")

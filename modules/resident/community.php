@@ -301,7 +301,9 @@ async function submitSuggestion() {
 async function loadDiscussions() {
     const qs = new URLSearchParams({ category: document.getElementById('dc_filter').value, q: document.getElementById('dc_search').value });
     const j = await (await fetch(appPath('/api/community_discussions.php?'+qs.toString()))).json();
-    document.getElementById('res-disc-list').innerHTML = (j.posts||[]).map(p => `
+    const posts = j.posts || [];
+    window.__commDiscPosts = posts;
+    document.getElementById('res-disc-list').innerHTML = posts.map((p, idx) => `
         <div class="bg-white rounded-xl border ${Number(p.is_pinned)?'border-amber-400':'border-slate-200'} p-4 shadow-2xs space-y-2">
             <div class="flex justify-between items-center">
                 <span class="px-2 py-0.5 bg-slate-100 rounded font-bold">${escapeHtml(p.category)}</span>
@@ -313,9 +315,9 @@ async function loadDiscussions() {
                 const imgs = Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []);
                 if (!imgs.length) return '';
                 if (imgs.length === 1) {
-                    return `<a href="${escapeHtml(imgs[0])}" target="_blank" rel="noopener noreferrer" class="block mt-2"><img src="${escapeHtml(imgs[0])}" alt="${escapeHtml(p.title)}" class="max-h-64 rounded-xl border border-slate-200 object-cover"></a>`;
+                    return `<button type="button" onclick="const post=(window.__commDiscPosts||[])[${idx}]; if(post){ openImageGalleryModal((Array.isArray(post.image_urls)&&post.image_urls.length)?post.image_urls:[post.image_url], 0, post.title || 'Discussion Photo'); }" class="block mt-2 cursor-zoom-in text-left"><img src="${escapeHtml(imgs[0])}" alt="${escapeHtml(p.title)}" class="max-h-64 rounded-xl border border-slate-200 object-cover hover:opacity-95"></button>`;
                 }
-                return `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">${imgs.map(u => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-xl border border-slate-200"><img src="${escapeHtml(u)}" alt="${escapeHtml(p.title)}" class="w-full h-36 object-cover hover:scale-105 transition"></a>`).join('')}</div>`;
+                return `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">${imgs.map((u, iIdx) => `<button type="button" onclick="const post=(window.__commDiscPosts||[])[${idx}]; if(post){ openImageGalleryModal(post.image_urls, ${iIdx}, post.title || 'Discussion Photo'); }" class="block overflow-hidden rounded-xl border border-slate-200 cursor-zoom-in"><img src="${escapeHtml(u)}" alt="${escapeHtml(p.title)}" class="w-full h-36 object-cover hover:scale-105 transition"></button>`).join('')}</div>`;
             })()}
             <div class="flex items-center gap-3 pt-2 border-t border-slate-100">
                 <button onclick="likePost(${Number(p.id)})" class="font-bold ${Number(p.liked_by_me)?'text-rose-600':'text-slate-600'} cursor-pointer">❤️ ${Number(p.likes_count)}</button>
