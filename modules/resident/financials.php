@@ -417,12 +417,13 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     btnElement.disabled = false;
                 }
             };
-            if (!razorpayConfig.configured || typeof Razorpay !== 'function') {
+            const hasNativeRzp = !!(window.SecureGateNative && typeof window.SecureGateNative.startRazorpayCheckout === 'function');
+            if (!razorpayConfig.configured || (!hasNativeRzp && typeof Razorpay !== 'function')) {
                 showToast('Online payments are disabled until your Society Admin configures Razorpay.', 'warning');
                 resetBtn();
                 return;
             }
-            if (razorpayConfig.configured && typeof Razorpay === 'function') {
+            if (razorpayConfig.configured && (hasNativeRzp || typeof Razorpay === 'function')) {
                 try {
                     const ordRes = await fetch(appPath('/api/razorpay_checkout.php'), {
                         method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -435,23 +436,8 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                         return;
                     }
                     const od = ord.data || ord;
-                    const rzp = new Razorpay({
-                        key: od.key_id,
-                        amount: od.amount_paise,
-                        currency: od.currency || 'INR',
-                        name: od.society_name || 'SecureGate Society',
-                        description: invoiceId ? `Maintenance Invoice #${invoiceId}` : 'Maintenance Advance Payment',
-                        order_id: od.order_id,
-                        prefill: {
-                            name: (od.prefill && od.prefill.name) || '',
-                            email: (od.prefill && od.prefill.email) || '',
-                            contact: (od.prefill && od.prefill.contact) || ''
-                        },
-                        notes: {
-                            unit_number: od.unit_number || '',
-                            invoice_id: invoiceId ? String(invoiceId) : 'advance'
-                        },
-                        handler: async function (resp) {
+                    const verifySuccess = async function (resp) {
+                        try {
                             const verRes = await fetch(appPath('/api/razorpay_checkout.php'), {
                                 method: 'POST', headers: {'Content-Type': 'application/json'},
                                 body: JSON.stringify({
@@ -474,15 +460,17 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                             } else {
                                 resetBtn();
                             }
-                        },
-                        modal: {
-                            ondismiss: function () {
-                                resetBtn();
-                            }
+                        } catch (verErr) {
+                            showToast('Unable to verify payment with server. Please check My Receipts.', 'error');
+                            resetBtn();
                         }
-                    });
-                    rzp.on('payment.failed', async function (resp) {
-                        const err = (resp && resp.error) || {};
+                    };
+                    const handleFailure = async function (errObj) {
+                        const err = errObj || {};
+                        if (err.cancelled) {
+                            resetBtn();
+                            return;
+                        }
                         try {
                             await fetch(appPath('/api/razorpay_checkout.php'), {
                                 method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -500,6 +488,46 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                         showToast(err.description || 'Payment failed. Attempt logged.', 'error');
                         resetBtn();
                         fetchMyInvoices();
+                    };
+
+                    const checkoutOptions = {
+                        key: od.key_id,
+                        amount: od.amount_paise,
+                        currency: od.currency || 'INR',
+                        name: od.society_name || 'SecureGate Society',
+                        description: invoiceId ? `Maintenance Invoice #${invoiceId}` : 'Maintenance Advance Payment',
+                        order_id: od.order_id,
+                        prefill: {
+                            name: (od.prefill && od.prefill.name) || '',
+                            email: (od.prefill && od.prefill.email) || '',
+                            contact: (od.prefill && od.prefill.contact) || ''
+                        },
+                        notes: {
+                            unit_number: od.unit_number || '',
+                            invoice_id: invoiceId ? String(invoiceId) : 'advance'
+                        },
+                        theme: { color: '#0F172A' }
+                    };
+
+                    // Use native Razorpay Android SDK when running inside the SecureGate app (full UPI Intent support)
+                    if (hasNativeRzp) {
+                        window.handleNativeRazorpaySuccess = verifySuccess;
+                        window.handleNativeRazorpayError = handleFailure;
+                        window.SecureGateNative.startRazorpayCheckout(JSON.stringify(checkoutOptions));
+                        return;
+                    }
+
+                    const rzp = new Razorpay({
+                        ...checkoutOptions,
+                        handler: verifySuccess,
+                        modal: {
+                            ondismiss: function () {
+                                resetBtn();
+                            }
+                        }
+                    });
+                    rzp.on('payment.failed', function (resp) {
+                        handleFailure((resp && resp.error) || {});
                     });
                     rzp.open();
                     return;

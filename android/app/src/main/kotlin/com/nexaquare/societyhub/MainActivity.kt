@@ -39,8 +39,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import com.razorpay.Checkout
+import com.razorpay.PaymentData
+import com.razorpay.PaymentResultWithDataListener
+import org.json.JSONObject
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
 
     companion object {
         var instance: MainActivity? = null
@@ -136,7 +140,7 @@ class MainActivity : ComponentActivity() {
 
         if (cameraGranted && pendingWebPermissionRequest != null) {
             try {
-                pendingWebPermissionRequest?.grant(pendingWebPermissionRequest?.resources)
+                pendingWebPermissionRequest?.grant(arrayOf(android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE))
             } catch (e: Exception) {
                 Log.e("MainActivity", "Error granting web permission after request: ${e.message}")
             }
@@ -158,6 +162,12 @@ class MainActivity : ComponentActivity() {
 
         // 1. Create the persistent loud alert channel
         GateAlertManager.createNotificationChannel(this)
+        // 2. Preload native Razorpay Checkout SDK for instant UPI Intent launches
+        try {
+            Checkout.preload(applicationContext)
+        } catch (e: Exception) {
+            Log.w("MainActivity", "Razorpay preload warning: ${e.message}")
+        }
 
         // 2. Request runtime permissions on Android 13+
         requestAppPermissions()
@@ -648,10 +658,127 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
+        fun startRazorpayCheckout(optionsJson: String) {
+            runOnUiThread {
+                val currentUrl = webView?.url.orEmpty()
+                if (!isTrustedBaseOrigin(currentUrl)) {
+                    Log.w("MainActivity", "Blocked Razorpay checkout call from untrusted origin: $currentUrl")
+                    return@runOnUiThread
+                }
+                try {
+                    val src = JSONObject(optionsJson)
+                    val keyId = src.optString("key", "").trim()
+                    val orderId = src.optString("order_id", "").trim()
+                    if (keyId.isEmpty() || orderId.isEmpty()) {
+                        dispatchNativeRazorpayError(
+                            JSONObject().apply {
+                                put("code", "INVALID_OPTIONS")
+                                put("description", "Missing Razorpay key or order ID.")
+                                put("cancelled", false)
+                            }
+                        )
+                        return@runOnUiThread
+                    }
+
+                    val checkoutOptions = JSONObject().apply {
+                        put("name", src.optString("name", "SecureGate Society"))
+                        put("description", src.optString("description", "Maintenance Payment"))
+                        put("order_id", orderId)
+                        put("currency", src.optString("currency", "INR"))
+                        val amt = src.optLong("amount", 0L)
+                        if (amt > 0L) put("amount", amt)
+                        src.optJSONObject("prefill")?.let { put("prefill", it) }
+                        src.optJSONObject("notes")?.let { put("notes", it) }
+                        val theme = src.optJSONObject("theme") ?: JSONObject().put("color", "#0F172A")
+                        put("theme", theme)
+                    }
+
+                    val checkout = Checkout()
+                    checkout.setKeyID(keyId)
+                    checkout.open(this@MainActivity, checkoutOptions)
+                } catch (e: Exception) {
+                    Log.e("MainActivity", "startRazorpayCheckout error: ${e.message}")
+                    dispatchNativeRazorpayError(
+                        JSONObject().apply {
+                            put("code", "SDK_INIT_ERROR")
+                            put("description", e.message ?: "Unable to launch native Razorpay checkout.")
+                            put("cancelled", false)
+                        }
+                    )
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun isNativeApp(): Boolean = true
 
         @JavascriptInterface
         fun getAppVersion(): String = BuildConfig.VERSION_NAME
+    }
+
+    override fun onPaymentSuccess(razorpayPaymentId: String?, paymentData: PaymentData?) {
+        val payload = JSONObject().apply {
+            put("razorpay_order_id", paymentData?.orderId.orEmpty())
+            put("razorpay_payment_id", razorpayPaymentId ?: paymentData?.paymentId.orEmpty())
+            put("razorpay_signature", paymentData?.signature.orEmpty())
+        }
+        val escapedArg = JSONObject.quote(payload.toString())
+        runOnUiThread {
+            webView?.evaluateJavascript(
+                "if (typeof window.handleNativeRazorpaySuccess === 'function') { window.handleNativeRazorpaySuccess(JSON.parse($escapedArg)); }",
+                null
+            )
+        }
+    }
+
+    override fun onPaymentError(errorCode: Int, response: String?, paymentData: PaymentData?) {
+        val cancelled = (errorCode == Checkout.PAYMENT_CANCELED)
+        var code = if (cancelled) "PAYMENT_CANCELLED" else "PAYMENT_FAILED"
+        var reason = ""
+        var description = if (cancelled) "Payment cancelled." else "Payment failed."
+        var orderId = paymentData?.orderId.orEmpty()
+        var paymentId = paymentData?.paymentId.orEmpty()
+
+        if (!response.isNullOrBlank()) {
+            try {
+                val root = JSONObject(response)
+                val errObj = root.optJSONObject("error") ?: root
+                if (errObj.has("code")) code = errObj.optString("code", code)
+                if (errObj.has("reason")) reason = errObj.optString("reason", reason)
+                if (errObj.has("description")) description = errObj.optString("description", description)
+                val meta = errObj.optJSONObject("metadata")
+                if (meta != null) {
+                    if (orderId.isEmpty()) orderId = meta.optString("order_id", "")
+                    if (paymentId.isEmpty()) paymentId = meta.optString("payment_id", "")
+                }
+            } catch (_: Exception) {
+                if (!cancelled) {
+                    description = response.take(200)
+                }
+            }
+        }
+
+        val payload = JSONObject().apply {
+            put("cancelled", cancelled)
+            put("code", code)
+            put("reason", reason)
+            put("description", description)
+            put("metadata", JSONObject().apply {
+                put("order_id", orderId)
+                put("payment_id", paymentId)
+            })
+        }
+        dispatchNativeRazorpayError(payload)
+    }
+
+    private fun dispatchNativeRazorpayError(payload: JSONObject) {
+        val escapedArg = JSONObject.quote(payload.toString())
+        runOnUiThread {
+            webView?.evaluateJavascript(
+                "if (typeof window.handleNativeRazorpayError === 'function') { window.handleNativeRazorpayError(JSON.parse($escapedArg)); }",
+                null
+            )
+        }
     }
 
     private fun isTrustedBaseOrigin(targetUrl: String): Boolean {

@@ -95,6 +95,7 @@ dependencies {
   implementation(libs.coil.compose)
   implementation(libs.firebase.messaging)
   implementation("androidx.fragment:fragment-ktx:1.8.6")
+  implementation("com.razorpay:checkout:1.6.41")
 
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)

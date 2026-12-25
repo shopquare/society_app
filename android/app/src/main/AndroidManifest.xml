@@ -18,6 +18,13 @@
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <queries>
+        <package android:name="com.google.android.apps.nbu.paisa.user" /> <!-- Google Pay -->
+        <package android:name="com.phonepe.app" /> <!-- PhonePe -->
+        <package android:name="net.one97.paytm" /> <!-- Paytm -->
+        <package android:name="in.org.npci.upiapp" /> <!-- BHIM -->
+        <package android:name="com.dreamplug.androidapp" /> <!-- CRED -->
+        <package android:name="com.mobikwik_new" /> <!-- MobiKwik -->
+        <package android:name="com.amazon.mShop.android.shopping" /> <!-- Amazon Pay -->
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="upi" />
@@ -33,6 +40,14 @@
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="paytmmp" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="bhim" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="credpay" />
         </intent>
     </queries>
 
