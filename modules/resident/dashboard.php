@@ -869,16 +869,17 @@ try {
                             </div>
                         <?php else: ?>
                             <?php foreach ($activePreapprovals as $pre): ?>
-                                <div id="preapproval-card-<?php echo $pre['id']; ?>" class="p-3 bg-amber-50/70 border border-amber-200 rounded-lg flex items-center justify-between">
-                                    <div>
+                                <div id="preapproval-card-<?php echo $pre['id']; ?>" class="p-3.5 bg-amber-50/70 border border-amber-200 rounded-lg flex items-start justify-between gap-2">
+                                    <div class="min-w-0">
                                         <div class="text-xs font-bold text-amber-950 flex items-center gap-1.5">
                                             <span><?php echo htmlspecialchars($pre['company'], ENT_QUOTES, 'UTF-8'); ?></span>
                                             <span class="bg-amber-200 text-amber-800 text-[10px] px-1.5 py-0.5 rounded font-semibold">Active</span>
                                         </div>
-                                        <div class="text-[11px] text-amber-800 font-medium mt-0.5"><?php echo htmlspecialchars($pre['instruction'], ENT_QUOTES, 'UTF-8'); ?></div>
-                                        <div class="text-[10px] text-slate-500">Valid until <?php echo htmlspecialchars(date('h:i A', strtotime($pre['valid_until'])), ENT_QUOTES, 'UTF-8'); ?></div>
+                                        <div class="text-[11px] text-amber-900 font-semibold mt-1"><?php echo htmlspecialchars($pre['instruction'], ENT_QUOTES, 'UTF-8'); ?></div>
+                                        <div class="text-[10px] text-slate-500 mt-1">Set: <?php echo htmlspecialchars(!empty($pre['created_at']) ? date('d M Y, h:i A', strtotime($pre['created_at'])) : 'Just now', ENT_QUOTES, 'UTF-8'); ?></div>
+                                        <div class="text-[10px] text-slate-600 font-medium">Valid until: <?php echo htmlspecialchars(date('d M Y, h:i A', strtotime($pre['valid_until'])), ENT_QUOTES, 'UTF-8'); ?></div>
                                     </div>
-                                    <button type="button" onclick="cancelDeliveryPreapproval(<?php echo $pre['id']; ?>)" class="text-xs text-rose-600 hover:text-rose-800 font-bold p-1 rounded hover:bg-rose-50 cursor-pointer" title="Cancel instruction">✕</button>
+                                    <button type="button" onclick="cancelDeliveryPreapproval(<?php echo $pre['id']; ?>)" class="shrink-0 text-[11px] text-rose-700 bg-white hover:bg-rose-50 border border-rose-200 font-bold px-2 py-1 rounded-md cursor-pointer" title="Delete pre-approval">🗑️ Delete</button>
                                 </div>
                             <?php endforeach; ?>
                         <?php endif; ?>
@@ -4027,7 +4028,7 @@ try {
             const ok = await showConfirmDialog({
                 title: 'Cancel Delivery Instruction',
                 message: 'Are you sure you want to cancel this delivery pre-approval at the gate?',
-                confirmText: 'Cancel Instruction',
+                confirmText: 'Delete',
                 danger: true
             });
             if (!ok) return;
@@ -4041,13 +4042,13 @@ try {
                 if (response.ok) {
                     const card = document.getElementById(`preapproval-card-${id}`);
                     if (card) card.remove();
-                    showToast('Delivery instruction cancelled.', 'info');
+                    showToast('Delivery pre-approval deleted.', 'info');
                     reloadDeliveryPreapprovals();
                 } else {
-                    showToast(result.message || 'Unable to cancel.', 'error');
+                    showToast(result.message || 'Unable to delete.', 'error');
                 }
             } catch (e) {
-                showToast('Network error cancelling instruction.', 'error');
+                showToast('Network error deleting instruction.', 'error');
             }
         }
 
@@ -4061,19 +4062,23 @@ try {
                         container.innerHTML = `<div id="empty-preapprovals" class="col-span-full py-4 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">No active delivery pre-approvals. Tap "+ Pre-approve Delivery" for Swiggy, Zomato, Amazon, Blinkit, etc.</div>`;
                         return;
                     }
-                    container.innerHTML = result.data.preapprovals.map(pre => `
-                        <div id="preapproval-card-${pre.id}" class="p-3 bg-amber-50/70 border border-amber-200 rounded-lg flex items-center justify-between">
-                            <div>
+                    container.innerHTML = result.data.preapprovals.map(pre => {
+                        const setStr = pre.created_at ? `${formatDisplayDate(pre.created_at)}, ${formatDisplayTime(pre.created_at)}` : 'Just now';
+                        const validStr = `${formatDisplayDate(pre.valid_until)}, ${formatDisplayTime(pre.valid_until)}`;
+                        return `
+                        <div id="preapproval-card-${pre.id}" class="p-3.5 bg-amber-50/70 border border-amber-200 rounded-lg flex items-start justify-between gap-2">
+                            <div class="min-w-0">
                                 <div class="text-xs font-bold text-amber-950 flex items-center gap-1.5">
                                     <span>${escapeHtml(pre.company)}</span>
                                     <span class="bg-amber-200 text-amber-800 text-[10px] px-1.5 py-0.5 rounded font-semibold">Active</span>
                                 </div>
-                                <div class="text-[11px] text-amber-800 font-medium mt-0.5">${escapeHtml(pre.instruction)}</div>
-                                <div class="text-[10px] text-slate-500">Valid until ${formatDisplayTime(pre.valid_until)}</div>
+                                <div class="text-[11px] text-amber-900 font-semibold mt-1">${escapeHtml(pre.instruction)}</div>
+                                <div class="text-[10px] text-slate-500 mt-1">Set: ${escapeHtml(setStr)}</div>
+                                <div class="text-[10px] text-slate-600 font-medium">Valid until: ${escapeHtml(validStr)}</div>
                             </div>
-                            <button type="button" onclick="cancelDeliveryPreapproval(${pre.id})" class="text-xs text-rose-600 hover:text-rose-800 font-bold p-1 rounded hover:bg-rose-50 cursor-pointer" title="Cancel instruction">✕</button>
-                        </div>
-                    `).join('');
+                            <button type="button" onclick="cancelDeliveryPreapproval(${pre.id})" class="shrink-0 text-[11px] text-rose-700 bg-white hover:bg-rose-50 border border-rose-200 font-bold px-2 py-1 rounded-md cursor-pointer" title="Delete pre-approval">🗑️ Delete</button>
+                        </div>`;
+                    }).join('');
                 }
             } catch (e) {}
         }

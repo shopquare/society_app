@@ -1000,7 +1000,17 @@ try {
             const tagSelect = document.getElementById('visitor_tag');
             const purposeSelect = document.getElementById('purpose');
 
-            if (tagSelect && tag) tagSelect.value = tag;
+            const isVendorTag = name && tag && name.toLowerCase() !== tag.toLowerCase() && !['Cab', 'Guest', 'Service'].includes(name);
+            const finalTag = isVendorTag ? `${name} - ${tag}` : tag;
+
+            if (tagSelect && finalTag) {
+                let opt = Array.from(tagSelect.options).find(o => o.value === finalTag);
+                if (!opt) {
+                    opt = new Option(finalTag, finalTag);
+                    tagSelect.add(opt, 0);
+                }
+                tagSelect.value = finalTag;
+            }
             if (purposeSelect && category) purposeSelect.value = category;
 
             // Invariant: NEVER overwrite visitor_name! Focus visitor name if empty
@@ -1009,7 +1019,7 @@ try {
                 vNameInput.placeholder = `Name for ${name} visitor`;
                 vNameInput.focus();
             }
-            showToast(`Visitor Tag set to: ${tag}`, 'info');
+            showToast(`Visitor Tag set to: ${finalTag}`, 'info');
         }
 
         let guardCurrentPage = 1;
