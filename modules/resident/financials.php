@@ -78,15 +78,10 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
                 <div>
                     <h2 class="text-sm font-bold text-slate-900">Make Advance / Custom Payment</h2>
-                    <p class="text-xs text-slate-500">Pay upcoming maintenance in advance via UPI, Gateway, or Bank Transfer with instant PDF receipt.</p>
+                    <p class="text-xs text-slate-500">Pay upcoming maintenance in advance via Payment Gateway (Razorpay) with instant PDF receipt.</p>
                 </div>
                 <form onsubmit="event.preventDefault(); submitAdvancePayment();" class="flex flex-wrap items-center gap-2">
-                    <input type="number" id="adv-amount" min="1" step="0.01" placeholder="Amount (₹)" required class="w-32 px-3 py-1.5 text-sm border border-slate-300 rounded-lg">
-                    <select id="adv-method" class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white">
-                        <option value="UPI">UPI</option>
-                        <option value="Gateway">Payment Gateway</option>
-                        <option value="Bank_Transfer">Bank Transfer</option>
-                    </select>
+                    <input type="number" id="adv-amount" min="1" step="0.01" placeholder="Amount (₹)" required class="w-36 px-3 py-1.5 text-sm border border-slate-300 rounded-lg">
                     <button type="submit" id="adv-pay-btn" class="px-4 py-1.5 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer">Pay Advance</button>
                 </form>
             </div>
@@ -274,9 +269,14 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             const badges = document.getElementById('rzp-status-badges');
             const note = document.getElementById('rzp-status-note');
             const advBtn = document.getElementById('adv-pay-btn');
+            const advInput = document.getElementById('adv-amount');
             if (razorpayConfig.configured) {
                 if (badges) badges.innerHTML = '<span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-xs font-bold rounded border border-emerald-200">Razorpay Enabled</span><span class="px-2 py-0.5 bg-indigo-50 text-indigo-700 text-xs font-bold rounded border border-indigo-200">UPI / Cards</span>';
                 if (note) note.textContent = 'Instant digital receipt issued';
+                if (advInput) {
+                    advInput.disabled = false;
+                    advInput.classList.remove('bg-slate-100', 'cursor-not-allowed');
+                }
                 if (advBtn) {
                     advBtn.disabled = false;
                     advBtn.classList.remove('opacity-50', 'cursor-not-allowed');
@@ -284,6 +284,10 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             } else {
                 if (badges) badges.innerHTML = '<span class="px-2 py-0.5 bg-rose-50 text-rose-700 text-xs font-bold rounded border border-rose-200">Online Pay Disabled</span>';
                 if (note) note.textContent = 'Society Admin has not configured Razorpay API keys';
+                if (advInput) {
+                    advInput.disabled = true;
+                    advInput.classList.add('bg-slate-100', 'cursor-not-allowed');
+                }
                 if (advBtn) {
                     advBtn.disabled = true;
                     advBtn.title = 'Online payment disabled until Society Admin enables Razorpay';
@@ -407,9 +411,17 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         }
 
         async function startRazorpayOrManual(invoiceId, amt, method, btnElement) {
+            const originalLabel = btnElement ? (btnElement.dataset.originalLabel || (btnElement.innerText === 'Processing...' ? 'Pay' : btnElement.innerText) || 'Pay') : 'Pay';
+            if (btnElement && !btnElement.dataset.originalLabel) btnElement.dataset.originalLabel = originalLabel;
+            const resetBtn = () => {
+                if (btnElement) {
+                    btnElement.innerText = originalLabel;
+                    btnElement.disabled = false;
+                }
+            };
             if (!razorpayConfig.configured || typeof Razorpay !== 'function') {
                 showToast('Online payments are disabled until your Society Admin configures Razorpay.', 'warning');
-                if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
+                resetBtn();
                 return;
             }
             if (razorpayConfig.configured && typeof Razorpay === 'function') {
@@ -421,7 +433,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     const ord = await ordRes.json();
                     if (!ordRes.ok || ord.status !== 'success') {
                         showToast(ord.message || 'Unable to start Razorpay checkout.', 'error');
-                        if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
+                        resetBtn();
                         return;
                     }
                     const od = ord.data || ord;
@@ -454,12 +466,20 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                             });
                             const ver = await verRes.json();
                             showToast(ver.message || 'Payment verified!', verRes.ok ? 'success' : 'error');
-                            if (verRes.ok) fetchMyInvoices();
-                            else if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
+                            if (verRes.ok) {
+                                if (!invoiceId) {
+                                    const advInput = document.getElementById('adv-amount');
+                                    if (advInput) advInput.value = '';
+                                }
+                                resetBtn();
+                                fetchMyInvoices();
+                            } else {
+                                resetBtn();
+                            }
                         },
                         modal: {
                             ondismiss: function () {
-                                if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
+                                resetBtn();
                             }
                         }
                     });
@@ -480,14 +500,14 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                             });
                         } catch (_) {}
                         showToast(err.description || 'Payment failed. Attempt logged.', 'error');
-                        if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
+                        resetBtn();
                         fetchMyInvoices();
                     });
                     rzp.open();
                     return;
                 } catch (e) {
                     showToast('Gateway checkout failed.', 'error');
-                    if (btnElement) { btnElement.innerText = 'Pay'; btnElement.disabled = false; }
+                    resetBtn();
                     return;
                 }
             }
@@ -497,16 +517,25 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             const customInput = document.getElementById('pay-amt-' + invoiceId);
             const amt = customInput ? parseFloat(customInput.value) : 0;
             if (!amt || amt <= 0) return showToast('Enter a valid payment amount.', 'error');
-            if (btnElement) { btnElement.innerText = 'Processing...'; btnElement.disabled = true; }
-            await startRazorpayOrManual(invoiceId, amt, 'UPI', btnElement);
+            if (btnElement) {
+                if (!btnElement.dataset.originalLabel) btnElement.dataset.originalLabel = btnElement.innerText || 'Pay';
+                btnElement.innerText = 'Processing...';
+                btnElement.disabled = true;
+            }
+            await startRazorpayOrManual(invoiceId, amt, 'Gateway', btnElement);
         }
 
         async function submitAdvancePayment() {
-            const amt = parseFloat(document.getElementById('adv-amount').value);
-            const method = document.getElementById('adv-method').value;
+            const advInput = document.getElementById('adv-amount');
+            const advBtn = document.getElementById('adv-pay-btn');
+            const amt = advInput ? parseFloat(advInput.value) : 0;
             if (!amt || amt <= 0) return showToast('Enter a positive advance amount.', 'error');
-            await startRazorpayOrManual(null, amt, method, null);
-            document.getElementById('adv-amount').value = '';
+            if (advBtn) {
+                if (!advBtn.dataset.originalLabel) advBtn.dataset.originalLabel = advBtn.innerText || 'Pay Advance';
+                advBtn.innerText = 'Processing...';
+                advBtn.disabled = true;
+            }
+            await startRazorpayOrManual(null, amt, 'Gateway', advBtn);
         }
 
         async function loadTransparencyDashboard() {
