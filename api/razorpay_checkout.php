@@ -19,19 +19,23 @@ $roleId = (int)$_SESSION['role_id'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $scope = trim((string)($_GET['scope'] ?? 'society'));
-    if ($scope === 'saas') {
-        if (!in_array($roleId, [1, 2], true)) {
-            jsonError('Forbidden.', 403);
+    try {
+        if ($scope === 'saas') {
+            if (!in_array($roleId, [1, 2], true)) {
+                jsonError('Forbidden.', 403);
+            }
+            $creds = getPlatformRazorpayCredentials();
+        } else {
+            $creds = getSocietyRazorpayCredentials($conn, $societyId);
         }
-        $creds = getPlatformRazorpayCredentials();
-    } else {
-        $creds = getSocietyRazorpayCredentials($conn, $societyId);
+        jsonSuccess([
+            'scope' => $creds['scope'],
+            'configured' => $creds['configured'],
+            'key_id' => $creds['configured'] ? $creds['key_id'] : null,
+        ]);
+    } catch (Throwable $e) {
+        logAndFail($e, 'Unable to load payment gateway configuration.');
     }
-    jsonSuccess([
-        'scope' => $creds['scope'],
-        'configured' => $creds['configured'],
-        'key_id' => $creds['configured'] ? $creds['key_id'] : null,
-    ]);
 }
 
 $data = getJsonInput();
