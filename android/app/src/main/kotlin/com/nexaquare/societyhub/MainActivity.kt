@@ -565,6 +565,33 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
+        fun shareImageWithText(base64DataUrl: String, text: String, title: String) {
+            runOnUiThread {
+                try {
+                    val b64 = base64DataUrl.substringAfter("base64,", base64DataUrl)
+                    val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                    val outFile = java.io.File(cacheDir, "share_qr_${System.currentTimeMillis()}.png")
+                    outFile.writeBytes(bytes)
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        this@MainActivity,
+                        "${BuildConfig.APPLICATION_ID}.fileprovider",
+                        outFile
+                    )
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "image/png"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_TEXT, text)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(sendIntent, title))
+                } catch (e: Exception) {
+                    Log.e("MainActivity", "shareImageWithText failed: ${e.message}")
+                    shareText(text, title)
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun openNativeCamera() {
             runOnUiThread {
                 this@MainActivity.launchNativeCameraDirectly()

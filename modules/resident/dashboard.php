@@ -3430,7 +3430,7 @@ try {
             if (!host) {
                 host = document.createElement('div');
                 host.id = 'qr-export-scratch';
-                host.className = 'hidden';
+                host.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:320px;height:320px;background:#fff;';
                 document.body.appendChild(host);
             }
             host.innerHTML = '';
@@ -3443,16 +3443,29 @@ try {
                 correctLevel: QRCode.CorrectLevel.M
             });
             const canvas = host.querySelector('canvas');
-            if (!canvas) return null;
-            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-            if (!blob) return null;
-            return { blob, file: new File([blob], `SecureGate-Pass-${pinCode}.png`, { type: 'image/png' }), dataUrl: canvas.toDataURL('image/png') };
+            const img = host.querySelector('img');
+            let dataUrl = '';
+            let blob = null;
+            if (canvas) {
+                dataUrl = canvas.toDataURL('image/png');
+                blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            } else if (img && img.src) {
+                dataUrl = img.src;
+                try { blob = await (await fetch(dataUrl)).blob(); } catch (_) {}
+            }
+            if (!dataUrl) return null;
+            const file = blob ? new File([blob], `SecureGate-Pass-${pinCode}.png`, { type: 'image/png' }) : null;
+            return { blob, file, dataUrl };
         }
 
         async function sharePassRowWhatsApp(visitorName, pinCode, expiryStr) {
             const text = buildPassInviteMessage(visitorName, pinCode, expiryStr);
             const qrAsset = await buildQrPngFile(pinCode);
-            if (qrAsset && navigator.share && navigator.canShare && navigator.canShare({ files: [qrAsset.file] })) {
+            if (qrAsset && qrAsset.dataUrl && window.SocietyHubNative && typeof window.SocietyHubNative.shareImageWithText === 'function') {
+                window.SocietyHubNative.shareImageWithText(qrAsset.dataUrl, text, 'Share Guest Pass QR');
+                return;
+            }
+            if (qrAsset && qrAsset.file && navigator.share && navigator.canShare && navigator.canShare({ files: [qrAsset.file] })) {
                 try {
                     await navigator.share({
                         title: `SecureGate Pass (${pinCode})`,
