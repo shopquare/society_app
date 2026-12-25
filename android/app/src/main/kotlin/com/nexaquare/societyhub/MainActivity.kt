@@ -369,6 +369,19 @@ class MainActivity : ComponentActivity() {
                 val isInternalHost = (baseHost.isNotEmpty() && (host == baseHost || host.endsWith(".$baseHost"))) ||
                     host == "localhost" || host == "127.0.0.1"
 
+                val path = uri.path.orEmpty().lowercase()
+                val query = uri.query.orEmpty().lowercase()
+                if (isInternalHost && (
+                        path.endsWith("/api/stream_document.php") ||
+                        query.contains("action=receipt_pdf") ||
+                        query.contains("export=income_expense_pdf") ||
+                        query.contains("export=dues_csv")
+                    )
+                ) {
+                    handleWebViewDownload(uri.toString(), view?.settings?.userAgentString, null, null)
+                    return true
+                }
+
                 if ((scheme == "http" || scheme == "https") && host.isNotEmpty() && !isInternalHost) {
                     runOnUiThread {
                         android.app.AlertDialog.Builder(this@MainActivity)
@@ -635,7 +648,7 @@ class MainActivity : ComponentActivity() {
         mimeType: String?
     ) {
         if (url.isNullOrBlank()) return
-        Toast.makeText(this, "Downloading receipt...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Opening file...", Toast.LENGTH_SHORT).show()
 
         Thread {
             try {
