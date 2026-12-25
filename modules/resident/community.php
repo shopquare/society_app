@@ -319,6 +319,33 @@ async function loadDiscussions() {
         </div>
     `).join('') || '<div class="bg-white p-8 rounded-xl border text-center text-slate-400">No discussions yet. Start the first topic!</div>';
 }
+function compressImageToBase64(file, maxDim = 1280, quality = 0.82) {
+    return new Promise((resolve) => {
+        if (!file) return resolve('');
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+                let w = img.width, h = img.height;
+                if (w > maxDim || h > maxDim) {
+                    const ratio = maxDim / Math.max(w, h);
+                    w = Math.round(w * ratio);
+                    h = Math.round(h * ratio);
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.onerror = () => resolve(ev.target.result || '');
+            img.src = ev.target.result;
+        };
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(file);
+    });
+}
 function previewDiscussionImage(input) {
     const prev = document.getElementById('dc_image_preview');
     if (!prev) return;
@@ -336,7 +363,7 @@ function previewDiscussionImage(input) {
 }
 async function createDiscussion() {
     const imgFile = document.getElementById('dc_image')?.files?.[0];
-    const imgBase64 = imgFile ? await toBase64(imgFile) : '';
+    const imgBase64 = imgFile ? await compressImageToBase64(imgFile) : '';
     const res = await fetch(appPath('/api/community_discussions.php'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'create_post', category:document.getElementById('dc_cat').value, title:document.getElementById('dc_title').value, content:document.getElementById('dc_body').value, image_base64:imgBase64, csrf_token:csrf }) });
     showToast((await res.json()).message||'Posted', res.ok?'success':'error');
     if (res.ok) {
