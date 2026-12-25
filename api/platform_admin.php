@@ -503,6 +503,70 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 jsonError($res['detail'] ?? 'Email send failed.', 500);
             }
             jsonSuccess(['message' => "Test email [{$bucketCat}] sent from {$sender['from']} to {$to} ({$res['detail']})."]);
+        } elseif ($action === 'resend_welcome_email') {
+            $sid = (int)($data['society_id'] ?? 0);
+            if ($sid <= 0) jsonError('Valid society ID required.', 400);
+            $sStmt = $conn->prepare(
+                "SELECT s.*, COALESCE(p.plan_name, 'Free Community') AS plan_name,
+                        COALESCE(sub.billing_cycle, 'Monthly') AS billing_cycle,
+                        COALESCE(p.monthly_price, 0) AS monthly_price,
+                        u.email AS admin_email,
+                        TRIM(CONCAT(COALESCE(pr.first_name, ''), ' ', COALESCE(pr.last_name, ''))) AS admin_name
+                 FROM sms_societies s
+                 LEFT JOIN sms_society_subscriptions sub ON s.id = sub.society_id
+                 LEFT JOIN sms_subscription_plans p ON sub.plan_id = p.id
+                 LEFT JOIN sms_users u ON u.society_id = s.id AND u.role_id = 1 AND COALESCE(u.is_platform_admin, 0) = 0
+                 LEFT JOIN sms_user_profiles pr ON u.id = pr.user_id
+                 WHERE s.id = :sid
+                 ORDER BY u.id ASC LIMIT 1"
+            );
+            $sStmt->execute([':sid' => $sid]);
+            $row = $sStmt->fetch();
+            if (!$row || empty($row['admin_email'])) {
+                jsonError('Society or primary admin email not found.', 404);
+            }
+
+            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+            $host = $_SERVER['HTTP_HOST'] ?? 'society.nexaquare.com';
+            $loginUrl = $scheme . $host . appBasePath() . '/login';
+            $eName = htmlspecialchars($row['admin_name'] ?: 'Society Admin', ENT_QUOTES, 'UTF-8');
+            $eSoc = htmlspecialchars($row['society_name'], ENT_QUOTES, 'UTF-8');
+            $eCode = htmlspecialchars($row['society_code'], ENT_QUOTES, 'UTF-8');
+            $eLoc = htmlspecialchars(trim(($row['city'] ?? '') . ', ' . ($row['state'] ?? '') . ' - ' . ($row['zip_code'] ?? ''), ' ,-'), ENT_QUOTES, 'UTF-8');
+            $ePlan = htmlspecialchars($row['plan_name'], ENT_QUOTES, 'UTF-8');
+            $eCycle = htmlspecialchars($row['billing_cycle'], ENT_QUOTES, 'UTF-8');
+            $eEmail = htmlspecialchars($row['admin_email'], ENT_QUOTES, 'UTF-8');
+            $eLogin = htmlspecialchars($loginUrl, ENT_QUOTES, 'UTF-8');
+            $tdL = "padding:9px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;width:38%;vertical-align:top;word-wrap:break-word;";
+            $tdV = "padding:9px 10px;border-bottom:1px solid #e2e8f0;width:62%;vertical-align:top;word-wrap:break-word;overflow-wrap:anywhere;";
+
+            $html = "<div style='font-family:Inter,Arial,sans-serif;background:#f8fafc;padding:12px;color:#0f172a;margin:0;'>\n"
+                . "<div style='max-width:600px;width:100%;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;'>\n"
+                . "<div style='background:#0f172a;color:#ffffff;padding:18px 20px;'>\n"
+                . "<div style='font-size:20px;font-weight:700;'>SecureGate</div>\n"
+                . "<div style='font-size:12px;color:#cbd5e1;margin-top:2px;'>Society Security &amp; Community Platform</div>\n"
+                . "</div>\n"
+                . "<div style='padding:18px 16px;font-size:14px;line-height:1.5;'>\n"
+                . "<p style='margin-top:0;'>Dear <strong>{$eName}</strong>,</p>\n"
+                . "<p>Welcome to <strong>SecureGate</strong>! Your society workspace is active and ready.</p>\n"
+                . "<table style='width:100%;table-layout:fixed;border-collapse:collapse;margin:16px 0;font-size:13px;border:1px solid #e2e8f0;'>\n"
+                . "<tr><td style='{$tdL}'>Society Name</td><td style='{$tdV}font-weight:700;'>{$eSoc}</td></tr>\n"
+                . "<tr><td style='{$tdL}'>Society Code</td><td style='{$tdV}font-family:monospace;font-weight:700;color:#1e3a8a;'>{$eCode}</td></tr>\n"
+                . "<tr><td style='{$tdL}'>Location</td><td style='{$tdV}'>{$eLoc}</td></tr>\n"
+                . "<tr><td style='{$tdL}'>Selected Plan</td><td style='{$tdV}font-weight:700;'>{$ePlan} ({$eCycle})</td></tr>\n"
+                . "<tr><td style='padding:9px 10px;color:#64748b;width:38%;vertical-align:top;'>Admin Email</td><td style='padding:9px 10px;width:62%;word-wrap:break-word;overflow-wrap:anywhere;'>{$eEmail}</td></tr>\n"
+                . "</table>\n"
+                . "<p style='margin:16px 0;'>Share your Unique Society Code (<strong>{$eCode}</strong>) with residents and guards so they can register under your society.</p>\n"
+                . "<p style='margin:20px 0;'><a href='{$eLogin}' style='display:inline-block;background:#1e3a8a;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:700;font-size:13px;'>Sign In to Admin Portal &rarr;</a></p>\n"
+                . "<p style='font-size:12px;color:#64748b;margin-bottom:0;'>Need help? Contact us at developer@nexaquare.com.</p>\n"
+                . "</div></div></div>";
+
+            $res = sendEmailMessage($row['admin_email'], $row['admin_name'] ?: 'Society Admin', "Welcome to SecureGate — {$row['society_name']} ({$row['society_code']})", $html, true, 'onboarding');
+            if ($res['status'] !== 'Sent') {
+                jsonError($res['detail'] ?? 'Failed to resend welcome email.', 500);
+            }
+            logAudit($conn, $sid, $actorId, 'EMAIL_RESEND_WELCOME', 'email', $sid, ['to' => $row['admin_email']]);
+            jsonSuccess(['message' => "Welcome email resent to {$row['admin_email']}."]);
         } else {
             jsonError('Invalid platform action.', 400);
         }
