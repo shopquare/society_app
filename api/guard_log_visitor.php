@@ -217,20 +217,25 @@ try {
     $deliveryInstruction = null;
     if ($purpose === 'Delivery' && $visitorStatus === 'Pending') {
         $now = date('Y-m-d H:i:s');
+        $preParams = [
+            ':society_id' => $societyId,
+            ':resident_id' => $residentId,
+            ':now' => $now,
+        ];
+        if ($targetUnitNumber !== '') {
+            $preOwnerClause = '(resident_id = :resident_id OR unit_number = :unit_number)';
+            $preParams[':unit_number'] = $targetUnitNumber;
+        } else {
+            $preOwnerClause = 'resident_id = :resident_id';
+        }
         $preStmt = $conn->prepare(
             "SELECT id, company, instruction FROM sms_delivery_preapprovals
              WHERE society_id = :society_id
-               AND (resident_id = :resident_id OR (:unit_check != '' AND unit_number = :unit_number))
+               AND {$preOwnerClause}
                AND status = 'Active' AND valid_until > :now
              ORDER BY created_at DESC LIMIT 1"
         );
-        $preStmt->execute([
-            ':society_id' => $societyId,
-            ':resident_id' => $residentId,
-            ':unit_check' => $targetUnitNumber,
-            ':unit_number' => $targetUnitNumber,
-            ':now' => $now
-        ]);
+        $preStmt->execute($preParams);
         $preRow = $preStmt->fetch();
         if ($preRow) {
             $deliveryInstruction = $preRow['instruction'];
