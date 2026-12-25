@@ -515,7 +515,7 @@ try {
                         Explore All Offers →
                     </button>
                 </div>
-                <div id="company-carousel-track" class="flex items-center gap-3 overflow-x-auto pb-1 scrollbar-none snap-x">
+                <div id="company-carousel-track" class="flex items-center gap-3 overflow-x-auto pb-1 scrollbar-none">
                     <!-- Loaded dynamically -->
                 </div>
             </div>
@@ -1919,12 +1919,12 @@ try {
                 return;
             }
 
-            track.innerHTML = items.map(item => {
+            const cardsHtml = items.map(item => {
                 const logoSrc = item.logo_url || `${appPath('/assets/img/app-logo.svg')}`;
                 const badge = item.offer_badge ? `<span class="bg-amber-100 text-amber-900 text-[9px] font-black px-1.5 py-0.2 rounded-full border border-amber-200 uppercase">${escapeHtml(item.offer_badge)}</span>` : '';
 
                 return `
-                    <div onclick="recordAdClickAndOpen(${item.id}, '${escapeHtml(item.target_url || '#')}', 'carousel')" class="flex items-center gap-2.5 p-2 pr-3.5 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 shadow-2xs transition shrink-0 cursor-pointer snap-start hover:border-brand-900 group">
+                    <div onclick="recordAdClickAndOpen(${item.id}, '${escapeHtml(item.target_url || '#')}', 'carousel')" class="flex items-center gap-2.5 p-2 pr-3.5 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 shadow-2xs transition shrink-0 cursor-pointer hover:border-brand-900 group">
                         <div class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center p-0.5 overflow-hidden shadow-2xs shrink-0 group-hover:scale-105 transition">
                             <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(item.company_name)}" class="w-full h-full object-contain">
                         </div>
@@ -1939,10 +1939,46 @@ try {
                 `;
             }).join('');
 
+            track.innerHTML = cardsHtml;
             container.classList.remove('hidden');
 
             // Record impressions for carousel items
             items.forEach(it => recordAdImpression(it.id, 'carousel'));
+
+            // Slow, seamless right-to-left auto-scroll
+            if (window._brandCarouselRaf) {
+                cancelAnimationFrame(window._brandCarouselRaf);
+                window._brandCarouselRaf = null;
+            }
+            if (track.scrollWidth > track.clientWidth + 4) {
+                track.innerHTML = cardsHtml + cardsHtml;
+                let paused = false;
+                let carry = 0;
+                const speedPxPerFrame = 0.45;
+                if (!track.dataset.autoScrollBound) {
+                    track.dataset.autoScrollBound = '1';
+                    track.addEventListener('mouseenter', () => { track.dataset.paused = '1'; });
+                    track.addEventListener('mouseleave', () => { track.dataset.paused = '0'; });
+                    track.addEventListener('touchstart', () => { track.dataset.paused = '1'; }, { passive: true });
+                    track.addEventListener('touchend', () => { setTimeout(() => { track.dataset.paused = '0'; }, 1200); }, { passive: true });
+                }
+                const step = () => {
+                    if (track.dataset.paused !== '1') {
+                        carry += speedPxPerFrame;
+                        if (carry >= 1) {
+                            const delta = Math.floor(carry);
+                            carry -= delta;
+                            track.scrollLeft += delta;
+                            const half = track.scrollWidth / 2;
+                            if (half > 0 && track.scrollLeft >= half) {
+                                track.scrollLeft -= half;
+                            }
+                        }
+                    }
+                    window._brandCarouselRaf = requestAnimationFrame(step);
+                };
+                window._brandCarouselRaf = requestAnimationFrame(step);
+            }
         }
 
         function openOffersModal() {
