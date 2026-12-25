@@ -20,11 +20,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $payId = (int)($_GET['payment_id'] ?? 0);
             $isAdmin = hasPermission('finance.view');
             $sql = "SELECT pay.*, s.society_name, s.address AS society_address,
-                           CONCAT(p.first_name,' ',p.last_name) AS resident_name,
+                           COALESCE(NULLIF(TRIM(CONCAT(COALESCE(p.first_name,''),' ',COALESCE(p.last_name,''))), ''), u.email) AS resident_name,
                            i.invoice_number, i.title AS invoice_title, COALESCE(i.balance_amount, 0) AS invoice_balance
                     FROM sms_payments pay
                     INNER JOIN sms_societies s ON pay.society_id = s.id
-                    INNER JOIN sms_user_profiles p ON pay.resident_id = p.user_id
+                    INNER JOIN sms_users u ON pay.resident_id = u.id
+                    LEFT JOIN sms_user_profiles p ON pay.resident_id = p.user_id
                     LEFT JOIN sms_invoices i ON pay.invoice_id = i.id
                     WHERE pay.id = :pid AND pay.society_id = :sid" . ($isAdmin ? "" : " AND pay.resident_id = :uid") . " LIMIT 1";
             $stmt = $conn->prepare($sql);

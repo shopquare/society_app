@@ -393,7 +393,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                                     ? '<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-semibold">Rejected / Refunded</span>'
                                     : '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">Verified</span>'));
                         const pdfLink = (st === 'Reconciled' || st === 'Completed')
-                            ? `<a target="_blank" href="${appPath('/api/resident_payments.php?action=receipt_pdf&payment_id=' + p.id)}" class="px-3 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-200">⬇ PDF Receipt</a>`
+                            ? `<a href="${appPath('/api/resident_payments.php?action=receipt_pdf&payment_id=' + p.id)}" download class="px-3 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-200 inline-block">⬇ PDF Receipt</a>`
                             : `<span class="text-[11px] text-slate-400">${escapeHtml(p.notes || ('Ref: ' + (p.transaction_id || '')))}</span>`;
                         return `
                         <tr class="hover:bg-slate-50">

@@ -2,17 +2,22 @@
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.PowerManager
+import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -322,6 +327,10 @@ class MainActivity : ComponentActivity() {
         wv.addJavascriptInterface(SocietyHubNativeBridge(), "SocietyHubNative")
         wv.addJavascriptInterface(SocietyHubNativeBridge(), "SecureGateNative")
 
+        wv.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            handleWebViewDownload(url, userAgent, contentDisposition, mimeType)
+        }
+
         wv.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val uri = request?.url ?: return false
@@ -603,6 +612,121 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun getAppVersion(): String = "1.0.9"
+    }
+
+    private fun handleWebViewDownload(
+        url: String?,
+        userAgent: String?,
+        contentDisposition: String?,
+        mimeType: String?
+    ) {
+        if (url.isNullOrBlank()) return
+        Toast.makeText(this, "Downloading receipt...", Toast.LENGTH_SHORT).show()
+
+        Thread {
+            try {
+                val cookies = CookieManager.getInstance().getCookie(url)
+                var currentUrl = url
+                var conn: java.net.HttpURLConnection? = null
+                var redirects = 0
+
+                while (redirects < 5) {
+                    val c = (java.net.URL(currentUrl).openConnection() as java.net.HttpURLConnection).apply {
+                        instanceFollowRedirects = false
+                        connectTimeout = 15000
+                        readTimeout = 20000
+                        if (!userAgent.isNullOrBlank()) setRequestProperty("User-Agent", userAgent)
+                        if (!cookies.isNullOrBlank()) setRequestProperty("Cookie", cookies)
+                    }
+                    val code = c.responseCode
+                    if (code in 300..399) {
+                        val loc = c.getHeaderField("Location")
+                        c.disconnect()
+                        if (loc.isNullOrBlank()) break
+                        currentUrl = java.net.URL(java.net.URL(currentUrl), loc).toString()
+                        redirects++
+                        continue
+                    }
+                    conn = c
+                    break
+                }
+
+                val activeConn = conn ?: throw Exception("Failed to connect")
+                if (activeConn.responseCode !in 200..299) {
+                    activeConn.disconnect()
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "Unable to download file (HTTP ${activeConn.responseCode}).", Toast.LENGTH_SHORT).show()
+                    }
+                    return@Thread
+                }
+
+                val serverDisp = activeConn.getHeaderField("Content-Disposition") ?: contentDisposition
+                val serverMime = activeConn.contentType?.substringBefore(';')?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: mimeType?.takeIf { it.isNotBlank() }
+                    ?: "application/pdf"
+
+                var fileName = URLUtil.guessFileName(currentUrl, serverDisp, serverMime)
+                    .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                if (!fileName.contains('.')) {
+                    fileName += if (serverMime.contains("pdf", true)) ".pdf" else ".bin"
+                }
+                val resolvedMime = if (fileName.endsWith(".pdf", true)) "application/pdf" else serverMime
+
+                val bytes = activeConn.inputStream.use { it.readBytes() }
+                activeConn.disconnect()
+
+                val outFile = java.io.File(cacheDir, fileName)
+                outFile.writeBytes(bytes)
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    try {
+                        val values = ContentValues().apply {
+                            put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                            put(MediaStore.Downloads.MIME_TYPE, resolvedMime)
+                            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                        }
+                        val dlUri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        if (dlUri != null) {
+                            contentResolver.openOutputStream(dlUri)?.use { it.write(bytes) }
+                        }
+                    } catch (e: Exception) {
+                        Log.w("MainActivity", "MediaStore download copy failed: ${e.message}")
+                    }
+                }
+
+                val contentUri = androidx.core.content.FileProvider.getUriForFile(
+                    this@MainActivity,
+                    "${BuildConfig.APPLICATION_ID}.fileprovider",
+                    outFile
+                )
+
+                runOnUiThread {
+                    val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(contentUri, resolvedMime)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    try {
+                        startActivity(Intent.createChooser(viewIntent, "Open $fileName"))
+                    } catch (_: ActivityNotFoundException) {
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = resolvedMime
+                            putExtra(Intent.EXTRA_STREAM, contentUri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        try {
+                            startActivity(Intent.createChooser(shareIntent, "Save or Share $fileName"))
+                        } catch (_: Exception) {
+                            Toast.makeText(this@MainActivity, "Downloaded $fileName to Downloads.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("MainActivity", "Download failed: ${e.message}")
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "Download failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.start()
     }
 }
 
