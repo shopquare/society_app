@@ -1,7 +1,7 @@
 # SecureGate — Residential Society & Gate Security Management System
 
 [![Build & Deploy](https://github.com/shopquare/society_app/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/shopquare/society_app/actions/workflows/ci-cd.yml)
-[![Tests Passing](https://img.shields.io/badge/Tests-367%2F367%20Passing-success)](tests/run_tests.php)
+[![Tests Passing](https://img.shields.io/badge/Tests-322%2F322%20Passing-success)](tests/run_tests.php)
 [![Version](https://img.shields.io/badge/Release-v2.0.0-blue)](apk/SecureGate.apk)
 [![Android APK](https://img.shields.io/badge/Android-APK%20Ready-emerald)](download.php)
 [![Timezone](https://img.shields.io/badge/Timezone-IST%20(UTC%2B05:30)-orange)](config/db.php)
@@ -17,10 +17,11 @@ Designed for Indian residential housing societies, it digitizes gate security, r
 
 Residents can receive continuous loud incoming gate calls that wake their phone screen over the lock screen and allow instant 1-tap approvals:
 
-* **Direct Download**: [Download SecureGate APK (v2.0.0)](https://society.infy.click/download/apk)
+* **Direct Download**: [Download SecureGate APK (v2.0.0)](https://society.nexaquare.com/download/apk)
+* **Privacy Policy**: [https://society.nexaquare.com/privacy](https://society.nexaquare.com/privacy)
 * **Version**: `v2.0.0` (Build 20)
-* **Architecture**: Kotlin, Jetpack Compose, OkHttp, Coil image loader, Foreground WakeLock Service, AlarmStream Audio.
-* **Compatibility**: Android 7.0 (API 24) to Android 15 (API 36).
+* **Architecture**: Kotlin, Jetpack Compose, OkHttp, Coil image loader, Foreground WakeLock Service, AlarmStream Audio, WebView `DownloadListener` + `FileProvider` PDF opener, and UPI intent deep-links (`upi://`, `tez://`, `phonepe://`, `paytmmp://`, `bhim://`, `intent://`).
+* **Compatibility**: Android 7.0 (API 24) to Android 15 (API 36), with automated signed `.aab` + `.apk` builds via GitHub Actions.
 
 ---
 
@@ -32,7 +33,9 @@ Residents can receive continuous loud incoming gate calls that wake their phone 
 * **10MB Photo Upload & 10-Digit Mobile Validation**: Server-side binary MIME validation supporting up to 10MB JPEG/PNG/WebP and Indian phone normalization (`^[6-9]\d{9}$`).
 * **Emergency SOS Response Hub**: Prominent audio siren banner with 1-tap resident calling, Google Maps navigation, and multi-stage status workflow (`Active`, `Acknowledged`, `Responding`, `Resolved`, `Cancelled`).
 * **Real-Time Resident Decision Popups**: Live audio chime feedback on the terminal (ascending chime on approval, buzzer on denial) without page reloads.
-* **Overstay Alerts**: Automatically flags service personnel and delivery agents remaining in the complex for >45 minutes.
+* **Overstay Alerts & Overnight Visitor Retention**: Automatically flags service personnel and delivery agents remaining in the complex for >45 minutes, and retains unexited (`Entered` / `Pending`) visitors from previous days in the Guard Visitor Log (`api/guard_get_visitors.php`) so guards can always mark exits.
+* **Single-Use Visitor QR Pass Auto-Entry**: Scanning a resident-issued 6-digit QR pass (`handleScannedQrPayload`) automatically logs the visitor as `Entered` (without marking exit), immediately transitions the pass to `Expired`, and removes it from the resident's active passes list.
+* **Self-Service Profile & Top-Bar Refresh**: Dedicated `/guard/profile` page for profile/password updates and a top-bar Refresh button.
 
 ### 2. Resident Experience (`/resident/dashboard`)
 * **Third-Party Brand Deals & Offers Hub (MyGate-Style)**: Dedicated Offers & Deals modal with category filtering (Food, Grocery, Shopping, Healthcare, Services), featuring brand promotions (Zomato, Swiggy, Blinkit, Zepto, Amazon, local merchants) with 1-tap ordering and direct advertiser calling.
@@ -43,7 +46,8 @@ Residents can receive continuous loud incoming gate calls that wake their phone 
 * **Domestic Help & Staff Directory**: Verified Maid, Driver, Cook, Cleaner directory with 1-tap mapping and gate status.
 * **Family Members Roster & Society Handbook**: Add co-residents with emergency contact flags and read society rules.
 * **Society Marketplace (Buy & Sell)**: Intra-society classifieds with multi-photo uploads (up to 5), condition badges, and direct WhatsApp seller chat.
-* **Responsive Navigation**: Collapsible desktop sidebar and mobile off-canvas drawer with smooth quick-jump transitions.
+* **Responsive Navigation, Self-Service Profile & Refresh**: Collapsible desktop sidebar, mobile off-canvas drawer, top-bar Refresh button, and dedicated `/resident/profile` page (`api/user_profile.php`) for updating contact details and password.
+* **Razorpay Online Dues, Gateway-Only Advance & PDF Receipts (`/resident/financials`)**: Automatic resident prefill (`name`, `email`, `contact`, `unit_number`), locked predefined invoice amounts, Gateway-only advance payments, atomic `verify_payment` / `record_failure` logging (`sms_payments` + `sms_audit_logs`), and instant PDF receipts (`receipt_pdf`) that download and open in external Android PDF apps.
 
 ### 3. Committee & Super Admin Portal (`/admin/dashboard`)
 * **Company Advertisement Management (`/admin/advertisements`)**: Complete multi-tenant advertising portal to create, schedule, edit, pause, and preview brand campaigns with logo & banner uploads, target audience filtering, placement selection, and live mobile preview.
@@ -54,7 +58,8 @@ Residents can receive continuous loud incoming gate calls that wake their phone 
 * **Automated Billing & Collections (`/admin/financials`)**: Single and bulk ("All Active Flats") invoice generation with CSV ledger export.
 * **Helpdesk Kanban (`/admin/complaints`)**: Drag-and-drop 3-column ticket tracker (Open, In Progress, Resolved).
 * **Security Staff Provisioning (`/admin/guards`)**: Generate and manage guard accounts with encrypted credentials.
-* **Society Configuration (`/admin/settings`)**: Manage complex details, Google AdSense slots, and regenerate society invite codes.
+* **Self-Service Admin / Developer Profile (`/admin/profile`) & Top-Bar Refresh**: Update profile/password via `api/user_profile.php` and refresh any portal view from the top navbar.
+* **Multi-Bucket SMTP & Production Onboarding**: Separate SMTP routing buckets (`ONBOARDING`, `BILLING`, `SECURITY`, `SUPPORT`, `NOTICES`), tenant KYC registration (`Lease`, `PAN`, `Aadhaar`) with Block/Unit dropdowns, and clean production seeding via `config/production_blank_with_developer.sql`.
 
 ---
 

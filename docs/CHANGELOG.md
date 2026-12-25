@@ -2,6 +2,26 @@
 
 All notable changes to the SecureGate (formerly SocietyHub) application are documented in this file.
 
+## [v2.0.0] — 2026-12-25
+### Added & Updated
+- **Razorpay Payments, Prefill & Atomic Failure Logging**:
+  - `api/razorpay_checkout.php` & `modules/resident/financials.php`: Enabled Razorpay-only online payments (disabled when Society Admin has not configured Razorpay keys), automatic resident prefill (`name`, `email`, `contact`, `society_name`, `unit_number`), locked predefined invoice amounts, Gateway-only **Pay Advance**, and atomic `verify_payment` / `record_failure` recording (`sms_payments` + `sms_audit_logs`).
+  - `includes/migrations/v2_migrations.php`, `includes/db_migrator.php` (`2026_12_25_v2_r5`), `config/production_blank_with_developer.sql`: Added `'Failed'` status to `sms_payments.status` ENUM.
+- **PDF Receipts & Android WebView Downloads / UPI Intents**:
+  - `android/app/src/main/kotlin/com/nexaquare/societyhub/MainActivity.kt` & `AndroidManifest.xml`: Added `WebView.setDownloadListener` (`handleWebViewDownload`) with session cookie forwarding, `MediaStore.Downloads` export, and `FileProvider` external app opening for PDF receipts, plus UPI deep-link intent handling (`upi://`, `tez://`, `phonepe://`, `paytmmp://`, `bhim://`, `credpay://`, `intent://`) and `<queries>`.
+  - `api/resident_payments.php`: Hardened `receipt_pdf` query with `LEFT JOIN sms_user_profiles` fallback.
+- **Visitor QR Single-Use Auto-Entry & Overnight Visitor Retention**:
+  - `modules/guard/dashboard.php` & `api/guard_log_visitor.php`: Scanning a visitor QR pass automatically logs the visitor as `Entered` (without marking exit), marks the pass `Expired` in `sms_visitor_passes`, and removes used/expired passes from `modules/resident/dashboard.php`.
+  - `api/guard_get_visitors.php`: Retains unexited (`Entered` / `Pending`) visitors from previous days alongside today's logs so guards can always mark exits.
+- **Self-Service Profile & Password Management + Top-Bar Refresh**:
+  - `api/user_profile.php`, `modules/resident/profile.php`, `modules/admin/profile.php`, `modules/guard/profile.php`, `api/guard_profile.php`, `routes.php`: Added self-service profile & password pages for Residents (`/resident/profile`), Admins/Developers (`/admin/profile`), and Guards (`/guard/profile`).
+  - Added top-navbar **Refresh** button across Resident (`dashboard.php`, `navbar.php`), Admin/Developer (`admin/navbar.php`), and Guard (`guard/dashboard.php`, `guard/profile.php`) portals, plus `My Profile & Password` in the Resident mobile left sidebar drawer.
+- **Onboarding, Multi-Bucket SMTP, Privacy Policy & Play Store CI/CD**:
+  - Added tenant KYC document uploads (`Lease`, `PAN`, `Aadhaar`), Block/Unit dropdowns on `/register`, multi-bucket SMTP routing (`ONBOARDING`, `BILLING`, `SECURITY`, `SUPPORT`, `NOTICES`), `/privacy` policy page, `config/production_blank_with_developer.sql`, and signed `.aab` + `.apk` GitHub Actions release builds.
+  - `tests/run_tests.php`: Verified `322 passed, 0 failed`.
+
+---
+
 ## [v1.3.0] — 2026-11-26
 ### Added
 - **Admin-Managed Third-Party Company Advertisements (MyGate-Style)**:

@@ -1,10 +1,10 @@
 # SecureGate v2 Testing & Verification Guide
 
 ## Running the Automated Test Suite
-Execute the full modular test harness on Windows XAMPP against your isolated `securegate_v2` database:
+Execute the full modular test harness (`322 passed, 0 failed`):
 
 ```powershell
-C:\xampp\php\php.exe tests/run_tests.php
+php tests/run_tests.php
 ```
 
 ### Modular Coverage (`tests/phases/`)
@@ -20,9 +20,10 @@ C:\xampp\php\php.exe tests/run_tests.php
 - `phase8_tests.php`: Private vault `.htaccess` denial, HMAC & `realpath` containment in `api/stream_document.php`, auto-issued NOC PDFs.
 - `phase9_tests.php`: Multi-society 5 SaaS plans, non-destructive expired read-only enforcement, platform super admin boundary.
 - `phase10_security_perf_tests.php`: Repository-wide static security audit, CSRF & SQL injection checks, index verification & documentation completeness.
+- `Phase 11 (in tests/run_tests.php)`: Multi-society, hierarchy, security, RBAC, and concurrency remediation assertions (322 total assertions).
 
 ## PHP Static Linting
-Before any commit on `v_two`, verify zero syntax errors across modified files:
+Before any commit on `main` / `dev`, verify zero syntax errors across modified files:
 ```powershell
-Get-ChildItem -Recurse -Filter *.php | ForEach-Object { C:\xampp\php\php.exe -l $_.FullName }
+Get-ChildItem -Recurse -Filter *.php | ForEach-Object { php -l $_.FullName }
 ```

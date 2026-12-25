@@ -3,7 +3,7 @@
 Welcome to the technical documentation for **SecureGate** (formerly SocietyHub), an enterprise multi-tenant residential housing society and security terminal platform built with PHP 8.2+, MySQL, Tailwind CSS, Web Push PWA APIs, and a native **Android App** (Kotlin + Jetpack Compose).
 
 > [!NOTE]
-> **Production Status (v1.1.0)**: The platform is fully hardened, rebranded as **SecureGate**, and deployed live at `https://society.infy.click`. All 40 security and invariant tests are passing (`tests/run_tests.php`).
+> **Production Status (v2.0.0)**: The platform is fully hardened, branded as **SecureGate**, and deployed live at `https://society.nexaquare.com`. All 322 automated tests are passing (`php tests/run_tests.php`).
 
 ---
 
@@ -24,13 +24,13 @@ Welcome to the technical documentation for **SecureGate** (formerly SocietyHub),
 * [**`DEPENDENCIES.md`**](./DEPENDENCIES.md) — PHP Composer dependencies, Android Gradle libraries, CDN assets, and browser APIs.
 
 ### 3. Operations, CI/CD & Guides
-* [**`CI_CD_GUIDE.md`**](./CI_CD_GUIDE.md) — GitHub Actions CI/CD pipeline to InfinityFree production FTP (`society.infy.click`).
+* [**`CI_CD_GUIDE.md`**](./CI_CD_GUIDE.md) — GitHub Actions CI/CD pipeline for `society.nexaquare.com` and Android `.apk` / `.aab` release builds.
 * [**`INSTALLATION_GUIDE.md`**](./INSTALLATION_GUIDE.md) — Local development setup with XAMPP, Apache, MySQL, and Android Studio.
 * [**`CONFIGURATION_GUIDE.md`**](./CONFIGURATION_GUIDE.md) — Environment variables (`.env`), database settings, VAPID Web Push, and Android build config.
 * [**`DEPLOYMENT_GUIDE.md`**](./DEPLOYMENT_GUIDE.md) — Production hosting checklist and FTP deployment procedures.
-* [**`TESTING_GUIDE.md`**](./TESTING_GUIDE.md) — Automated testing guide for the 40-assertion test suite in `tests/run_tests.php`.
+* [**`TESTING.md`**](./TESTING.md) & [**`TESTING_GUIDE.md`**](./TESTING_GUIDE.md) — Automated testing guide for the 322-assertion test suite in `tests/run_tests.php`.
 * [**`GIT_GUIDE.md`**](./GIT_GUIDE.md) — Git workflow, branch hygiene, and `.gitignore` standards.
-* [**`CHANGELOG.md`**](./CHANGELOG.md) — Chronological release history from v1.0.0 through v1.1.0.
+* [**`CHANGELOG.md`**](./CHANGELOG.md) — Chronological release history from v1.0.0 through v2.0.0.
 
 ### 4. Audits & Quality Reports
 * [**`SECURITY_AUDIT.md`**](./SECURITY_AUDIT.md) — Security posture, implemented defenses, rate limiting, and HMAC tokens.
