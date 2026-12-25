@@ -3424,35 +3424,127 @@ try {
                    `Thank you!`;
         }
 
-        async function buildQrPngFile(pinCode) {
+        async function buildQrPngFile(pinCode, visitorName = '', expiryStr = '') {
             if (typeof QRCode !== 'function') return null;
             let host = document.getElementById('qr-export-scratch');
             if (!host) {
                 host = document.createElement('div');
                 host.id = 'qr-export-scratch';
-                host.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:320px;height:320px;background:#fff;';
+                host.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:360px;height:360px;background:#fff;';
                 document.body.appendChild(host);
             }
             host.innerHTML = '';
             new QRCode(host, {
                 text: `SGPASS:${pinCode}`,
-                width: 320,
-                height: 320,
+                width: 360,
+                height: 360,
                 colorDark: '#0f172a',
                 colorLight: '#ffffff',
                 correctLevel: QRCode.CorrectLevel.M
             });
-            const canvas = host.querySelector('canvas');
-            const img = host.querySelector('img');
-            let dataUrl = '';
-            let blob = null;
-            if (canvas) {
-                dataUrl = canvas.toDataURL('image/png');
-                blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-            } else if (img && img.src) {
-                dataUrl = img.src;
-                try { blob = await (await fetch(dataUrl)).blob(); } catch (_) {}
+
+            const srcCanvas = host.querySelector('canvas');
+            const srcImg = host.querySelector('img');
+            let qrDrawable = srcCanvas;
+            if (!qrDrawable && srcImg && srcImg.src) {
+                await new Promise(res => {
+                    if (srcImg.complete) return res();
+                    srcImg.onload = res;
+                    srcImg.onerror = res;
+                });
+                qrDrawable = srcImg;
             }
+            if (!qrDrawable) return null;
+
+            // Compose branded Gate Pass Card (680 x 900) with generous whitespace
+            const W = 680, H = 900;
+            const card = document.createElement('canvas');
+            card.width = W;
+            card.height = H;
+            const ctx = card.getContext('2d');
+
+            // Outer soft background + whitespace margin
+            ctx.fillStyle = '#f1f5f9';
+            ctx.fillRect(0, 0, W, H);
+
+            // Inner white rounded card
+            const pad = 36;
+            const cw = W - pad * 2;
+            const ch = H - pad * 2;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(pad, pad, cw, ch, 28);
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.stroke();
+
+            // Top navy header band
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(pad, pad, cw, 136, [28, 28, 0, 0]);
+            ctx.clip();
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(pad, pad, cw, 136);
+            ctx.restore();
+
+            // Brand + Society Name in header
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#93c5fd';
+            ctx.font = 'bold 18px Inter, Arial, sans-serif';
+            ctx.fillText('SECUREGATE  •  NEXAQUARE', W / 2, pad + 44);
+
+            const socTitle = (typeof societyNameFallback === 'string' && societyNameFallback) ? societyNameFallback : 'Residential Society';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 30px Georgia, serif';
+            ctx.fillText(socTitle.slice(0, 32), W / 2, pad + 88);
+
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '500 16px Inter, Arial, sans-serif';
+            ctx.fillText('VISITOR GATE PASS', W / 2, pad + 116);
+
+            // QR white container with generous quiet-zone whitespace
+            const qrBoxSize = 400;
+            const qrBoxX = (W - qrBoxSize) / 2;
+            const qrBoxY = pad + 172;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 20);
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.stroke();
+
+            const qrMargin = 28;
+            ctx.drawImage(qrDrawable, qrBoxX + qrMargin, qrBoxY + qrMargin, qrBoxSize - qrMargin * 2, qrBoxSize - qrMargin * 2);
+
+            // PIN badge
+            ctx.fillStyle = '#64748b';
+            ctx.font = 'bold 16px Inter, Arial, sans-serif';
+            ctx.fillText('ENTRY PIN', W / 2, qrBoxY + qrBoxSize + 42);
+
+            ctx.fillStyle = '#1e3a8a';
+            ctx.font = 'bold 46px monospace';
+            ctx.fillText(String(pinCode).split('').join(' '), W / 2, qrBoxY + qrBoxSize + 92);
+
+            // Visitor & Validity
+            const vLabel = visitorName ? `Guest: ${visitorName}` : 'Authorized Guest Pass';
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 20px Inter, Arial, sans-serif';
+            ctx.fillText(vLabel.slice(0, 38), W / 2, qrBoxY + qrBoxSize + 136);
+
+            const expLabel = expiryStr ? `Valid until ${expiryStr}` : 'Valid for 48 hours from issue';
+            ctx.fillStyle = '#047857';
+            ctx.font = '600 16px Inter, Arial, sans-serif';
+            ctx.fillText(expLabel.slice(0, 46), W / 2, qrBoxY + qrBoxSize + 166);
+
+            // Footer
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '500 14px Inter, Arial, sans-serif';
+            ctx.fillText('Show this QR code at the security gate  •  Powered by Nexaquare', W / 2, pad + ch - 26);
+
+            const dataUrl = card.toDataURL('image/png');
+            const blob = await new Promise(resolve => card.toBlob(resolve, 'image/png'));
             if (!dataUrl) return null;
             const file = blob ? new File([blob], `SecureGate-Pass-${pinCode}.png`, { type: 'image/png' }) : null;
             return { blob, file, dataUrl };
@@ -3460,7 +3552,7 @@ try {
 
         async function sharePassRowWhatsApp(visitorName, pinCode, expiryStr) {
             const text = buildPassInviteMessage(visitorName, pinCode, expiryStr);
-            const qrAsset = await buildQrPngFile(pinCode);
+            const qrAsset = await buildQrPngFile(pinCode, visitorName, expiryStr);
             if (qrAsset && qrAsset.dataUrl && window.SocietyHubNative && typeof window.SocietyHubNative.shareImageWithText === 'function') {
                 window.SocietyHubNative.shareImageWithText(qrAsset.dataUrl, text, 'Share Guest Pass QR');
                 return;
@@ -3531,18 +3623,15 @@ try {
             box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
-        function downloadGeneratedPassQr() {
+        async function downloadGeneratedPassQr() {
             if (!lastGeneratedPass) return;
-            const container = document.getElementById('generated-qr-box');
-            const canvas = container ? container.querySelector('canvas') : null;
-            const img = container ? container.querySelector('img') : null;
-            const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
-            if (!dataUrl) {
+            const qrAsset = await buildQrPngFile(lastGeneratedPass.pin_code, lastGeneratedPass.visitor_name, lastGeneratedPass.formatted_expiry);
+            if (!qrAsset || !qrAsset.dataUrl) {
                 showToast('QR image not ready yet.', 'error');
                 return;
             }
             const a = document.createElement('a');
-            a.href = dataUrl;
+            a.href = qrAsset.dataUrl;
             a.download = `SecureGate-Pass-${lastGeneratedPass.pin_code}.png`;
             a.click();
         }
@@ -3550,23 +3639,20 @@ try {
         async function shareGeneratedPassNative() {
             if (!lastGeneratedPass) return;
             const text = buildPassInviteMessage(lastGeneratedPass.visitor_name, lastGeneratedPass.pin_code, lastGeneratedPass.formatted_expiry);
+            const qrAsset = await buildQrPngFile(lastGeneratedPass.pin_code, lastGeneratedPass.visitor_name, lastGeneratedPass.formatted_expiry);
+            if (qrAsset && qrAsset.dataUrl && window.SocietyHubNative && typeof window.SocietyHubNative.shareImageWithText === 'function') {
+                window.SocietyHubNative.shareImageWithText(qrAsset.dataUrl, text, 'Share Guest Pass');
+                return;
+            }
             if (window.SocietyHubNative && typeof window.SocietyHubNative.shareText === 'function') {
                 window.SocietyHubNative.shareText(text, 'Share Guest Pass');
                 return;
             }
             if (navigator.share) {
                 try {
-                    const container = document.getElementById('generated-qr-box');
-                    const canvas = container ? container.querySelector('canvas') : null;
-                    if (canvas && navigator.canShare) {
-                        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-                        if (blob) {
-                            const file = new File([blob], `SecureGate-Pass-${lastGeneratedPass.pin_code}.png`, { type: 'image/png' });
-                            if (navigator.canShare({ files: [file] })) {
-                                await navigator.share({ title: 'SecureGate Guest Pass', text, files: [file] });
-                                return;
-                            }
-                        }
+                    if (qrAsset && qrAsset.file && navigator.canShare && navigator.canShare({ files: [qrAsset.file] })) {
+                        await navigator.share({ title: 'SecureGate Guest Pass', text, files: [qrAsset.file] });
+                        return;
                     }
                     await navigator.share({ title: 'Guest Pass PIN', text });
                 } catch (e) {}
