@@ -114,6 +114,16 @@ switch ($path) {
         require __DIR__ . '/modules/resident/profile.php';
         break;
 
+    case '/resident/offers':
+        requireRole([1, 2, 3]);
+        require __DIR__ . '/modules/resident/offers.php';
+        break;
+
+    case '/resident/marketplace':
+        requireRole([1, 2, 3]);
+        require __DIR__ . '/modules/resident/marketplace.php';
+        break;
+
     // --- ADMIN ROUTES (Roles 1 & 2) ---
     case '/admin/dashboard':
         requireAdmin();

@@ -17,6 +17,8 @@ $resNavItems = [
     ['id' => 'directory', 'href' => '/resident/directory', 'label' => 'Directory'],
     ['id' => 'services', 'href' => '/resident/services', 'label' => 'Services'],
     ['id' => 'documents', 'href' => '/resident/documents', 'label' => 'Office & NOC'],
+    ['id' => 'offers', 'href' => '/resident/offers', 'label' => 'Offers'],
+    ['id' => 'marketplace', 'href' => '/resident/marketplace', 'label' => 'Marketplace'],
     ['id' => 'profile', 'href' => '/resident/profile', 'label' => 'Profile'],
 ];
 ?>

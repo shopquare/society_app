@@ -324,14 +324,14 @@ try {
                             <span class="text-base">📄</span>
                             <span class="sidebar-text">Digital Office &amp; NOC</span>
                         </a>
-                        <button type="button" onclick="openOffersModal()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-amber-300 hover:text-white transition text-left cursor-pointer font-bold">
+                        <a href="<?php echo $base; ?>/resident/offers" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-amber-300 hover:text-white transition text-left font-bold">
                             <span class="text-base">🏷️</span>
-                            <span class="sidebar-text">Offers & Deals</span>
-                        </button>
-                        <button type="button" onclick="openMarketplaceModal()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left cursor-pointer">
+                            <span class="sidebar-text">Offers &amp; Deals</span>
+                        </a>
+                        <a href="<?php echo $base; ?>/resident/marketplace" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left">
                             <span class="text-base">🛍️</span>
-                            <span class="sidebar-text">Buy & Sell Marketplace</span>
-                        </button>
+                            <span class="sidebar-text">Buy &amp; Sell Marketplace</span>
+                        </a>
                         <button type="button" onclick="scrollToNotices()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left cursor-pointer">
                             <span class="text-base">📢</span>
                             <span class="sidebar-text">Notice Board</span>
@@ -453,12 +453,12 @@ try {
                         <a href="<?php echo $base; ?>/resident/documents" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left">
                             <span class="text-base">📄</span><span>Digital Office &amp; NOC</span>
                         </a>
-                        <button type="button" onclick="toggleMobileSidebar(); openOffersModal();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-amber-300 hover:text-white text-left cursor-pointer font-bold">
-                            <span class="text-base">🏷️</span><span>Offers & Deals</span>
-                        </button>
-                        <button type="button" onclick="toggleMobileSidebar(); openMarketplaceModal();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left cursor-pointer">
-                            <span class="text-base">🛍️</span><span>Marketplace (Buy & Sell)</span>
-                        </button>
+                        <a href="<?php echo $base; ?>/resident/offers" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-amber-300 hover:text-white text-left font-bold">
+                            <span class="text-base">🏷️</span><span>Offers &amp; Deals</span>
+                        </a>
+                        <a href="<?php echo $base; ?>/resident/marketplace" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left">
+                            <span class="text-base">🛍️</span><span>Marketplace (Buy &amp; Sell)</span>
+                        </a>
                         <button type="button" onclick="toggleMobileSidebar(); scrollToNotices();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left cursor-pointer">
                             <span class="text-base">📢</span><span>Notice Board</span>
                         </button>
@@ -511,9 +511,9 @@ try {
                         <span class="font-bold text-xs uppercase tracking-wider text-slate-800 font-serif">Featured Brands & Offers</span>
                         <span class="bg-amber-100 text-amber-800 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider border border-amber-200">Sponsored</span>
                     </div>
-                    <button type="button" onclick="openOffersModal()" class="text-xs font-bold text-brand-900 hover:text-brand-800 hover:underline flex items-center gap-1 cursor-pointer">
+                    <a href="<?php echo $base; ?>/resident/offers" class="text-xs font-bold text-brand-900 hover:text-brand-800 hover:underline flex items-center gap-1">
                         Explore All Offers →
-                    </button>
+                    </a>
                 </div>
                 <div id="company-carousel-track" class="flex items-center gap-3 overflow-x-auto pb-1 scrollbar-none">
                     <!-- Loaded dynamically -->
@@ -599,10 +599,10 @@ try {
                     <span class="text-xl mb-1">🚗</span>
                     <span class="text-[11px] font-bold text-center leading-tight">My Vehicles (<span id="quick-vehicles-count"><?php echo count($registeredVehicles); ?></span>)</span>
                 </button>
-                <button type="button" onclick="openOffersModal()" class="flex flex-col items-center justify-center p-3 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-lg border border-amber-200 transition-colors group cursor-pointer">
+                <a href="<?php echo $base; ?>/resident/offers" class="flex flex-col items-center justify-center p-3 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-lg border border-amber-200 transition-colors group">
                     <span class="text-xl mb-1">🏷️</span>
-                    <span class="text-[11px] font-bold text-center leading-tight">Offers & Deals</span>
-                </button>
+                    <span class="text-[11px] font-bold text-center leading-tight">Offers &amp; Deals</span>
+                </a>
                 <button type="button" onclick="openParcelsModal()" class="relative flex flex-col items-center justify-center p-3 bg-teal-50 hover:bg-teal-100 text-teal-900 rounded-lg border border-teal-200 transition-colors group cursor-pointer">
                     <?php if (!empty($waitingParcels)): ?>
                         <span class="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full animate-pulse"><?php echo count($waitingParcels); ?></span>
@@ -2034,9 +2034,7 @@ try {
         }
 
         function openOffersModal() {
-            const m = document.getElementById('offers-deals-modal');
-            if (m) m.classList.remove('hidden');
-            renderOffersGrid(allResidentOffers);
+            window.location.href = appPath('/resident/offers');
         }
 
         function closeOffersModal() {
@@ -2482,9 +2480,7 @@ try {
         let currentMktCategory = 'All';
 
         function openMarketplaceModal() {
-            const m = document.getElementById('marketplace-modal');
-            if (m) m.classList.remove('hidden');
-            loadMarketplaceListings();
+            window.location.href = appPath('/resident/marketplace');
         }
         function closeMarketplaceModal() {
             const m = document.getElementById('marketplace-modal');
