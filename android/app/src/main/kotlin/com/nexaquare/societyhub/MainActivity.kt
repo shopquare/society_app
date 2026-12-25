@@ -338,10 +338,24 @@ class MainActivity : ComponentActivity() {
                 val host = uri.host?.lowercase().orEmpty()
 
                 if (scheme == "tel" || scheme == "mailto" || scheme == "sms" || scheme == "whatsapp" ||
+                    scheme == "upi" || scheme == "tez" || scheme == "phonepe" || scheme == "paytmmp" ||
+                    scheme == "bhim" || scheme == "credpay" ||
                     host == "api.whatsapp.com" || host == "wa.me" || host.endsWith(".whatsapp.com")
                 ) {
                     try {
                         val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(intent)
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "Required app is not installed on this device.", Toast.LENGTH_SHORT).show()
+                    }
+                    return true
+                }
+
+                if (scheme == "intent") {
+                    try {
+                        val intent = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         startActivity(intent)
