@@ -3180,8 +3180,9 @@ try {
                     const author = escapeHtml(p.author_name || 'Resident');
                     const unit = p.unit_number ? ` • Flat ${escapeHtml(p.unit_number)}` : '';
                     const dt = typeof formatDisplayDate === 'function' ? formatDisplayDate(p.created_at) : (p.created_at || '');
-                    const imgHtml = p.image_url
-                        ? `<img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.title)}" class="w-full h-28 object-cover rounded-lg border border-slate-200 mb-2">`
+                    const imgs = Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []);
+                    const imgHtml = imgs.length
+                        ? `<div class="relative mb-2"><img src="${escapeHtml(imgs[0])}" alt="${escapeHtml(p.title)}" class="w-full h-28 object-cover rounded-lg border border-slate-200">${imgs.length > 1 ? `<span class="absolute bottom-1.5 right-1.5 bg-slate-900/80 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">+${imgs.length - 1} more</span>` : ''}</div>`
                         : '';
                     return `
                         <a href="${appPath('/resident/community?tab=discussions')}" class="block p-4 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-brand-300 hover:shadow-xs transition flex flex-col justify-between gap-2.5">

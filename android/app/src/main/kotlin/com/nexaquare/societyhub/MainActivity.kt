@@ -112,7 +112,10 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
             val data = result.data
             var results: Array<Uri>? = null
 
-            if (data?.data != null) {
+            val clip = data?.clipData
+            if (clip != null && clip.itemCount > 0) {
+                results = Array(clip.itemCount) { i -> clip.getItemAt(i).uri }
+            } else if (data?.data != null) {
                 results = arrayOf(data.data!!)
             } else if (cameraPhotoUri != null) {
                 results = arrayOf(cameraPhotoUri!!)
@@ -500,14 +503,18 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                     }
                 }
 
+                val allowMultiple = fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE
                 val contentIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "image/*"
+                    if (allowMultiple) {
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    }
                 }
 
                 val chooserIntent = Intent(Intent.ACTION_CHOOSER).apply {
                     putExtra(Intent.EXTRA_INTENT, contentIntent)
-                    putExtra(Intent.EXTRA_TITLE, "Visitor Photo")
+                    putExtra(Intent.EXTRA_TITLE, if (allowMultiple) "Select Photos" else "Select Photo")
                     if (cameraUri != null) {
                         putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(takePictureIntent))
                     }

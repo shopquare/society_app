@@ -112,7 +112,7 @@ function ensureDatabaseMigrated(PDO $conn): bool {
         return true;
     }
 
-    $schemaVersion = '2026_12_26_v2_r8';
+    $schemaVersion = '2026_12_26_v2_r9';
     try {
         if (!shouldSeedDemoData()) {
             $vStmt = $conn->prepare("SELECT version_key FROM sms_schema_versions WHERE version_key = :v LIMIT 1");
@@ -512,11 +512,13 @@ function ensureSchemaUpgrades(PDO $conn): void {
         if (!$chkPlanTier) {
             execSqlStatementsWithFkFallback($conn, "ALTER TABLE sms_advertisements ADD COLUMN target_plan_tier ENUM('all', 'free', 'paid') NOT NULL DEFAULT 'all' AFTER target_audience");
         }
-        // Discussion post image support
+        // Discussion post multi-image support
         try {
             $chkDiscImg = $conn->query("SHOW COLUMNS FROM sms_discussions LIKE 'image_path'")->fetch();
             if (!$chkDiscImg) {
-                execSqlStatementsWithFkFallback($conn, "ALTER TABLE sms_discussions ADD COLUMN image_path VARCHAR(255) NULL AFTER content");
+                execSqlStatementsWithFkFallback($conn, "ALTER TABLE sms_discussions ADD COLUMN image_path TEXT NULL AFTER content");
+            } elseif (stripos((string)($chkDiscImg['Type'] ?? ''), 'varchar') !== false) {
+                execSqlStatementsWithFkFallback($conn, "ALTER TABLE sms_discussions MODIFY COLUMN image_path TEXT NULL");
             }
         } catch (Throwable $discEx) {
             error_log('sms_discussions image_path migration notice: ' . $discEx->getMessage());

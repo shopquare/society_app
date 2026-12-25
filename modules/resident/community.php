@@ -111,9 +111,9 @@ $initTab = htmlspecialchars((string)($_GET['tab'] ?? 'discussions'), ENT_QUOTES,
             <input type="text" id="dc_title" required placeholder="Topic Headline *" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
             <textarea id="dc_body" required rows="4" placeholder="Share respectfully with neighbors..." class="w-full px-3 py-2 border border-slate-300 rounded-lg"></textarea>
             <div>
-                <label for="dc_image" class="block text-[11px] font-bold text-slate-600 mb-1">Attach Photo (Optional, PNG/JPG/WebP, max 5MB)</label>
-                <input type="file" id="dc_image" accept="image/jpeg,image/png,image/webp" onchange="previewDiscussionImage(this)" class="w-full text-xs text-slate-600">
-                <img id="dc_image_preview" src="" alt="Preview" class="hidden mt-2 max-h-36 rounded-lg border border-slate-200 object-cover">
+                <label for="dc_image" class="block text-[11px] font-bold text-slate-600 mb-1">Attach Photos (Optional, up to 5 • PNG/JPG/WebP)</label>
+                <input type="file" id="dc_image" accept="image/jpeg,image/png,image/webp" multiple onchange="previewDiscussionImage(this)" class="w-full text-xs text-slate-600">
+                <div id="dc_image_preview_wrap" class="hidden mt-2 grid grid-cols-3 gap-2"></div>
             </div>
             <button type="submit" class="w-full py-2.5 bg-brand-900 text-white font-bold rounded-lg cursor-pointer">Post Topic</button>
         </form>
@@ -309,7 +309,14 @@ async function loadDiscussions() {
             </div>
             <h3 class="text-sm font-bold text-slate-900">${Number(p.is_pinned)?'📌 ':''}${escapeHtml(p.title)}</h3>
             <p class="text-slate-600">${escapeHtml(p.content)}</p>
-            ${p.image_url ? `<a href="${escapeHtml(p.image_url)}" target="_blank" rel="noopener noreferrer" class="block mt-2"><img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.title)}" class="max-h-64 rounded-xl border border-slate-200 object-cover"></a>` : ''}
+            ${(() => {
+                const imgs = Array.isArray(p.image_urls) && p.image_urls.length ? p.image_urls : (p.image_url ? [p.image_url] : []);
+                if (!imgs.length) return '';
+                if (imgs.length === 1) {
+                    return `<a href="${escapeHtml(imgs[0])}" target="_blank" rel="noopener noreferrer" class="block mt-2"><img src="${escapeHtml(imgs[0])}" alt="${escapeHtml(p.title)}" class="max-h-64 rounded-xl border border-slate-200 object-cover"></a>`;
+                }
+                return `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">${imgs.map(u => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-xl border border-slate-200"><img src="${escapeHtml(u)}" alt="${escapeHtml(p.title)}" class="w-full h-36 object-cover hover:scale-105 transition"></a>`).join('')}</div>`;
+            })()}
             <div class="flex items-center gap-3 pt-2 border-t border-slate-100">
                 <button onclick="likePost(${Number(p.id)})" class="font-bold ${Number(p.liked_by_me)?'text-rose-600':'text-slate-600'} cursor-pointer">❤️ ${Number(p.likes_count)}</button>
                 <button onclick="toggleComments(${Number(p.id)})" class="font-bold text-brand-900 cursor-pointer">💬 Comments (${Number(p.comments_count)})</button>
@@ -347,32 +354,42 @@ function compressImageToBase64(file, maxDim = 1280, quality = 0.82) {
     });
 }
 function previewDiscussionImage(input) {
-    const prev = document.getElementById('dc_image_preview');
-    if (!prev) return;
-    if (input.files && input.files[0]) {
+    const wrap = document.getElementById('dc_image_preview_wrap');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    const files = Array.from(input.files || []).slice(0, 5);
+    if (!files.length) {
+        wrap.classList.add('hidden');
+        return;
+    }
+    if ((input.files || []).length > 5) {
+        showToast('Maximum 5 images allowed per post. Showing first 5.', 'warning');
+    }
+    wrap.classList.remove('hidden');
+    files.forEach(file => {
         const reader = new FileReader();
         reader.onload = e => {
-            prev.src = e.target.result;
-            prev.classList.remove('hidden');
+            const img = document.createElement('img');
+            img.src = e.target.result;
+            img.alt = 'Preview';
+            img.className = 'w-full h-20 rounded-lg border border-slate-200 object-cover';
+            wrap.appendChild(img);
         };
-        reader.readAsDataURL(input.files[0]);
-    } else {
-        prev.src = '';
-        prev.classList.add('hidden');
-    }
+        reader.readAsDataURL(file);
+    });
 }
 async function createDiscussion() {
-    const imgFile = document.getElementById('dc_image')?.files?.[0];
-    const imgBase64 = imgFile ? await compressImageToBase64(imgFile) : '';
-    const res = await fetch(appPath('/api/community_discussions.php'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'create_post', category:document.getElementById('dc_cat').value, title:document.getElementById('dc_title').value, content:document.getElementById('dc_body').value, image_base64:imgBase64, csrf_token:csrf }) });
+    const imgFiles = Array.from(document.getElementById('dc_image')?.files || []).slice(0, 5);
+    const imagesBase64 = imgFiles.length ? await Promise.all(imgFiles.map(f => compressImageToBase64(f))) : [];
+    const res = await fetch(appPath('/api/community_discussions.php'), { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'create_post', category:document.getElementById('dc_cat').value, title:document.getElementById('dc_title').value, content:document.getElementById('dc_body').value, images_base64:imagesBase64.filter(Boolean), csrf_token:csrf }) });
     showToast((await res.json()).message||'Posted', res.ok?'success':'error');
     if (res.ok) {
         document.getElementById('dc_title').value='';
         document.getElementById('dc_body').value='';
         const imgEl = document.getElementById('dc_image');
         if (imgEl) imgEl.value = '';
-        const prev = document.getElementById('dc_image_preview');
-        if (prev) { prev.src = ''; prev.classList.add('hidden'); }
+        const wrap = document.getElementById('dc_image_preview_wrap');
+        if (wrap) { wrap.innerHTML = ''; wrap.classList.add('hidden'); }
         loadDiscussions();
     }
 }

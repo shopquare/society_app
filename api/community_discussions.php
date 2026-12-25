@@ -59,9 +59,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $posts = $stmt->fetchAll();
         $base = appBasePath();
         foreach ($posts as &$post) {
-            $post['image_url'] = !empty($post['image_path'])
-                ? $base . '/api/stream_media.php?bucket=discussions&file=' . rawurlencode(basename((string)$post['image_path']))
-                : null;
+            $rawImg = trim((string)($post['image_path'] ?? ''));
+            $files = [];
+            if ($rawImg !== '') {
+                if (str_starts_with($rawImg, '[')) {
+                    $decodedImgs = json_decode($rawImg, true);
+                    if (is_array($decodedImgs)) {
+                        $files = array_values(array_filter(array_map(fn($x) => basename((string)$x), $decodedImgs)));
+                    }
+                } else {
+                    $files = [basename($rawImg)];
+                }
+            }
+            $urls = array_map(fn($f) => $base . '/api/stream_media.php?bucket=discussions&file=' . rawurlencode($f), $files);
+            $post['image_urls'] = $urls;
+            $post['image_url'] = $urls[0] ?? null;
         }
         unset($post);
 
@@ -102,36 +114,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $cat = trim((string)($data['category'] ?? 'General Discussion'));
             $title = trim((string)($data['title'] ?? ''));
             $content = trim((string)($data['content'] ?? ''));
-            $imageBase64 = (string)($data['image_base64'] ?? '');
             if ($title === '' || $content === '') jsonError('Title and discussion text are required.', 400);
 
-            $imageFileName = null;
-            if ($imageBase64 !== '') {
-                if (!preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/s', $imageBase64, $matches)) {
-                    jsonError('Invalid image format. Please upload a PNG, JPG, or WEBP image.', 400);
+            $rawImages = [];
+            if (!empty($data['images_base64']) && is_array($data['images_base64'])) {
+                $rawImages = array_slice($data['images_base64'], 0, 5);
+            } elseif (!empty($data['image_base64']) && is_string($data['image_base64'])) {
+                $rawImages = [$data['image_base64']];
+            }
+
+            $savedFiles = [];
+            $uploadDir = dirname(__DIR__) . '/uploads/discussions/';
+            foreach ($rawImages as $imgB64) {
+                if (!is_string($imgB64) || trim($imgB64) === '') continue;
+                if (!preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/s', $imgB64, $matches)) {
+                    jsonError('Invalid image format. Please upload PNG, JPG, or WEBP images.', 400);
                 }
                 $binary = base64_decode($matches[2], true);
                 if ($binary === false || strlen($binary) === 0 || strlen($binary) > 5 * 1024 * 1024) {
-                    jsonError('Invalid or oversized image (max 5MB).', 400);
+                    jsonError('Each image must be valid and under 5MB.', 400);
                 }
                 $imgInfo = @getimagesizefromstring($binary);
                 $extMap = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp'];
                 if (!$imgInfo || !isset($extMap[$imgInfo[2]])) {
-                    jsonError('Uploaded file must be a valid PNG, JPG, or WEBP image.', 400);
+                    jsonError('Uploaded files must be valid PNG, JPG, or WEBP images.', 400);
                 }
-                $uploadDir = dirname(__DIR__) . '/uploads/discussions/';
                 if (!is_dir($uploadDir)) {
                     @mkdir($uploadDir, 0755, true);
                 }
-                $imageFileName = 'disc_' . time() . '_' . bin2hex(random_bytes(6)) . '.' . $extMap[$imgInfo[2]];
-                if (file_put_contents($uploadDir . $imageFileName, $binary) === false) {
+                $fileName = 'disc_' . time() . '_' . bin2hex(random_bytes(6)) . '.' . $extMap[$imgInfo[2]];
+                if (file_put_contents($uploadDir . $fileName, $binary) === false) {
                     jsonError('Unable to save discussion image.', 500);
                 }
+                $savedFiles[] = $fileName;
+            }
+
+            $storedImagePath = null;
+            if (count($savedFiles) === 1) {
+                $storedImagePath = $savedFiles[0];
+            } elseif (count($savedFiles) > 1) {
+                $storedImagePath = json_encode($savedFiles);
             }
 
             $conn->prepare(
                 "INSERT INTO sms_discussions (society_id, author_id, category, title, content, image_path) VALUES (:sid, :aid, :cat, :title, :cont, :img)"
-            )->execute([':sid' => $societyId, ':aid' => $userId, ':cat' => $cat, ':title' => $title, ':cont' => $content, ':img' => $imageFileName]);
+            )->execute([':sid' => $societyId, ':aid' => $userId, ':cat' => $cat, ':title' => $title, ':cont' => $content, ':img' => $storedImagePath]);
             jsonSuccess(['message' => 'Discussion topic posted!', 'id' => (int)$conn->lastInsertId()], 201);
         } elseif ($action === 'add_comment') {
             $discId = (int)($data['discussion_id'] ?? 0);
