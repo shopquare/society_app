@@ -3424,8 +3424,53 @@ try {
                    `Thank you!`;
         }
 
-        function sharePassRowWhatsApp(visitorName, pinCode, expiryStr) {
+        async function buildQrPngFile(pinCode) {
+            if (typeof QRCode !== 'function') return null;
+            let host = document.getElementById('qr-export-scratch');
+            if (!host) {
+                host = document.createElement('div');
+                host.id = 'qr-export-scratch';
+                host.className = 'hidden';
+                document.body.appendChild(host);
+            }
+            host.innerHTML = '';
+            new QRCode(host, {
+                text: `SGPASS:${pinCode}`,
+                width: 320,
+                height: 320,
+                colorDark: '#0f172a',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+            const canvas = host.querySelector('canvas');
+            if (!canvas) return null;
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            if (!blob) return null;
+            return { blob, file: new File([blob], `SecureGate-Pass-${pinCode}.png`, { type: 'image/png' }), dataUrl: canvas.toDataURL('image/png') };
+        }
+
+        async function sharePassRowWhatsApp(visitorName, pinCode, expiryStr) {
             const text = buildPassInviteMessage(visitorName, pinCode, expiryStr);
+            const qrAsset = await buildQrPngFile(pinCode);
+            if (qrAsset && navigator.share && navigator.canShare && navigator.canShare({ files: [qrAsset.file] })) {
+                try {
+                    await navigator.share({
+                        title: `SecureGate Pass (${pinCode})`,
+                        text: text,
+                        files: [qrAsset.file]
+                    });
+                    return;
+                } catch (e) {
+                    if (e && e.name === 'AbortError') return;
+                }
+            }
+            if (qrAsset && qrAsset.dataUrl) {
+                const a = document.createElement('a');
+                a.href = qrAsset.dataUrl;
+                a.download = `SecureGate-Pass-${pinCode}.png`;
+                a.click();
+                showToast('QR image downloaded — attach it in WhatsApp!', 'info');
+            }
             const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
             window.open(waUrl, '_blank');
         }
