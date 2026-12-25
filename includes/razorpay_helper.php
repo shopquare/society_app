@@ -31,18 +31,6 @@ function getRazorpayEncKey(): string {
     return hash('sha256', 'rzp|' . $appKey, true);
 }
 
-/**
- * Legacy pre-HKDF key derived from the same APP_KEY so existing society secrets remain readable.
- * Never falls back to DB_PASS or any hardcoded string.
- */
-function getLegacyRazorpayEncKey(): string {
-    $appKey = trim((string)(envValue('APP_KEY', '') ?: envValue('APP_SECRET', '')));
-    if (strlen($appKey) < 32) {
-        return '';
-    }
-    return hash('sha256', 'rzp|' . $appKey, true);
-}
-
 function encryptSocietySecret(string $plain): string {
     if ($plain === '') {
         return '';
@@ -56,38 +44,19 @@ function encryptSocietySecret(string $plain): string {
     return base64_encode($iv . $tag . $cipher);
 }
 
-function decryptSocietySecretWithMeta(string $encoded): array {
+function decryptSocietySecret(string $encoded): string {
     if ($encoded === '') {
-        return ['plain' => '', 'used_legacy' => false];
+        return '';
     }
     $raw = base64_decode($encoded, true);
     if ($raw === false || strlen($raw) < 29) {
-        return ['plain' => '', 'used_legacy' => false];
+        return '';
     }
     $iv = substr($raw, 0, 12);
     $tag = substr($raw, 12, 16);
     $cipher = substr($raw, 28);
-
-    // 1. Try current HKDF-derived key
     $plain = openssl_decrypt($cipher, 'aes-256-gcm', getRazorpayEncKey(), OPENSSL_RAW_DATA, $iv, $tag);
-    if ($plain !== false) {
-        return ['plain' => $plain, 'used_legacy' => false];
-    }
-
-    // 2. Fallback to legacy SHA-256('rzp|' . APP_KEY) key for secrets saved prior to HKDF upgrade
-    $legacyKey = getLegacyRazorpayEncKey();
-    if ($legacyKey !== '') {
-        $legacyPlain = openssl_decrypt($cipher, 'aes-256-gcm', $legacyKey, OPENSSL_RAW_DATA, $iv, $tag);
-        if ($legacyPlain !== false) {
-            return ['plain' => $legacyPlain, 'used_legacy' => true];
-        }
-    }
-
-    return ['plain' => '', 'used_legacy' => false];
-}
-
-function decryptSocietySecret(string $encoded): string {
-    return decryptSocietySecretWithMeta($encoded)['plain'];
+    return ($plain === false) ? '' : $plain;
 }
 
 /**
@@ -114,19 +83,7 @@ function getSocietyRazorpayCredentials(PDO $conn, int $societyId): array {
     $stmt->execute([':sid' => $societyId]);
     $row = $stmt->fetch();
     $keyId = trim((string)($row['razorpay_key_id'] ?? ''));
-    $dec = decryptSocietySecretWithMeta((string)($row['razorpay_key_secret_enc'] ?? ''));
-    $keySecret = $dec['plain'];
-
-    // Transparently re-encrypt legacy SHA-256 ciphertext with HKDF key on first successful read
-    if ($keySecret !== '' && !empty($dec['used_legacy'])) {
-        try {
-            $newEnc = encryptSocietySecret($keySecret);
-            $conn->prepare("UPDATE sms_societies SET razorpay_key_secret_enc = :enc WHERE id = :sid")
-                ->execute([':enc' => $newEnc, ':sid' => $societyId]);
-        } catch (Throwable $reEncEx) {
-            error_log('Razorpay secret HKDF re-encryption notice: ' . $reEncEx->getMessage());
-        }
-    }
+    $keySecret = decryptSocietySecret((string)($row['razorpay_key_secret_enc'] ?? ''));
 
     return [
         'scope' => 'society',
