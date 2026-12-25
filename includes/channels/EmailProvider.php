@@ -215,3 +215,43 @@ function sendEmailMessage(string $toEmail, string $toName, string $subject, stri
     error_log('EmailProvider mail() failed for ' . $toEmail);
     return ['status' => 'Failed', 'detail' => 'PHP mail() rejected message; configure SMTP_HOST/SMTP_USER/SMTP_PASS in .env'];
 }
+
+/**
+ * Sends a mobile-responsive HTML SaaS subscription invoice / payment receipt email via the 'billing' bucket.
+ */
+function sendSaasInvoiceEmail(array $inv, string $toEmail, string $toName = 'Society Admin'): array {
+    $eName = htmlspecialchars($toName ?: 'Society Admin', ENT_QUOTES, 'UTF-8');
+    $eSoc = htmlspecialchars((string)($inv['society_name'] ?? 'Society'), ENT_QUOTES, 'UTF-8');
+    $eInvNo = htmlspecialchars((string)($inv['invoice_number'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $ePeriod = htmlspecialchars((string)($inv['billing_period'] ?? 'Subscription'), ENT_QUOTES, 'UTF-8');
+    $eAmt = number_format((float)($inv['amount'] ?? 0), 2);
+    $eRef = htmlspecialchars((string)($inv['payment_ref'] ?? 'Verified'), ENT_QUOTES, 'UTF-8');
+    $eStatus = htmlspecialchars((string)($inv['status'] ?? 'Paid'), ENT_QUOTES, 'UTF-8');
+    $eDate = htmlspecialchars((string)($inv['paid_at'] ?? date('d M Y, h:i A')), ENT_QUOTES, 'UTF-8');
+
+    $tdL = "padding:9px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;width:38%;vertical-align:top;word-wrap:break-word;";
+    $tdV = "padding:9px 10px;border-bottom:1px solid #e2e8f0;width:62%;vertical-align:top;word-wrap:break-word;overflow-wrap:anywhere;";
+
+    $html = "<div style='font-family:Inter,Arial,sans-serif;background:#f8fafc;padding:12px;color:#0f172a;margin:0;'>\n"
+        . "<div style='max-width:600px;width:100%;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;'>\n"
+        . "<div style='background:#0f172a;color:#ffffff;padding:18px 20px;'>\n"
+        . "<div style='font-size:19px;font-weight:700;'>SecureGate Billing &amp; Invoice</div>\n"
+        . "<div style='font-size:12px;color:#cbd5e1;margin-top:2px;'>Invoice #{$eInvNo}</div>\n"
+        . "</div>\n"
+        . "<div style='padding:18px 16px;font-size:14px;line-height:1.5;'>\n"
+        . "<p style='margin-top:0;'>Dear <strong>{$eName}</strong>,</p>\n"
+        . "<p>Thank you for your payment. Here is the official SaaS subscription invoice receipt for <strong>{$eSoc}</strong>.</p>\n"
+        . "<table style='width:100%;table-layout:fixed;border-collapse:collapse;margin:16px 0;font-size:13px;border:1px solid #e2e8f0;'>\n"
+        . "<tr><td style='{$tdL}'>Invoice No</td><td style='{$tdV}font-family:monospace;font-weight:700;'>{$eInvNo}</td></tr>\n"
+        . "<tr><td style='{$tdL}'>Society</td><td style='{$tdV}font-weight:700;'>{$eSoc}</td></tr>\n"
+        . "<tr><td style='{$tdL}'>Plan / Period</td><td style='{$tdV}'>{$ePeriod}</td></tr>\n"
+        . "<tr><td style='{$tdL}'>Amount Paid</td><td style='{$tdV}font-weight:700;color:#047857;'>&#8377;{$eAmt}</td></tr>\n"
+        . "<tr><td style='{$tdL}'>Status</td><td style='{$tdV}font-weight:700;color:#047857;'>{$eStatus}</td></tr>\n"
+        . "<tr><td style='{$tdL}'>Payment Ref</td><td style='{$tdV}font-family:monospace;'>{$eRef}</td></tr>\n"
+        . "<tr><td style='padding:9px 10px;color:#64748b;width:38%;vertical-align:top;'>Paid On (IST)</td><td style='padding:9px 10px;width:62%;'>{$eDate}</td></tr>\n"
+        . "</table>\n"
+        . "<p style='font-size:12px;color:#64748b;margin-bottom:0;'>For billing queries, reply to this email or contact developer@nexaquare.com.</p>\n"
+        . "</div></div></div>";
+
+    return sendEmailMessage($toEmail, $toName, "Invoice #{$inv['invoice_number']} — SecureGate ({$inv['society_name']})", $html, true, 'billing');
+}

@@ -209,6 +209,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $mailResult = sendEmailMessage($email, $adminFullName, "Welcome to SecureGate — {$societyName} ({$societyCode})", $adminHtml, true, 'onboarding');
         logAudit($conn, $newSocId, $newAdminId, 'EMAIL_ONBOARDING_ADMIN', 'email', $newAdminId, ['to' => $email, 'status' => $mailResult['status'] ?? 'Unknown', 'detail' => $mailResult['detail'] ?? '']);
 
+        if ($isPaidPlan && !empty($invNo)) {
+            $invMailRes = sendSaasInvoiceEmail([
+                'invoice_number' => $invNo,
+                'society_name' => $societyName,
+                'billing_period' => "{$billingCycle} ({$planRow['plan_name']})",
+                'amount' => $planPrice,
+                'status' => 'Paid',
+                'payment_ref' => $rzpPaymentId,
+                'paid_at' => date('d M Y, h:i A'),
+            ], $email, $adminFullName);
+            logAudit($conn, $newSocId, $newAdminId, 'EMAIL_SAAS_INVOICE', 'email', $newAdminId, ['to' => $email, 'invoice' => $invNo, 'status' => $invMailRes['status'] ?? 'Unknown']);
+        }
+
         // Notify Platform Developer(s) of new society onboarding
         $devEmails = $conn->query("SELECT email FROM sms_users WHERE is_platform_admin = 1 AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN) ?: [];
         $fallbackDev = trim((string)envValue('PLATFORM_ADMIN_EMAIL', 'developer@nexaquare.com'));

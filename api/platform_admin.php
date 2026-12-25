@@ -287,6 +287,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ->execute([':ref' => $ref, ':id' => $iid]);
             $conn->commit();
             logAudit($conn, (int)$inv['society_id'], $actorId, 'saas_invoice_paid', "Marked SaaS invoice #{$iid} Paid ({$ref})");
+
+            $invInfo = $conn->prepare(
+                "SELECT si.invoice_number, si.amount, si.billing_period, s.society_name,
+                        u.email AS admin_email, TRIM(CONCAT(COALESCE(p.first_name, ''), ' ', COALESCE(p.last_name, ''))) AS admin_name
+                 FROM sms_saas_invoices si
+                 INNER JOIN sms_societies s ON si.society_id = s.id
+                 LEFT JOIN sms_users u ON u.society_id = s.id AND u.role_id = 1 AND COALESCE(u.is_platform_admin, 0) = 0
+                 LEFT JOIN sms_user_profiles p ON u.id = p.user_id
+                 WHERE si.id = :id ORDER BY u.id ASC LIMIT 1"
+            );
+            $invInfo->execute([':id' => $iid]);
+            if ($ii = $invInfo->fetch()) {
+                if (!empty($ii['admin_email'])) {
+                    sendSaasInvoiceEmail([
+                        'invoice_number' => $ii['invoice_number'],
+                        'society_name' => $ii['society_name'],
+                        'billing_period' => $ii['billing_period'],
+                        'amount' => $ii['amount'],
+                        'status' => 'Paid',
+                        'payment_ref' => $ref,
+                        'paid_at' => date('d M Y, h:i A'),
+                    ], $ii['admin_email'], $ii['admin_name'] ?: 'Society Admin');
+                }
+            }
             jsonSuccess(['message' => 'SaaS platform invoice marked Paid.']);
         } elseif ($action === 'update_ticket') {
             $tid = (int)($data['ticket_id'] ?? 0);

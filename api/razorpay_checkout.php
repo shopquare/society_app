@@ -6,6 +6,7 @@
 
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/razorpay_helper.php';
+require_once __DIR__ . '/../includes/channels/EmailProvider.php';
 require_once __DIR__ . '/../includes/notification_service.php';
 
 initApi(['GET', 'POST']);
@@ -133,6 +134,25 @@ try {
             $conn->prepare("UPDATE sms_societies SET status = 'Active' WHERE id = :sid")
                 ->execute([':sid' => $societyId]);
             $conn->commit();
+            $admStmt = $conn->prepare(
+                "SELECT s.society_name, u.email, TRIM(CONCAT(COALESCE(p.first_name, ''), ' ', COALESCE(p.last_name, ''))) AS full_name
+                 FROM sms_societies s
+                 INNER JOIN sms_users u ON u.society_id = s.id AND u.role_id = 1 AND COALESCE(u.is_platform_admin, 0) = 0
+                 LEFT JOIN sms_user_profiles p ON u.id = p.user_id
+                 WHERE s.id = :sid ORDER BY u.id ASC LIMIT 1"
+            );
+            $admStmt->execute([':sid' => $societyId]);
+            if ($adm = $admStmt->fetch()) {
+                sendSaasInvoiceEmail([
+                    'invoice_number' => $sInv['invoice_number'],
+                    'society_name' => $adm['society_name'],
+                    'billing_period' => $sInv['billing_period'],
+                    'amount' => $sInv['amount'],
+                    'status' => 'Paid',
+                    'payment_ref' => $paymentId,
+                    'paid_at' => date('d M Y, h:i A'),
+                ], $adm['email'], $adm['full_name'] ?: 'Society Admin');
+            }
             jsonSuccess(['message' => 'SaaS subscription payment verified! Plan is now Active.', 'payment_ref' => $paymentId]);
         }
 
