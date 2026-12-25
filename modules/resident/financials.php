@@ -349,8 +349,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                                 actionBtn = razorpayConfig.configured
                                     ? `
                                     <div class="flex flex-wrap items-center justify-end gap-1.5">
-                                        <input type="number" id="pay-amt-${inv.id}" step="0.01" min="1" max="${balance.toFixed(2)}" value="${balance.toFixed(2)}" class="w-24 px-2 py-1 text-xs border border-slate-300 rounded-lg text-right font-semibold" title="Full or partial payment amount">
-                                        <button type="button" onclick="submitResidentPayment(${Number(inv.id)}, this)" class="px-3 py-1.5 text-xs font-bold text-white bg-brand-900 hover:bg-brand-800 rounded-lg transition cursor-pointer">Pay</button>
+                                        <button type="button" onclick="submitResidentPayment(${Number(inv.id)}, ${balance.toFixed(2)}, this)" class="px-3 py-1.5 text-xs font-bold text-white bg-brand-900 hover:bg-brand-800 rounded-lg transition cursor-pointer">Pay ₹${balance.toFixed(2)}</button>
                                     </div>`
                                     : `
                                     <div class="flex flex-wrap items-center justify-end gap-1.5">
@@ -513,10 +512,9 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             }
         }
 
-        async function submitResidentPayment(invoiceId, btnElement) {
-            const customInput = document.getElementById('pay-amt-' + invoiceId);
-            const amt = customInput ? parseFloat(customInput.value) : 0;
-            if (!amt || amt <= 0) return showToast('Enter a valid payment amount.', 'error');
+        async function submitResidentPayment(invoiceId, fixedAmount, btnElement) {
+            const amt = parseFloat(fixedAmount);
+            if (!amt || amt <= 0) return showToast('Invalid invoice payment amount.', 'error');
             if (btnElement) {
                 if (!btnElement.dataset.originalLabel) btnElement.dataset.originalLabel = btnElement.innerText || 'Pay';
                 btnElement.innerText = 'Processing...';
