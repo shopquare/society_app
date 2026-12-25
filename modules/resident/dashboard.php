@@ -82,7 +82,7 @@ $recentVisitors = [];
 try {
     if ($unitNumber !== '' && $unitNumber !== 'Unassigned') {
         $visStmt = $conn->prepare(
-            "SELECT v.id, v.visitor_name, v.phone_number, v.vehicle_number, v.purpose, v.photo_path, v.status, v.entry_time, v.exit_time
+            "SELECT v.id, v.visitor_name, v.visitor_tag, v.phone_number, v.vehicle_number, v.purpose, v.photo_path, v.status, v.entry_time, v.exit_time
              FROM sms_visitors v
              WHERE v.society_id = :society_id
                AND (
@@ -100,7 +100,7 @@ try {
         $visStmt->execute([':user_id' => $user_id, ':society_id' => $society_id, ':unit_number' => $unitNumber]);
     } else {
         $visStmt = $conn->prepare(
-            "SELECT id, visitor_name, phone_number, vehicle_number, purpose, photo_path, status, entry_time, exit_time
+            "SELECT id, visitor_name, visitor_tag, phone_number, vehicle_number, purpose, photo_path, status, entry_time, exit_time
              FROM sms_visitors
              WHERE resident_id = :user_id AND society_id = :society_id
              ORDER BY entry_time DESC LIMIT 5"
@@ -993,10 +993,18 @@ try {
                                                 </div>
                                             </td>
                                             <td class="px-6 py-4 text-slate-600 visitor-purpose-cell">
-                                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-medium <?php echo $v['purpose'] === 'Delivery' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-700'; ?>">
-                                                    <?php echo $v['purpose'] === 'Delivery' ? '📦 ' : '👤 '; ?>
-                                                    <?php echo htmlspecialchars($v['purpose'], ENT_QUOTES, 'UTF-8'); ?>
-                                                </span>
+                                                <?php $vTag = trim((string)($v['visitor_tag'] ?? '')); ?>
+                                                <div class="flex flex-col items-start gap-1">
+                                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-medium <?php echo $v['purpose'] === 'Delivery' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-700'; ?>">
+                                                        <?php echo $v['purpose'] === 'Delivery' ? '📦 ' : '👤 '; ?>
+                                                        <?php echo htmlspecialchars($v['purpose'], ENT_QUOTES, 'UTF-8'); ?>
+                                                    </span>
+                                                    <?php if ($vTag !== '' && strcasecmp($vTag, (string)$v['purpose']) !== 0): ?>
+                                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                                                            <?php echo htmlspecialchars($vTag, ENT_QUOTES, 'UTF-8'); ?>
+                                                        </span>
+                                                    <?php endif; ?>
+                                                </div>
                                             </td>
                                             <td class="px-6 py-4 text-slate-500 text-xs font-mono">
                                                 <?php echo htmlspecialchars(date('d M, h:i A', strtotime($v['entry_time'])), ENT_QUOTES, 'UTF-8'); ?>
@@ -3310,9 +3318,15 @@ try {
                 const safeName = escapeHtml(v.visitor_name || 'Guest');
                 const initial = (v.visitor_name || '?').charAt(0).toUpperCase();
                 const isDelivery = (v.purpose === 'Delivery');
-                const purposeBadge = isDelivery
-                    ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">📦 Delivery</span>'
-                    : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">👤 ${escapeHtml(v.purpose)}</span>`;
+                const vTag = String(v.visitor_tag || '').trim();
+                const showTagPill = vTag !== '' && vTag.toLowerCase() !== String(v.purpose || '').toLowerCase();
+                const purposeBadge = `
+                    <div class="flex flex-col items-start gap-1">
+                        ${isDelivery
+                            ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">📦 Delivery</span>'
+                            : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">👤 ${escapeHtml(v.purpose)}</span>`}
+                        ${showTagPill ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">${escapeHtml(vTag)}</span>` : ''}
+                    </div>`;
 
                 let statusBadge = '';
                 if (v.status === 'Entered') {

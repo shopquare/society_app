@@ -48,8 +48,12 @@ try {
     }
 
     if ($search !== '') {
-        $sql .= " AND (v.visitor_name LIKE :search OR v.purpose LIKE :search OR v.vehicle_number LIKE :search)";
-        $params[':search'] = '%' . $search . '%';
+        $sql .= " AND (v.visitor_name LIKE :search1 OR v.purpose LIKE :search2 OR v.visitor_tag LIKE :search3 OR v.vehicle_number LIKE :search4)";
+        $likeSearch = '%' . $search . '%';
+        $params[':search1'] = $likeSearch;
+        $params[':search2'] = $likeSearch;
+        $params[':search3'] = $likeSearch;
+        $params[':search4'] = $likeSearch;
     }
 
     $sql .= " ORDER BY v.entry_time DESC LIMIT " . (int)$limit;
