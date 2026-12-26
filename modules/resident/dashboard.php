@@ -257,43 +257,11 @@ try {
                 </div>
 
                 <div>
-                    <div class="sidebar-label uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-3">My Society</div>
-                    <div class="space-y-1">
-                        <a href="<?php echo $base; ?>/resident/facilities" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left">
-                            <span class="text-base">🏊</span>
-                            <span class="sidebar-text">Facilities & Slot Booking</span>
-                        </a>
-                        <button type="button" onclick="openRulesModal()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left cursor-pointer">
-                            <span class="text-base">📜</span>
-                            <span class="sidebar-text">Rules & Guidelines</span>
-                        </button>
-                        <button type="button" onclick="openDirectoryModal()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left cursor-pointer">
-                            <span class="text-base">📞</span>
-                            <span class="sidebar-text">Gate Intercom</span>
-                        </button>
-                    </div>
-                </div>
-
-                <div>
-                    <div class="sidebar-label uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-3">Security & Access</div>
-                    <div class="space-y-1">
-                        <button type="button" onclick="scrollToPassForm()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left cursor-pointer">
-                            <span class="text-base">🔑</span>
-                            <span class="sidebar-text">Guest Passes (48h)</span>
-                        </button>
-                        <button type="button" onclick="openDeliveryModal()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left cursor-pointer">
-                            <span class="text-base">📦</span>
-                            <span class="sidebar-text">Delivery Pre-Approve</span>
-                        </button>
-                        <button type="button" onclick="scrollToVisitorHistory()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left cursor-pointer">
-                            <span class="text-base">👥</span>
-                            <span class="sidebar-text">Visitor History</span>
-                        </button>
-                        <button type="button" onclick="openParcelsModal()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left cursor-pointer">
-                            <span class="text-base">📬</span>
-                            <span class="sidebar-text">Gate Parcel Locker</span>
-                        </button>
-                    </div>
+                    <div class="sidebar-label uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-3">Emergency</div>
+                    <button type="button" onclick="openEmergencyModal()" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-rose-900/60 hover:bg-rose-900 text-rose-200 border border-rose-800 transition text-left cursor-pointer font-bold">
+                        <span class="text-base">🚨</span>
+                        <span class="sidebar-text">Emergency SOS</span>
+                    </button>
                 </div>
 
                 <div>
@@ -365,11 +333,43 @@ try {
                 </div>
 
                 <div>
-                    <div class="sidebar-label uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-3">Emergency</div>
-                    <button type="button" onclick="openEmergencyModal()" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-rose-900/60 hover:bg-rose-900 text-rose-200 border border-rose-800 transition text-left cursor-pointer font-bold">
-                        <span class="text-base">🚨</span>
-                        <span class="sidebar-text">Emergency SOS</span>
-                    </button>
+                    <div class="sidebar-label uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-3">Security & Access</div>
+                    <div class="space-y-1">
+                        <button type="button" onclick="scrollToPassForm()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left cursor-pointer">
+                            <span class="text-base">🔑</span>
+                            <span class="sidebar-text">Guest Passes (48h)</span>
+                        </button>
+                        <button type="button" onclick="openDeliveryModal()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left cursor-pointer">
+                            <span class="text-base">📦</span>
+                            <span class="sidebar-text">Delivery Pre-Approve</span>
+                        </button>
+                        <button type="button" onclick="scrollToVisitorHistory()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left cursor-pointer">
+                            <span class="text-base">👥</span>
+                            <span class="sidebar-text">Visitor History</span>
+                        </button>
+                        <button type="button" onclick="openParcelsModal()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left cursor-pointer">
+                            <span class="text-base">📬</span>
+                            <span class="sidebar-text">Gate Parcel Locker</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="sidebar-label uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-3">My Society</div>
+                    <div class="space-y-1">
+                        <a href="<?php echo $base; ?>/resident/facilities" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left">
+                            <span class="text-base">🏊</span>
+                            <span class="sidebar-text">Facilities & Slot Booking</span>
+                        </a>
+                        <button type="button" onclick="openRulesModal()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left cursor-pointer">
+                            <span class="text-base">📜</span>
+                            <span class="sidebar-text">Rules & Guidelines</span>
+                        </button>
+                        <button type="button" onclick="openDirectoryModal()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 hover:text-white transition text-left cursor-pointer">
+                            <span class="text-base">📞</span>
+                            <span class="sidebar-text">Gate Intercom</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div>
@@ -415,35 +415,10 @@ try {
                     </a>
                 </div>
                 <div>
-                    <div class="uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-2">My Society</div>
-                    <div class="space-y-1">
-                        <a href="<?php echo $base; ?>/resident/facilities" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left">
-                            <span class="text-base">🏊</span><span>Facilities &amp; Slot Booking</span>
-                        </a>
-                        <button type="button" onclick="toggleMobileSidebar(); openRulesModal();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left cursor-pointer">
-                            <span class="text-base">📜</span><span>Rules &amp; Guidelines</span>
-                        </button>
-                        <button type="button" onclick="toggleMobileSidebar(); openDirectoryModal();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left cursor-pointer">
-                            <span class="text-base">📞</span><span>Gate Intercom</span>
-                        </button>
-                    </div>
-                </div>
-                <div>
-                    <div class="uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-2">Security & Access</div>
-                    <div class="space-y-1">
-                        <button type="button" onclick="toggleMobileSidebar(); scrollToPassForm();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left cursor-pointer">
-                            <span class="text-base">🔑</span><span>Guest Passes (48h)</span>
-                        </button>
-                        <button type="button" onclick="toggleMobileSidebar(); openDeliveryModal();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left cursor-pointer">
-                            <span class="text-base">📦</span><span>Delivery Pre-Approve</span>
-                        </button>
-                        <button type="button" onclick="toggleMobileSidebar(); scrollToVisitorHistory();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left cursor-pointer">
-                            <span class="text-base">👥</span><span>Visitor History</span>
-                        </button>
-                        <button type="button" onclick="toggleMobileSidebar(); openParcelsModal();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left cursor-pointer">
-                            <span class="text-base">📬</span><span>Parcel Locker</span>
-                        </button>
-                    </div>
+                    <div class="uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-2">Emergency</div>
+                    <button type="button" onclick="toggleMobileSidebar(); openEmergencyModal();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-rose-900/70 text-rose-200 border border-rose-800 text-left cursor-pointer font-bold">
+                        <span class="text-base">🚨</span><span>Emergency SOS</span>
+                    </button>
                 </div>
                 <div>
                     <div class="uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-2">Community</div>
@@ -486,10 +461,35 @@ try {
                     </div>
                 </div>
                 <div>
-                    <div class="uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-2">Emergency</div>
-                    <button type="button" onclick="toggleMobileSidebar(); openEmergencyModal();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-rose-900/70 text-rose-200 border border-rose-800 text-left cursor-pointer font-bold">
-                        <span class="text-base">🚨</span><span>Emergency SOS</span>
-                    </button>
+                    <div class="uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-2">Security & Access</div>
+                    <div class="space-y-1">
+                        <button type="button" onclick="toggleMobileSidebar(); scrollToPassForm();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left cursor-pointer">
+                            <span class="text-base">🔑</span><span>Guest Passes (48h)</span>
+                        </button>
+                        <button type="button" onclick="toggleMobileSidebar(); openDeliveryModal();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left cursor-pointer">
+                            <span class="text-base">📦</span><span>Delivery Pre-Approve</span>
+                        </button>
+                        <button type="button" onclick="toggleMobileSidebar(); scrollToVisitorHistory();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left cursor-pointer">
+                            <span class="text-base">👥</span><span>Visitor History</span>
+                        </button>
+                        <button type="button" onclick="toggleMobileSidebar(); openParcelsModal();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left cursor-pointer">
+                            <span class="text-base">📬</span><span>Parcel Locker</span>
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <div class="uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-2">My Society</div>
+                    <div class="space-y-1">
+                        <a href="<?php echo $base; ?>/resident/facilities" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left">
+                            <span class="text-base">🏊</span><span>Facilities &amp; Slot Booking</span>
+                        </a>
+                        <button type="button" onclick="toggleMobileSidebar(); openRulesModal();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left cursor-pointer">
+                            <span class="text-base">📜</span><span>Rules &amp; Guidelines</span>
+                        </button>
+                        <button type="button" onclick="toggleMobileSidebar(); openDirectoryModal();" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-800 text-left cursor-pointer">
+                            <span class="text-base">📞</span><span>Gate Intercom</span>
+                        </button>
+                    </div>
                 </div>
                 <div>
                     <div class="uppercase text-[10px] font-black tracking-wider text-slate-400 mb-2 px-2">Account</div>
