@@ -33,8 +33,8 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
     <main id="main-content" class="bg-white rounded-2xl shadow-lg w-full max-w-md overflow-hidden border border-slate-200/80">
 
         <div class="bg-brand-900 px-8 py-8 text-center">
-            <div class="w-16 h-16 mx-auto mb-3 shadow-lg rounded-2xl overflow-hidden border border-white/20">
-                <img src="<?php echo $base; ?>/assets/icon-192.png" alt="SecureGate Logo" class="w-full h-full object-cover">
+            <div class="w-16 h-16 mx-auto mb-3 shadow-lg rounded-2xl overflow-hidden border border-white/20 bg-[#0e172a]">
+                <img src="<?php echo $base; ?>/assets/securegate-logo.png" alt="SecureGate Logo" class="w-full h-full object-cover scale-105">
             </div>
             <h1 class="font-serif text-3xl text-white font-semibold mb-1 tracking-wide">SecureGate</h1>
             <p class="text-brand-50 text-xs">Sign in to your society gate & resident portal.</p>
