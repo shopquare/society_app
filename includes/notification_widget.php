@@ -222,13 +222,34 @@ $notifWidgetCsrf = generateCsrfToken();
         }
     });
 
+    function handleAutoOpenNotifications() {
+        try {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('open_notifications') === '1') {
+                const drawer = document.getElementById('notif-drawer');
+                const btn = document.getElementById('notif-bell-btn');
+                if (drawer) {
+                    drawer.classList.remove('hidden');
+                    btn?.setAttribute('aria-expanded', 'true');
+                    refreshNotifications(false);
+                }
+                params.delete('open_notifications');
+                const qs = params.toString();
+                const cleanUrl = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
+                window.history.replaceState({}, '', cleanUrl);
+            }
+        } catch (_) {}
+    }
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => {
             refreshNotifications(true);
+            handleAutoOpenNotifications();
             setInterval(() => refreshNotifications(true), 25000);
         });
     } else {
         refreshNotifications(true);
+        handleAutoOpenNotifications();
         setInterval(() => refreshNotifications(true), 25000);
     }
 })();

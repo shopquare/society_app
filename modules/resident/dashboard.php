@@ -825,10 +825,15 @@ try {
         <div class="space-y-8">
             <div class="space-y-8">
                 <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
-                    <h2 class="text-lg font-semibold text-slate-800 mb-4 border-b border-slate-100 pb-2 flex justify-between items-center">
-                        Notice Board
-                        <span id="notice-count-badge" class="hidden bg-brand-50 text-brand-900 text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wide">0</span>
-                    </h2>
+                    <div class="flex items-center justify-between gap-2 mb-4 border-b border-slate-100 pb-2">
+                        <h2 class="text-lg font-semibold text-slate-800 flex items-center gap-2">
+                            <span>Notice Board</span>
+                            <span id="notice-count-badge" class="hidden bg-brand-50 text-brand-900 text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wide">0</span>
+                        </h2>
+                        <a href="<?php echo $base; ?>/resident/community?tab=notices" class="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-brand-900 hover:text-white text-slate-800 text-xs font-bold rounded-lg transition shrink-0">
+                            View All →
+                        </a>
+                    </div>
                     <div id="resident-notices-container" class="space-y-3 max-h-48 overflow-y-auto pr-1">
                         <p class="text-xs text-slate-400">Loading announcements...</p>
                     </div>

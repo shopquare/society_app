@@ -93,10 +93,10 @@ try {
         'priority' => $isEmergency ? 'Critical' : ($isImportant ? 'High' : 'Normal'),
         'title' => ($isEmergency ? '🚨 ' : '') . "[{$category}] {$title}",
         'message' => mb_substr($content, 0, 180),
-        'action_url' => '/resident/dashboard',
+        'action_url' => '/resident/community?tab=notices',
         'reference_type' => 'notice',
         'reference_id' => $noticeId,
-        'channels' => ['in_app', 'web_push'],
+        'channels' => ['in_app', 'web_push', 'android'],
         'scheduled_at' => $scheduledAt
     ];
     if ($targetBuildingId !== null) {

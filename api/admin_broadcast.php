@@ -79,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'priority' => $isEmergency ? 'Critical' : trim((string)($data['priority'] ?? 'High')),
                 'title' => $isEmergency ? ('🚨 EMERGENCY: ' . $title) : $title,
                 'message' => $message,
-                'action_url' => $isEmergency ? '/resident/dashboard' : '/resident/community',
+                'action_url' => ($audience === 'guards') ? '/guard/dashboard?open_notifications=1' : '/resident/dashboard?open_notifications=1',
                 'idempotency_key' => $idemKey,
                 'channels' => $channels,
                 'scheduled_at' => $sched !== '' ? str_replace('T', ' ', $sched) . ':00' : null
