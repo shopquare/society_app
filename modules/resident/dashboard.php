@@ -565,6 +565,7 @@ try {
                         </a>
                         <a id="ad-banner-link" href="#" target="_blank" rel="noopener noreferrer" class="ml-auto px-4 py-2 bg-brand-900 hover:bg-brand-800 text-white font-bold text-xs rounded-lg shadow-xs transition whitespace-nowrap shrink-0">View Offer →</a>
                     </div>
+                    <div id="ad-banner-dots" class="hidden flex items-center justify-center gap-1.5 pt-1" onclick="event.stopPropagation();"></div>
                 </div>
             </div>
 
@@ -861,6 +862,19 @@ try {
                     <div id="resident-notices-container" class="space-y-3 max-h-48 overflow-y-auto pr-1">
                         <p class="text-xs text-slate-400">Loading announcements...</p>
                     </div>
+                    <div id="notice-board-sponsor-slot" class="hidden mt-4 pt-3 border-t border-slate-100"></div>
+                </div>
+
+                <!-- Dashboard Sponsored Cards (dashboard_cards placement) -->
+                <div id="resident-dashboard-cards-section" class="hidden space-y-3">
+                    <div class="flex items-center justify-between px-1">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-xs uppercase tracking-wider text-slate-700">Sponsored Offers</span>
+                            <span class="bg-amber-100 text-amber-800 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase border border-amber-200">Sponsored</span>
+                        </div>
+                        <a href="<?php echo $base; ?>/resident/offers" class="text-xs font-bold text-brand-900 hover:underline">View All →</a>
+                    </div>
+                    <div id="resident-dashboard-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
                 </div>
 
                 <!-- Community Discussions (Top 3 Latest Posts) -->
@@ -1934,6 +1948,11 @@ try {
         // --- COMPANY ADVERTISEMENTS & OFFERS (MYGATE-STYLE) ---
         let allResidentOffers = [];
         let currentOfferCategory = 'all';
+        let heroBannerAds = [];
+        let heroBannerIdx = 0;
+        let heroBannerTimer = null;
+        let heroBannerPaused = false;
+        const heroImpressedIds = new Set();
 
         async function loadResidentAdBanner() {
             try {
@@ -1944,102 +1963,238 @@ try {
                     const carouselAds = adPayload.carousel || [];
                     const banners = adPayload.banners || adPayload.ads || [];
                     const belowWelcomeAds = adPayload.below_welcome || [];
+                    const dashboardCardAds = adPayload.dashboard_cards || [];
+                    const noticeBoardAds = adPayload.notice_board || [];
                     allResidentOffers = adPayload.offers || adPayload.ads || [];
 
                     // 1. Render Carousel & Below-Welcome Banner Carousel
                     renderCompanyCarousel(carouselAds);
                     renderBelowWelcomeBannerCarousel(belowWelcomeAds);
 
-                    // 2. Render Hero Banner
-                    if (banners.length > 0) {
-                        const topAd = banners[0];
-                        const bannerEl = document.getElementById('resident-ad-banner');
-                        const titleEl = document.getElementById('ad-banner-title');
-                        const compEl = document.getElementById('ad-banner-company');
-                        const badgeEl = document.getElementById('ad-banner-badge');
-                        const linkEl = document.getElementById('ad-banner-link');
+                    // 2. Render Auto-Rotating Hero Card Slider (5s interval + indicator dots)
+                    renderHeroBannerSlider(banners);
 
-                        if (bannerEl && titleEl && linkEl) {
-                            const mediaWrap = document.getElementById('ad-banner-media-wrap');
-                            const bgEl = document.getElementById('ad-banner-bg');
-                            const logoEl = document.getElementById('ad-banner-logo');
-                            const catEl = document.getElementById('ad-banner-category');
-                            const bodyEl = document.getElementById('ad-banner-body');
-                            const badgeInlineEl = document.getElementById('ad-banner-badge-inline');
-                            const phoneEl = document.getElementById('ad-banner-phone');
-                            const phoneTextEl = document.getElementById('ad-banner-phone-text');
-                            const defaultLogo = appPath('/assets/icon-192.svg');
-                            const hasBanner = Boolean(topAd.banner_url);
-
-                            if (mediaWrap && bgEl) {
-                                if (hasBanner) {
-                                    bgEl.src = topAd.banner_url;
-                                    bgEl.alt = topAd.headline || topAd.company_name || 'Advertisement';
-                                    mediaWrap.classList.remove('hidden');
-                                } else {
-                                    mediaWrap.classList.add('hidden');
-                                    bgEl.removeAttribute('src');
-                                }
-                            }
-                            if (logoEl) {
-                                logoEl.src = topAd.logo_url || defaultLogo;
-                                logoEl.alt = topAd.company_name || 'Sponsor Logo';
-                                logoEl.onerror = () => { logoEl.src = defaultLogo; };
-                            }
-                            if (compEl) compEl.textContent = topAd.company_name || topAd.advertiser_name || 'Sponsored';
-                            if (catEl) catEl.textContent = topAd.category || 'Deals & Offers';
-                            titleEl.textContent = topAd.headline || topAd.title || (topAd.company_name + ' Deals');
-                            if (bodyEl) {
-                                if (topAd.body_text) {
-                                    bodyEl.textContent = topAd.body_text;
-                                    bodyEl.classList.remove('hidden');
-                                } else {
-                                    bodyEl.classList.add('hidden');
-                                }
-                            }
-                            if (badgeEl) {
-                                if (topAd.offer_badge && hasBanner) {
-                                    badgeEl.textContent = topAd.offer_badge;
-                                    badgeEl.classList.remove('hidden');
-                                } else {
-                                    badgeEl.classList.add('hidden');
-                                }
-                            }
-                            if (badgeInlineEl) {
-                                if (topAd.offer_badge && !hasBanner) {
-                                    badgeInlineEl.textContent = topAd.offer_badge;
-                                    badgeInlineEl.classList.remove('hidden');
-                                } else {
-                                    badgeInlineEl.classList.add('hidden');
-                                }
-                            }
-                            const cleanPhone = String(topAd.contact_phone || '').replace(/[^0-9+\- ]/g, '').trim();
-                            if (phoneEl && phoneTextEl) {
-                                if (cleanPhone) {
-                                    phoneEl.href = 'tel:' + cleanPhone.replace(/\s+/g, '');
-                                    phoneTextEl.textContent = cleanPhone;
-                                    phoneEl.classList.remove('hidden');
-                                } else {
-                                    phoneEl.classList.add('hidden');
-                                }
-                            }
-                            linkEl.textContent = `${topAd.cta_text || 'View Offer'} →`;
-                            const openHero = (e) => {
-                                e.preventDefault();
-                                recordAdClickAndOpen(topAd.id, topAd.target_url, 'dashboard_banner');
-                            };
-                            linkEl.onclick = openHero;
-                            bannerEl.onclick = openHero;
-                            bannerEl.classList.remove('hidden');
-
-                            // Record impression
-                            recordAdImpression(topAd.id, 'dashboard_banner');
-                        }
-                    }
+                    // 3. Render Notice Board Sponsor & Dashboard Cards placements
+                    renderNoticeBoardSponsor(noticeBoardAds);
+                    renderDashboardSponsorCards(dashboardCardAds);
                 }
             } catch (e) {
                 console.warn('Ad loader notice:', e);
             }
+        }
+
+        function renderHeroBannerSlider(banners) {
+            const bannerEl = document.getElementById('resident-ad-banner');
+            const dotsEl = document.getElementById('ad-banner-dots');
+            if (!bannerEl) return;
+            if (heroBannerTimer) { clearInterval(heroBannerTimer); heroBannerTimer = null; }
+            heroBannerAds = Array.isArray(banners) ? banners : [];
+            if (!heroBannerAds.length) {
+                bannerEl.classList.add('hidden');
+                return;
+            }
+            heroBannerIdx = 0;
+            if (!bannerEl.dataset.sliderBound) {
+                bannerEl.dataset.sliderBound = '1';
+                bannerEl.addEventListener('mouseenter', () => { heroBannerPaused = true; });
+                bannerEl.addEventListener('mouseleave', () => { heroBannerPaused = false; });
+                bannerEl.addEventListener('touchstart', () => { heroBannerPaused = true; }, { passive: true });
+                bannerEl.addEventListener('touchend', () => { setTimeout(() => { heroBannerPaused = false; }, 1500); }, { passive: true });
+            }
+            showHeroBannerSlide(0);
+            if (heroBannerAds.length > 1) {
+                if (dotsEl) {
+                    dotsEl.classList.remove('hidden');
+                    dotsEl.innerHTML = heroBannerAds.map((_, i) => `<button type="button" aria-label="Show offer ${i + 1}" onclick="showHeroBannerSlide(${i})" class="h-1.5 rounded-full transition-all cursor-pointer ${i === 0 ? 'w-5 bg-brand-900' : 'w-1.5 bg-slate-300 hover:bg-slate-400'}"></button>`).join('');
+                }
+                heroBannerTimer = setInterval(() => {
+                    if (!heroBannerPaused && !document.hidden) {
+                        showHeroBannerSlide((heroBannerIdx + 1) % heroBannerAds.length);
+                    }
+                }, 5000);
+            } else if (dotsEl) {
+                dotsEl.classList.add('hidden');
+                dotsEl.innerHTML = '';
+            }
+        }
+
+        function showHeroBannerSlide(idx) {
+            if (!heroBannerAds.length) return;
+            heroBannerIdx = ((idx % heroBannerAds.length) + heroBannerAds.length) % heroBannerAds.length;
+            const topAd = heroBannerAds[heroBannerIdx];
+            const bannerEl = document.getElementById('resident-ad-banner');
+            const titleEl = document.getElementById('ad-banner-title');
+            const compEl = document.getElementById('ad-banner-company');
+            const badgeEl = document.getElementById('ad-banner-badge');
+            const linkEl = document.getElementById('ad-banner-link');
+            if (!bannerEl || !titleEl || !linkEl) return;
+
+            const mediaWrap = document.getElementById('ad-banner-media-wrap');
+            const bgEl = document.getElementById('ad-banner-bg');
+            const logoEl = document.getElementById('ad-banner-logo');
+            const catEl = document.getElementById('ad-banner-category');
+            const bodyEl = document.getElementById('ad-banner-body');
+            const badgeInlineEl = document.getElementById('ad-banner-badge-inline');
+            const phoneEl = document.getElementById('ad-banner-phone');
+            const phoneTextEl = document.getElementById('ad-banner-phone-text');
+            const defaultLogo = appPath('/assets/icon-192.svg');
+            const hasBanner = Boolean(topAd.banner_url);
+
+            if (mediaWrap && bgEl) {
+                if (hasBanner) {
+                    bgEl.src = topAd.banner_url;
+                    bgEl.alt = topAd.headline || topAd.company_name || 'Advertisement';
+                    mediaWrap.classList.remove('hidden');
+                } else {
+                    mediaWrap.classList.add('hidden');
+                    bgEl.removeAttribute('src');
+                }
+            }
+            if (logoEl) {
+                logoEl.src = topAd.logo_url || defaultLogo;
+                logoEl.alt = topAd.company_name || 'Sponsor Logo';
+                logoEl.onerror = () => { logoEl.src = defaultLogo; };
+            }
+            if (compEl) compEl.textContent = topAd.company_name || topAd.advertiser_name || 'Sponsored';
+            if (catEl) catEl.textContent = topAd.category || 'Deals & Offers';
+            titleEl.textContent = topAd.headline || topAd.title || (topAd.company_name + ' Deals');
+            if (bodyEl) {
+                if (topAd.body_text) {
+                    bodyEl.textContent = topAd.body_text;
+                    bodyEl.classList.remove('hidden');
+                } else {
+                    bodyEl.classList.add('hidden');
+                }
+            }
+            if (badgeEl) {
+                if (topAd.offer_badge && hasBanner) {
+                    badgeEl.textContent = topAd.offer_badge;
+                    badgeEl.classList.remove('hidden');
+                } else {
+                    badgeEl.classList.add('hidden');
+                }
+            }
+            if (badgeInlineEl) {
+                if (topAd.offer_badge && !hasBanner) {
+                    badgeInlineEl.textContent = topAd.offer_badge;
+                    badgeInlineEl.classList.remove('hidden');
+                } else {
+                    badgeInlineEl.classList.add('hidden');
+                }
+            }
+            const cleanPhone = String(topAd.contact_phone || '').replace(/[^0-9+\- ]/g, '').trim();
+            if (phoneEl && phoneTextEl) {
+                if (cleanPhone) {
+                    phoneEl.href = 'tel:' + cleanPhone.replace(/\s+/g, '');
+                    phoneTextEl.textContent = cleanPhone;
+                    phoneEl.classList.remove('hidden');
+                } else {
+                    phoneEl.classList.add('hidden');
+                }
+            }
+            linkEl.textContent = `${topAd.cta_text || 'View Offer'} →`;
+            const openHero = (e) => {
+                e.preventDefault();
+                recordAdClickAndOpen(topAd.id, topAd.target_url, 'dashboard_banner');
+            };
+            linkEl.onclick = openHero;
+            bannerEl.onclick = openHero;
+            bannerEl.classList.remove('hidden');
+
+            const dotsEl = document.getElementById('ad-banner-dots');
+            if (dotsEl && heroBannerAds.length > 1) {
+                Array.from(dotsEl.children).forEach((d, i) => {
+                    d.className = `h-1.5 rounded-full transition-all cursor-pointer ${i === heroBannerIdx ? 'w-5 bg-brand-900' : 'w-1.5 bg-slate-300 hover:bg-slate-400'}`;
+                });
+            }
+
+            if (!heroImpressedIds.has(Number(topAd.id))) {
+                heroImpressedIds.add(Number(topAd.id));
+                recordAdImpression(topAd.id, 'dashboard_banner');
+            }
+        }
+
+        function renderNoticeBoardSponsor(ads) {
+            const slot = document.getElementById('notice-board-sponsor-slot');
+            if (!slot) return;
+            if (!Array.isArray(ads) || !ads.length) {
+                slot.classList.add('hidden');
+                slot.innerHTML = '';
+                return;
+            }
+            const ad = ads[0];
+            const defaultLogo = appPath('/assets/icon-192.svg');
+            const logoSrc = ad.logo_url || defaultLogo;
+            const badge = ad.offer_badge ? `<span class="bg-amber-100 text-amber-900 text-[9px] font-black px-1.5 py-0.5 rounded-full border border-amber-200 uppercase whitespace-nowrap">${escapeHtml(ad.offer_badge)}</span>` : '';
+            slot.innerHTML = `
+                <div data-ad-id="${Number(ad.id)}" data-ad-url="${escapeHtml(ad.target_url || '')}" onclick="recordAdClickAndOpen(Number(this.dataset.adId), this.dataset.adUrl, 'notice_board')" class="flex items-center justify-between gap-3 p-3 rounded-xl bg-amber-50/50 hover:bg-amber-50 border border-amber-200/80 cursor-pointer transition">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-lg bg-white border border-amber-200 p-0.5 flex items-center justify-center overflow-hidden shrink-0">
+                            <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(ad.company_name || '')}" onerror="this.src='${escapeHtml(defaultLogo)}'" class="w-full h-full object-contain">
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[9px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">Sponsored</span>
+                                <span class="text-[11px] font-bold text-slate-900 truncate">${escapeHtml(ad.company_name || '')}</span>
+                                ${badge}
+                            </div>
+                            <p class="text-xs text-slate-700 font-medium truncate mt-0.5">${escapeHtml(ad.headline || '')}</p>
+                        </div>
+                    </div>
+                    <span class="px-3 py-1.5 bg-brand-900 text-white text-[11px] font-bold rounded-lg whitespace-nowrap shrink-0">${escapeHtml(ad.cta_text || 'View Offer')} →</span>
+                </div>
+            `;
+            slot.classList.remove('hidden');
+            recordAdImpression(ad.id, 'notice_board');
+        }
+
+        function renderDashboardSponsorCards(ads) {
+            const sec = document.getElementById('resident-dashboard-cards-section');
+            const grid = document.getElementById('resident-dashboard-cards-grid');
+            if (!sec || !grid) return;
+            if (!Array.isArray(ads) || !ads.length) {
+                sec.classList.add('hidden');
+                grid.innerHTML = '';
+                return;
+            }
+            const defaultLogo = appPath('/assets/icon-192.svg');
+            grid.innerHTML = ads.slice(0, 6).map(ad => {
+                const logoSrc = ad.logo_url || defaultLogo;
+                const bannerSrc = ad.banner_url || '';
+                const badge = ad.offer_badge ? `<span class="bg-amber-400 text-amber-950 font-black text-[10px] px-2 py-0.5 rounded-full shadow uppercase">${escapeHtml(ad.offer_badge)}</span>` : '';
+                return `
+                    <div data-ad-id="${Number(ad.id)}" data-ad-url="${escapeHtml(ad.target_url || '')}" onclick="recordAdClickAndOpen(Number(this.dataset.adId), this.dataset.adUrl, 'dashboard_cards')" class="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition overflow-hidden flex flex-col justify-between cursor-pointer">
+                        ${bannerSrc ? `
+                            <div class="relative w-full h-36 bg-slate-900 overflow-hidden">
+                                <img src="${escapeHtml(bannerSrc)}" alt="${escapeHtml(ad.headline || '')}" onerror="this.parentElement.classList.add('hidden')" class="w-full h-full object-cover object-top">
+                                ${badge ? `<div class="absolute top-2 left-2">${badge}</div>` : ''}
+                                <span class="absolute top-2 right-2 bg-black/60 text-white text-[9px] font-semibold px-1.5 py-0.5 rounded">Sponsored</span>
+                            </div>
+                        ` : ''}
+                        <div class="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+                            <div class="space-y-1.5">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <div class="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 p-0.5 flex items-center justify-center overflow-hidden shrink-0">
+                                        <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(ad.company_name || '')}" onerror="this.src='${escapeHtml(defaultLogo)}'" class="w-full h-full object-contain">
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <span class="font-bold text-xs text-slate-900 block truncate">${escapeHtml(ad.company_name || '')}</span>
+                                        <span class="text-[10px] text-slate-500 block truncate">${escapeHtml(ad.category || 'Deals')}</span>
+                                    </div>
+                                    ${(!bannerSrc && badge) ? badge : ''}
+                                </div>
+                                <h4 class="font-bold text-xs text-slate-900 leading-snug line-clamp-2">${escapeHtml(ad.headline || '')}</h4>
+                                ${ad.body_text ? `<p class="text-[11px] text-slate-600 line-clamp-2">${escapeHtml(ad.body_text)}</p>` : ''}
+                            </div>
+                            <div class="pt-2 border-t border-slate-100 flex items-center justify-end">
+                                <span class="px-3 py-1.5 bg-brand-900 text-white font-bold text-[11px] rounded-lg whitespace-nowrap">${escapeHtml(ad.cta_text || 'View Offer')} →</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            sec.classList.remove('hidden');
+            ads.slice(0, 6).forEach(ad => recordAdImpression(ad.id, 'dashboard_cards'));
         }
 
         function startHorizontalAutoScroll(track, cardsHtml, rafKey, speedPxPerFrame = 0.45) {

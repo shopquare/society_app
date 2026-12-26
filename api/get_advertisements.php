@@ -70,6 +70,10 @@ try {
     $banners = [];
     $belowWelcome = [];
     $carousel = [];
+    $dashboardCards = [];
+    $marketplaceAds = [];
+    $noticeBoardAds = [];
+    $communityForumAds = [];
     $cards = [];
     $offers = [];
 
@@ -94,6 +98,18 @@ try {
         }
         if (in_array('below_welcome', $locations, true) || in_array('all', $locations, true)) {
             $belowWelcome[] = $ad;
+        }
+        if (in_array('dashboard_cards', $locations, true) || in_array('all', $locations, true)) {
+            $dashboardCards[] = $ad;
+        }
+        if (in_array('marketplace', $locations, true) || in_array('all', $locations, true)) {
+            $marketplaceAds[] = $ad;
+        }
+        if (in_array('notice_board', $locations, true) || in_array('community', $locations, true) || in_array('all', $locations, true)) {
+            $noticeBoardAds[] = $ad;
+        }
+        if (in_array('community_forum', $locations, true) || in_array('all', $locations, true)) {
+            $communityForumAds[] = $ad;
         }
         if (in_array('dashboard_cards', $locations, true) || in_array('offers_deals', $locations, true) || in_array('marketplace', $locations, true) || in_array('community', $locations, true)) {
             $cards[] = $ad;
@@ -133,6 +149,10 @@ try {
         'banners' => $banners,
         'below_welcome' => $belowWelcome,
         'carousel' => $carousel,
+        'dashboard_cards' => $dashboardCards,
+        'marketplace' => $marketplaceAds,
+        'notice_board' => $noticeBoardAds,
+        'community_forum' => $communityForumAds,
         'cards' => $cards,
         'offers' => $offers,
         'adsense' => $adsense,

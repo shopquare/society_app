@@ -317,6 +317,10 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
                                     <input type="checkbox" name="display_locations[]" value="notice_board" class="rounded text-brand-900 focus:ring-brand-900">
                                     <span class="font-medium">Notice Board</span>
                                 </label>
+                                <label class="flex items-center gap-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs cursor-pointer hover:bg-slate-100">
+                                    <input type="checkbox" name="display_locations[]" value="community_forum" class="rounded text-brand-900 focus:ring-brand-900">
+                                    <span class="font-medium">Community Forum</span>
+                                </label>
                             </div>
                         </div>
 
@@ -652,8 +656,19 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
                     statusBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(calculatedStatus)}</span>`;
                 }
 
+                const locLabels = {
+                    dashboard_banner: 'Top Banner',
+                    below_welcome: 'Below Welcome',
+                    carousel: 'Brand Carousel',
+                    offers_deals: 'Offers Hub',
+                    dashboard_cards: 'Dashboard Cards',
+                    marketplace: 'Marketplace',
+                    notice_board: 'Notice Board',
+                    community_forum: 'Community Forum',
+                    community: 'Notice Board'
+                };
                 const locations = (ad.display_locations || '').split(',').map(l => l.trim()).filter(Boolean);
-                const locBadges = locations.slice(0, 2).map(l => `<span class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded text-[9px] font-medium border border-slate-200">${escapeHtml(l)}</span>`).join(' ') + (locations.length > 2 ? ` <span class="text-[9px] text-slate-400">+${locations.length - 2}</span>` : '');
+                const locBadges = locations.slice(0, 2).map(l => `<span class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded text-[9px] font-medium border border-slate-200">${escapeHtml(locLabels[l] || l)}</span>`).join(' ') + (locations.length > 2 ? ` <span class="text-[9px] text-slate-400">+${locations.length - 2}</span>` : '');
                 const isGlobalAd = ad.society_id === null || ad.society_id === '';
                 const planTier = ad.target_plan_tier || 'all';
                 let targetSocBadge = '';

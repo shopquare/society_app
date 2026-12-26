@@ -149,6 +149,7 @@ $upgradeGateHtml = ob_get_clean();
                 <option value="all">All Categories</option><option>General</option><option>Maintenance</option><option>Security</option><option>Financial</option><option>Events</option><option>Emergency</option><option>Important Updates</option>
             </select>
         </div>
+        <div id="comm-notice-sponsor-slot" class="hidden"></div>
         <div id="res-notices-list" class="space-y-3">Loading notices...</div>
     </section>
     <!-- TAB 7: NOTIFICATIONS INBOX -->
@@ -196,6 +197,76 @@ let calDate = new Date();
 let eventsCache = [];
 let commNotifsCache = [];
 let commNotifsUnread = 0;
+let commForumAds = [];
+let commNoticeAds = [];
+let commAdsLoaded = false;
+
+async function ensureCommAdsLoaded() {
+    if (commAdsLoaded) return;
+    commAdsLoaded = true;
+    try {
+        const res = await fetch(appPath('/api/get_advertisements.php?page=community'));
+        const json = await res.json();
+        if (res.ok && json.status === 'success') {
+            const payload = json.data || json;
+            commForumAds = payload.community_forum || [];
+            commNoticeAds = payload.notice_board || [];
+        }
+    } catch (_) {}
+}
+
+function trackCommAdEvent(adId, eventType, placement) {
+    fetch(appPath('/api/track_ad_event.php'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ csrf_token: csrf, ad_id: Number(adId), event_type: eventType, placement })
+    }).catch(() => {});
+}
+
+function openCommAd(adId, url, placement) {
+    trackCommAdEvent(adId, 'click', placement);
+    if (url && /^https?:\/\//i.test(url)) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+    }
+}
+
+function buildForumAdCardHtml(ad) {
+    const defaultLogo = appPath('/assets/icon-192.svg');
+    const logoSrc = ad.logo_url || defaultLogo;
+    const bannerSrc = ad.banner_url || '';
+    const badge = ad.offer_badge ? `<span class="bg-amber-400 text-amber-950 font-black text-[10px] px-2 py-0.5 rounded-full uppercase whitespace-nowrap">${escapeHtml(ad.offer_badge)}</span>` : '';
+    return `
+        <article data-ad-id="${Number(ad.id)}" data-ad-url="${escapeHtml(ad.target_url || '')}" onclick="openCommAd(Number(this.dataset.adId), this.dataset.adUrl, 'community_forum')" class="bg-amber-50/40 rounded-xl border border-amber-200 shadow-2xs overflow-hidden cursor-pointer hover:shadow-md transition">
+            ${bannerSrc ? `
+                <div class="relative w-full h-40 bg-slate-900 overflow-hidden">
+                    <img src="${escapeHtml(bannerSrc)}" alt="${escapeHtml(ad.headline || '')}" onerror="this.parentElement.classList.add('hidden')" class="w-full h-full object-cover object-top">
+                    ${badge ? `<div class="absolute top-2.5 left-2.5">${badge}</div>` : ''}
+                    <span class="absolute top-2.5 right-2.5 bg-black/60 text-white text-[9px] font-semibold px-1.5 py-0.5 rounded uppercase">Sponsored</span>
+                </div>
+            ` : ''}
+            <div class="p-4 space-y-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-lg bg-white border border-amber-200 p-0.5 flex items-center justify-center overflow-hidden shrink-0">
+                        <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(ad.company_name || '')}" onerror="this.src='${escapeHtml(defaultLogo)}'" class="w-full h-full object-contain">
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="font-bold text-xs text-slate-900 truncate">${escapeHtml(ad.company_name || 'Sponsor')}</span>
+                            <span class="text-[9px] font-bold uppercase text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-200">Sponsored</span>
+                            ${(!bannerSrc && badge) ? badge : ''}
+                        </div>
+                        <span class="text-[10px] text-slate-500 block truncate">${escapeHtml(ad.category || 'Offer')}</span>
+                    </div>
+                </div>
+                <h3 class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(ad.headline || '')}</h3>
+                ${ad.body_text ? `<p class="text-slate-600 line-clamp-2">${escapeHtml(ad.body_text)}</p>` : ''}
+                <div class="pt-2 border-t border-amber-200/60 flex justify-end">
+                    <span class="px-3.5 py-1.5 bg-brand-900 text-white font-bold text-xs rounded-lg whitespace-nowrap">${escapeHtml(ad.cta_text || 'View Offer')} →</span>
+                </div>
+            </div>
+        </article>
+    `;
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     const startTab = <?php echo json_encode($initTab); ?>;
@@ -383,11 +454,16 @@ async function submitSuggestion() {
 }
 
 async function loadDiscussions() {
+    await ensureCommAdsLoaded();
     const qs = new URLSearchParams({ category: document.getElementById('dc_filter').value, q: document.getElementById('dc_search').value });
     const j = await (await fetch(appPath('/api/community_discussions.php?'+qs.toString()))).json();
     const posts = j.posts || [];
     window.__commDiscPosts = posts;
-    document.getElementById('res-disc-list').innerHTML = posts.map((p, idx) => `
+    const shownForumAdIds = new Set();
+    let forumAdCursor = 0;
+    const chunks = [];
+    posts.forEach((p, idx) => {
+        chunks.push(`
         <div class="bg-white rounded-xl border ${Number(p.is_pinned)?'border-amber-400':'border-slate-200'} p-4 shadow-2xs space-y-2">
             <div class="flex justify-between items-center">
                 <span class="px-2 py-0.5 bg-slate-100 rounded font-bold">${escapeHtml(p.category)}</span>
@@ -410,7 +486,17 @@ async function loadDiscussions() {
             </div>
             <div id="comments-box-${Number(p.id)}" class="hidden pt-2 space-y-2"></div>
         </div>
-    `).join('') || '<div class="bg-white p-8 rounded-xl border text-center text-slate-400">No discussions yet. Start the first topic!</div>';
+        `);
+        // Inject a native sponsored card after every 3rd discussion post
+        if (commForumAds.length > 0 && ((idx + 1) % 3 === 0 || (idx === posts.length - 1 && posts.length < 3))) {
+            const ad = commForumAds[forumAdCursor % commForumAds.length];
+            forumAdCursor++;
+            chunks.push(buildForumAdCardHtml(ad));
+            shownForumAdIds.add(Number(ad.id));
+        }
+    });
+    document.getElementById('res-disc-list').innerHTML = chunks.join('') || '<div class="bg-white p-8 rounded-xl border text-center text-slate-400">No discussions yet. Start the first topic!</div>';
+    shownForumAdIds.forEach(id => trackCommAdEvent(id, 'impression', 'community_forum'));
 }
 function compressImageToBase64(file, maxDim = 1280, quality = 0.82) {
     return new Promise((resolve) => {
@@ -511,16 +597,48 @@ async function reportPost(id) {
 }
 
 async function loadNotices() {
+    await ensureCommAdsLoaded();
+    const slot = document.getElementById('comm-notice-sponsor-slot');
+    if (slot) {
+        if (commNoticeAds.length > 0) {
+            const ad = commNoticeAds[0];
+            const defaultLogo = appPath('/assets/icon-192.svg');
+            const badge = ad.offer_badge ? `<span class="bg-amber-100 text-amber-900 text-[9px] font-black px-1.5 py-0.5 rounded-full border border-amber-200 uppercase whitespace-nowrap">${escapeHtml(ad.offer_badge)}</span>` : '';
+            slot.innerHTML = `
+                <div data-ad-id="${Number(ad.id)}" data-ad-url="${escapeHtml(ad.target_url || '')}" onclick="openCommAd(Number(this.dataset.adId), this.dataset.adUrl, 'notice_board')" class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-amber-50/50 hover:bg-amber-50 border border-amber-200 cursor-pointer transition">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-lg bg-white border border-amber-200 p-0.5 flex items-center justify-center overflow-hidden shrink-0">
+                            <img src="${escapeHtml(ad.logo_url || defaultLogo)}" alt="${escapeHtml(ad.company_name || '')}" onerror="this.src='${escapeHtml(defaultLogo)}'" class="w-full h-full object-contain">
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[9px] font-bold uppercase text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">Sponsored</span>
+                                <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(ad.company_name || '')}</span>
+                                ${badge}
+                            </div>
+                            <p class="text-xs text-slate-700 font-medium truncate mt-0.5">${escapeHtml(ad.headline || '')}</p>
+                        </div>
+                    </div>
+                    <span class="px-3 py-1.5 bg-brand-900 text-white text-[11px] font-bold rounded-lg whitespace-nowrap shrink-0">${escapeHtml(ad.cta_text || 'View Offer')} →</span>
+                </div>
+            `;
+            slot.classList.remove('hidden');
+            trackCommAdEvent(ad.id, 'impression', 'notice_board');
+        } else {
+            slot.classList.add('hidden');
+            slot.innerHTML = '';
+        }
+    }
     const qs = new URLSearchParams({ category: document.getElementById('nt_cat').value, q: document.getElementById('nt_q').value });
     const j = await (await fetch(appPath('/api/get_notices.php?' + qs.toString()))).json();
     document.getElementById('res-notices-list').innerHTML = (j.data||[]).map(n => `
-        <div class="bg-white rounded-xl border ${Number(n.is_pinned)?'border-amber-400':'border-slate-200'} p-4 shadow-2xs">
-            <div class="flex justify-between items-center mb-1">
+        <div class="bg-white rounded-xl border ${Number(n.is_pinned)?'border-amber-400':'border-slate-200'} p-4 shadow-2xs min-w-0 overflow-hidden">
+            <div class="flex justify-between items-center mb-1 gap-2">
                 <span class="px-2 py-0.5 bg-blue-50 text-blue-800 rounded font-bold">${escapeHtml(n.category||'General')}</span>
-                <span class="text-slate-400">${escapeHtml(formatDisplayDate(n.created_at))}</span>
+                <span class="text-slate-400 shrink-0">${escapeHtml(formatDisplayDate(n.created_at))}</span>
             </div>
-            <h3 class="text-sm font-bold text-slate-900">${escapeHtml(n.title)}</h3>
-            <p class="text-slate-600 mt-1 whitespace-pre-wrap">${escapeHtml(n.content)}</p>
+            <h3 class="text-sm font-bold text-slate-900 break-words [overflow-wrap:anywhere]">${escapeHtml(n.title)}</h3>
+            <p class="text-slate-600 mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHtml(n.content)}</p>
             ${n.attachment_path ? `<a href="${appPath('/api/stream_media.php?bucket=notices&file=' + encodeURIComponent(String(n.attachment_path).split('/').pop()))}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2 text-brand-900 font-bold underline">📎 Download Attachment</a>` : ''}
         </div>
     `).join('');

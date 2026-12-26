@@ -61,6 +61,8 @@ $societyName = $_SESSION['society_name'] ?? 'Your Society';
                 <button type="button" onclick="filterMktCategory('Kids & Toys', this)" class="mkt-cat-btn px-3 py-1.5 rounded-full font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">🧸 Kids</button>
             </div>
 
+            <div id="mkt-sponsor-slot" class="hidden"></div>
+
             <div id="mkt-listings-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 <div class="col-span-full text-center py-12 text-slate-400">Loading marketplace items...</div>
             </div>
@@ -376,7 +378,66 @@ $societyName = $_SESSION['society_name'] ?? 'Your Society';
             } catch (_) {}
         }
 
-        document.addEventListener('DOMContentLoaded', loadMarketplaceListings);
+        async function loadMarketplaceSponsorAds() {
+            const slot = document.getElementById('mkt-sponsor-slot');
+            if (!slot) return;
+            try {
+                const res = await fetch(appPath('/api/get_advertisements.php?page=marketplace'));
+                const json = await res.json();
+                if (!res.ok || json.status !== 'success') return;
+                const payload = json.data || json;
+                const ads = payload.marketplace || [];
+                if (!ads.length) {
+                    slot.classList.add('hidden');
+                    slot.innerHTML = '';
+                    return;
+                }
+                const defaultLogo = appPath('/assets/icon-192.svg');
+                const ad = ads[0];
+                const badge = ad.offer_badge ? `<span class="bg-amber-400 text-slate-950 text-[9px] font-black px-2 py-0.5 rounded-full uppercase whitespace-nowrap">${escapeHtml(ad.offer_badge)}</span>` : '';
+                const bgImg = ad.banner_url ? `<img src="${escapeHtml(ad.banner_url)}" alt="" onerror="this.classList.add('hidden')" class="absolute inset-0 w-full h-full object-cover object-top">` : '';
+                slot.innerHTML = `
+                    <div data-ad-id="${Number(ad.id)}" data-ad-url="${escapeHtml(ad.target_url || '')}" onclick="handleMktAdClick(Number(this.dataset.adId), this.dataset.adUrl)" class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border border-indigo-500/30 shadow-md cursor-pointer p-4 flex items-center justify-between gap-3">
+                        ${bgImg}
+                        <div class="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/75 to-slate-950/50 pointer-events-none"></div>
+                        <span class="hidden sm:inline-block absolute top-2 right-2.5 z-10 bg-black/45 text-white/90 text-[9px] font-semibold px-1.5 py-0.5 rounded uppercase">Sponsored</span>
+                        <div class="relative z-10 flex items-center gap-3 min-w-0 flex-1">
+                            <div class="w-11 h-11 rounded-xl bg-white border border-white/25 p-1 flex items-center justify-center overflow-hidden shrink-0">
+                                <img src="${escapeHtml(ad.logo_url || defaultLogo)}" alt="${escapeHtml(ad.company_name || '')}" onerror="this.src='${escapeHtml(defaultLogo)}'" class="w-full h-full object-contain">
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold uppercase text-indigo-200">
+                                    <span class="truncate">${escapeHtml(ad.company_name || 'Sponsor')}</span>
+                                    ${badge}
+                                </div>
+                                <div class="font-bold text-white text-sm sm:text-base line-clamp-1">${escapeHtml(ad.headline || '')}</div>
+                            </div>
+                        </div>
+                        <span class="relative z-10 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-lg shadow whitespace-nowrap shrink-0">${escapeHtml(ad.cta_text || 'View Offer')} →</span>
+                    </div>
+                `;
+                slot.classList.remove('hidden');
+                fetch(appPath('/api/track_ad_event.php'), {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ csrf_token: csrfToken, ad_id: Number(ad.id), event_type: 'impression', placement: 'marketplace' })
+                }).catch(() => {});
+            } catch (_) {}
+        }
+
+        function handleMktAdClick(adId, targetUrl) {
+            fetch(appPath('/api/track_ad_event.php'), {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ csrf_token: csrfToken, ad_id: Number(adId), event_type: 'click', placement: 'marketplace' })
+            }).catch(() => {});
+            if (targetUrl && /^https?:\/\//i.test(targetUrl)) {
+                window.open(targetUrl, '_blank', 'noopener,noreferrer');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadMarketplaceListings();
+            loadMarketplaceSponsorAds();
+        });
     </script>
 </body>
 </html>
