@@ -114,8 +114,14 @@ try {
             dispatchNotification($conn, $notifPayload);
         }
     } else {
-        $notifPayload['role_ids'] = [3, 4];
+        $notifPayload['role_ids'] = [3];
+        $notifPayload['action_url'] = '/resident/community?tab=notices';
         dispatchNotification($conn, $notifPayload);
+
+        $guardPayload = $notifPayload;
+        $guardPayload['role_ids'] = [4];
+        $guardPayload['action_url'] = '/guard/dashboard?tab=circulars';
+        dispatchNotification($conn, $guardPayload);
     }
 
     logAudit($conn, $societyId, $userId, 'CREATE_NOTICE', 'notice', $noticeId, ['category' => $category, 'important' => $isImportant]);

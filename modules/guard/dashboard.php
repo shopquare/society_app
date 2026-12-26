@@ -367,6 +367,10 @@ try {
                     <button type="button" id="tab-btn-incidents" onclick="switchGuardTab('incidents')" class="px-4 py-2 bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 font-bold text-xs rounded-xl shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
                         <span>⚠️ Incidents</span>
                     </button>
+                    <button type="button" id="tab-btn-circulars" onclick="switchGuardTab('circulars')" class="px-4 py-2 bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 font-bold text-xs rounded-xl shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
+                        <span>📢 Circulars &amp; Alerts</span>
+                        <span id="guard-circulars-badge" class="hidden bg-rose-600 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full">0</span>
+                    </button>
                 </div>
 
                 <!-- Tab 1: Visitors Log -->
@@ -496,6 +500,43 @@ try {
                     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
                         <div class="p-4 border-b border-slate-100 font-bold text-slate-900 font-serif text-sm">Active & Recent Gate Incidents (Unresolved Stay Highlighted)</div>
                         <div id="guard-incidents-list" class="divide-y divide-slate-100 p-4 text-xs">Loading incidents...</div>
+                    </div>
+                </div>
+
+                <!-- Tab 5: Circulars & Alerts (Community Feed for Guards) -->
+                <div id="guard-tab-circulars" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                        <div class="p-4 border-b border-slate-100 flex items-center justify-between gap-2">
+                            <div>
+                                <h2 class="text-base font-bold text-slate-900 font-serif">📢 Society Circulars &amp; Notices</h2>
+                                <span class="text-[11px] text-slate-500">Official notices published by committee</span>
+                            </div>
+                            <button type="button" onclick="fetchGuardNotices()" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg cursor-pointer shrink-0">↻ Refresh</button>
+                        </div>
+                        <div class="p-3 border-b border-slate-100 bg-slate-50/60">
+                            <input type="search" id="guard-notice-q" aria-label="Search circulars" oninput="fetchGuardNotices()" placeholder="Search circulars..." class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                        </div>
+                        <div id="guard-notices-list" class="p-4 space-y-3 text-xs max-h-[32rem] overflow-y-auto sg-scroll-thin">Loading circulars...</div>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                        <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h2 class="text-base font-bold text-slate-900 font-serif">🔔 Broadcasts &amp; Alerts</h2>
+                                <span id="guard-notifs-subtitle" class="text-[11px] text-slate-500">Notifications addressed to security desk</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="fetchGuardCircularNotifs()" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg cursor-pointer">↻</button>
+                                <button type="button" onclick="markAllGuardNotifsRead()" class="px-2.5 py-1.5 bg-brand-900 hover:bg-brand-800 text-white text-xs font-bold rounded-lg cursor-pointer">✓ Mark All Read</button>
+                            </div>
+                        </div>
+                        <div class="p-3 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between gap-2 text-xs">
+                            <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+                                <input type="checkbox" id="guard-notif-unread" onchange="renderGuardCircularNotifs()" class="rounded border-slate-300">
+                                <span>Unread only</span>
+                            </label>
+                        </div>
+                        <div id="guard-notifs-list" class="p-4 space-y-3 text-xs max-h-[32rem] overflow-y-auto sg-scroll-thin">Loading notifications...</div>
                     </div>
                 </div>
             </div>
@@ -1754,13 +1795,15 @@ try {
                 visitors: document.getElementById('guard-tab-visitors'),
                 parcels: document.getElementById('guard-tab-parcels'),
                 handover: document.getElementById('guard-tab-handover'),
-                incidents: document.getElementById('guard-tab-incidents')
+                incidents: document.getElementById('guard-tab-incidents'),
+                circulars: document.getElementById('guard-tab-circulars')
             };
             const btnMap = {
                 visitors: document.getElementById('tab-btn-visitors'),
                 parcels: document.getElementById('tab-btn-parcels'),
                 handover: document.getElementById('tab-btn-handover'),
-                incidents: document.getElementById('tab-btn-incidents')
+                incidents: document.getElementById('tab-btn-incidents'),
+                circulars: document.getElementById('tab-btn-circulars')
             };
             Object.keys(tabMap).forEach(k => {
                 if (tabMap[k]) tabMap[k].classList.toggle('hidden', k !== tab);
@@ -1773,6 +1816,7 @@ try {
             if (tab === 'parcels') fetchGuardParcels();
             if (tab === 'handover') fetchGuardHandovers();
             if (tab === 'incidents') fetchGuardIncidents();
+            if (tab === 'circulars') fetchGuardCirculars();
         }
 
         async function fetchGuardHandovers() {
@@ -1949,9 +1993,202 @@ try {
             if (res.ok) fetchGuardIncidents();
         }
 
+        let guardNotifsCache = [];
+
+        function isSafeGuardUrl(url) {
+            return typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') && !/^\/\\/.test(url);
+        }
+
+        function isSelfGuardCircularsUrl(url) {
+            if (!isSafeGuardUrl(url)) return false;
+            try {
+                const u = new URL(url, window.location.origin);
+                return u.pathname.endsWith('/guard/dashboard') && u.searchParams.get('tab') === 'circulars';
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function updateGuardCircularsBadge(count) {
+            const c = Math.max(0, Number(count || 0));
+            const badge = document.getElementById('guard-circulars-badge');
+            if (badge) {
+                badge.textContent = c > 99 ? '99+' : String(c);
+                badge.classList.toggle('hidden', c <= 0);
+            }
+        }
+
+        async function fetchGuardCirculars() {
+            await Promise.all([fetchGuardNotices(), fetchGuardCircularNotifs(false)]);
+        }
+
+        async function fetchGuardNotices() {
+            const listEl = document.getElementById('guard-notices-list');
+            if (!listEl) return;
+            try {
+                const q = document.getElementById('guard-notice-q')?.value || '';
+                const qs = new URLSearchParams();
+                if (q.trim()) qs.set('q', q.trim());
+                const res = await fetch(appPath('/api/get_notices.php' + (qs.toString() ? '?' + qs.toString() : '')), { credentials: 'same-origin' });
+                const j = await res.json();
+                if (!res.ok || j.status !== 'success') {
+                    listEl.innerHTML = `<div class="text-center text-rose-700 py-4">${escapeHtml(j.message || 'Unable to load circulars.')}</div>`;
+                    return;
+                }
+                const items = j.data || [];
+                if (!items.length) {
+                    listEl.innerHTML = '<div class="text-center text-slate-400 py-6">No society circulars published yet.</div>';
+                    return;
+                }
+                listEl.innerHTML = items.map(n => {
+                    const pinned = Number(n.is_pinned) === 1;
+                    return `
+                        <article class="rounded-xl border ${pinned ? 'border-amber-400 bg-amber-50/30' : 'border-slate-200 bg-white'} p-3.5 space-y-1.5">
+                            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                <div class="flex items-center gap-1.5">
+                                    ${pinned ? '<span class="px-1.5 py-0.5 bg-amber-100 text-amber-900 rounded font-bold text-[10px]">📌 Pinned</span>' : ''}
+                                    <span class="px-2 py-0.5 bg-blue-50 text-blue-800 rounded font-bold text-[10px]">${escapeHtml(n.category || 'General')}</span>
+                                </div>
+                                <span class="text-[11px] text-slate-400">${escapeHtml(formatDisplayDate(n.created_at))}</span>
+                            </div>
+                            <h3 class="font-bold text-slate-900 text-sm">${escapeHtml(n.title || '')}</h3>
+                            <p class="text-slate-600 whitespace-pre-wrap leading-relaxed">${escapeHtml(n.content || '')}</p>
+                            ${n.attachment_path ? `<a href="${appPath('/api/stream_media.php?bucket=notices&file=' + encodeURIComponent(String(n.attachment_path).split('/').pop()))}" target="_blank" rel="noopener noreferrer" class="inline-block text-brand-900 font-bold underline">📎 Download Attachment</a>` : ''}
+                        </article>
+                    `;
+                }).join('');
+            } catch (_) {
+                listEl.innerHTML = '<div class="text-center text-rose-700 py-4">Network error loading circulars.</div>';
+            }
+        }
+
+        async function fetchGuardCircularNotifs(silent = false) {
+            const listEl = document.getElementById('guard-notifs-list');
+            const subEl = document.getElementById('guard-notifs-subtitle');
+            try {
+                const res = await fetch(appPath('/api/notifications.php?limit=50'), { credentials: 'same-origin' });
+                const j = await res.json();
+                if (!res.ok || j.status !== 'success') {
+                    if (!silent && listEl) {
+                        listEl.innerHTML = `<div class="text-center text-rose-700 py-4">${escapeHtml(j.message || 'Unable to load alerts.')}</div>`;
+                    }
+                    return;
+                }
+                guardNotifsCache = j.notifications || [];
+                const unread = Number(j.unread_count || 0);
+                updateGuardCircularsBadge(unread);
+                if (subEl) {
+                    subEl.textContent = unread > 0
+                        ? `${unread} unread alert(s) • Latest ${guardNotifsCache.length}`
+                        : `All caught up • Latest ${guardNotifsCache.length} alert(s)`;
+                }
+                if (!silent) renderGuardCircularNotifs();
+            } catch (_) {
+                if (!silent && listEl) {
+                    listEl.innerHTML = '<div class="text-center text-rose-700 py-4">Network error loading alerts.</div>';
+                }
+            }
+        }
+
+        function renderGuardCircularNotifs() {
+            const listEl = document.getElementById('guard-notifs-list');
+            if (!listEl) return;
+            const unreadOnly = Boolean(document.getElementById('guard-notif-unread')?.checked);
+            const items = guardNotifsCache.filter(n => !unreadOnly || Number(n.is_read) === 0);
+            if (!items.length) {
+                listEl.innerHTML = '<div class="text-center text-slate-400 py-6">No notifications to display.</div>';
+                return;
+            }
+            const prioBorder = {
+                Critical: 'border-l-4 border-l-rose-600 border-rose-200 bg-rose-50/40',
+                High: 'border-l-4 border-l-amber-500 border-amber-200 bg-amber-50/30',
+                Normal: 'border-l-4 border-l-blue-500 border-slate-200 bg-white',
+                Low: 'border-l-4 border-l-slate-300 border-slate-200 bg-white'
+            };
+            listEl.innerHTML = items.map(n => {
+                const isUnread = Number(n.is_read) === 0;
+                const prio = n.priority || 'Normal';
+                const safeUrl = isSafeGuardUrl(n.action_url || '') && !isSelfGuardCircularsUrl(n.action_url || '') ? n.action_url : '';
+                return `
+                    <article class="rounded-xl border ${prioBorder[prio] || prioBorder.Normal} p-3.5 space-y-1.5 ${isUnread ? '' : 'opacity-80'}">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1.5">
+                                ${isUnread ? '<span class="inline-block w-2 h-2 rounded-full bg-rose-600" aria-label="Unread"></span>' : ''}
+                                <span class="px-2 py-0.5 rounded font-bold text-[10px] ${prio === 'Critical' ? 'bg-rose-100 text-rose-800' : (prio === 'High' ? 'bg-amber-100 text-amber-900' : 'bg-blue-50 text-blue-800')}">${escapeHtml(prio)}</span>
+                            </div>
+                            <span class="text-[11px] text-slate-400">${escapeHtml(formatDisplayDateTime(n.created_at))}</span>
+                        </div>
+                        <h3 class="font-bold text-slate-900 text-sm">${escapeHtml(n.title || '')}</h3>
+                        <p class="text-slate-600 whitespace-pre-wrap leading-relaxed">${escapeHtml(n.message || '')}</p>
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            ${isUnread ? `<button type="button" data-guard-mark-id="${Number(n.id)}" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-bold cursor-pointer">✓ Mark Read</button>` : '<span class="text-[11px] text-emerald-700 font-semibold">Read</span>'}
+                            ${safeUrl ? `<button type="button" data-guard-open-id="${Number(n.id)}" data-guard-open-url="${escapeHtml(safeUrl)}" class="px-2.5 py-1 rounded-lg bg-brand-900 hover:bg-brand-800 text-white font-bold cursor-pointer">Open →</button>` : ''}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        async function markGuardNotifRead(id, actionUrl) {
+            if (!id) return;
+            try {
+                await fetch(appPath('/api/notifications.php'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'mark_read', id: id, csrf_token: csrfToken })
+                });
+                if (actionUrl && isSafeGuardUrl(actionUrl) && !isSelfGuardCircularsUrl(actionUrl)) {
+                    window.location.href = appPath(actionUrl);
+                    return;
+                }
+                await fetchGuardCircularNotifs(false);
+                if (typeof window.refreshNotifications === 'function') window.refreshNotifications(true);
+            } catch (_) {
+                showToast('Unable to update notification.', 'error');
+            }
+        }
+
+        async function markAllGuardNotifsRead() {
+            try {
+                const res = await fetch(appPath('/api/notifications.php'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'mark_all_read', csrf_token: csrfToken })
+                });
+                if (res.ok) {
+                    await fetchGuardCircularNotifs(false);
+                    if (typeof window.refreshNotifications === 'function') window.refreshNotifications(true);
+                    showToast('All alerts marked as read.', 'success');
+                }
+            } catch (_) {
+                showToast('Unable to mark alerts as read.', 'error');
+            }
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             fetchGuardHandovers();
             fetchGuardIncidents();
+            const guardNotifsList = document.getElementById('guard-notifs-list');
+            if (guardNotifsList) {
+                guardNotifsList.addEventListener('click', (ev) => {
+                    const markBtn = ev.target.closest('[data-guard-mark-id]');
+                    if (markBtn) {
+                        markGuardNotifRead(Number(markBtn.dataset.guardMarkId), '');
+                        return;
+                    }
+                    const openBtn = ev.target.closest('[data-guard-open-id]');
+                    if (openBtn) {
+                        markGuardNotifRead(Number(openBtn.dataset.guardOpenId), openBtn.dataset.guardOpenUrl || '');
+                    }
+                });
+            }
+            const urlTab = new URLSearchParams(window.location.search).get('tab');
+            if (urlTab === 'circulars') {
+                switchGuardTab('circulars');
+            } else {
+                fetchGuardCircularNotifs(true);
+            }
+            setInterval(() => fetchGuardCircularNotifs(true), 25000);
         });
 
         async function fetchGuardParcels() {

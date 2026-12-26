@@ -8,7 +8,16 @@ if (!isset($_SESSION['logged_in']) || !hasRole([1, 2, 3])) {
 require_once __DIR__ . '/../../includes/saas_guard.php';
 $csrfToken = generateCsrfToken();
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
-$initTab = htmlspecialchars((string)($_GET['tab'] ?? 'discussions'), ENT_QUOTES, 'UTF-8');
+$validCommTabs = ['discussions', 'polls', 'events', 'lostfound', 'suggestions', 'notices', 'notifications'];
+$rawInitTab = strtolower(trim((string)($_GET['tab'] ?? 'discussions')));
+$initTab = in_array($rawInitTab, $validCommTabs, true) ? $rawInitTab : 'discussions';
+$communityLocked = false;
+$upgradeGateHtml = '';
+ob_start();
+if (renderPlanUpgradeGateIfLocked($conn, (int)$_SESSION['society_id'], 'community_suite', 'Community Suite')) {
+    $communityLocked = true;
+}
+$upgradeGateHtml = ob_get_clean();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -23,14 +32,9 @@ $initTab = htmlspecialchars((string)($_GET['tab'] ?? 'discussions'), ENT_QUOTES,
 <?php $resActivePage = 'community'; $resPageTitle = 'Community Hub'; require_once __DIR__ . '/navbar.php'; ?>
 
 <main id="main-content" class="flex-grow max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-    <?php if (renderPlanUpgradeGateIfLocked($conn, (int)$_SESSION['society_id'], 'community_suite', 'Community Suite')): ?>
-</main>
-</body>
-</html>
-    <?php exit(); endif; ?>
     <div>
         <h1 class="text-2xl font-bold text-slate-900 font-serif">Society Community Hub</h1>
-        <p class="text-sm text-slate-500 mt-1">Participate in society polls, view upcoming events, browse circulars, and engage with neighbors.</p>
+        <p class="text-sm text-slate-500 mt-1">Participate in society polls, view upcoming events, browse circulars, check notifications, and engage with neighbors.</p>
     </div>
     <div class="flex flex-wrap gap-2">
         <?php foreach ([
@@ -39,11 +43,20 @@ $initTab = htmlspecialchars((string)($_GET['tab'] ?? 'discussions'), ENT_QUOTES,
             'events' => '🎉 Events Calendar',
             'lostfound' => '🔍 Lost & Found',
             'suggestions' => '💡 Suggestions',
-            'notices' => '📢 Circulars'
+            'notices' => '📢 Circulars',
+            'notifications' => '🔔 Notifications'
         ] as $k => $lbl): ?>
-            <button type="button" id="ctab-btn-<?php echo $k; ?>" onclick="switchCommTab('<?php echo $k; ?>')" class="px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer bg-white text-slate-700 border-slate-200"><?php echo $lbl; ?></button>
+            <button type="button" id="ctab-btn-<?php echo $k; ?>" onclick="switchCommTab('<?php echo $k; ?>')" class="px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer bg-white text-slate-700 border-slate-200 inline-flex items-center gap-1.5">
+                <span><?php echo $lbl; ?></span>
+                <?php if ($k === 'notifications'): ?>
+                    <span id="ctab-notifs-badge" class="hidden px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black leading-none">0</span>
+                <?php endif; ?>
+            </button>
         <?php endforeach; ?>
     </div>
+    <?php if ($communityLocked): ?>
+    <div id="ctab-upgrade-gate" class="hidden"><?php echo $upgradeGateHtml; ?></div>
+    <?php endif; ?>
 
     <!-- TAB 1: POLLS -->
     <section id="ctab-polls" class="hidden space-y-4 text-xs">
@@ -138,30 +151,99 @@ $initTab = htmlspecialchars((string)($_GET['tab'] ?? 'discussions'), ENT_QUOTES,
         </div>
         <div id="res-notices-list" class="space-y-3">Loading notices...</div>
     </section>
+    <!-- TAB 7: NOTIFICATIONS INBOX -->
+    <section id="ctab-notifications" class="hidden space-y-4 text-xs">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex flex-col gap-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-bold font-serif text-slate-900">Your Notifications &amp; Broadcasts</h2>
+                    <p id="ntf_summary" class="text-[11px] text-slate-500 mt-0.5">Loading your latest society updates...</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="loadCommNotifications()" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold cursor-pointer transition">↻ Refresh</button>
+                    <button type="button" onclick="markAllCommNotifsRead()" class="px-3 py-1.5 rounded-lg bg-brand-900 hover:bg-brand-800 text-white font-bold cursor-pointer transition">✓ Mark All Read</button>
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+                <input type="search" id="ntf_q" aria-label="Search notifications" oninput="renderCommNotifications()" placeholder="Search alerts, titles, messages..." class="flex-1 px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                <select id="ntf_cat" aria-label="Filter notifications by category" onchange="loadCommNotifications()" class="px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                    <option value="all">All Categories</option>
+                    <option value="society_notice">Broadcasts &amp; Notices</option>
+                    <option value="emergency_broadcast">Emergency Alerts</option>
+                    <option value="visitor_arrival">Visitor Arrivals</option>
+                    <option value="emergency_sos">Emergency SOS</option>
+                    <option value="payment_reminder">Payments &amp; Receipts</option>
+                    <option value="complaint_update">Helpdesk Updates</option>
+                    <option value="facility_booking">Facility Bookings</option>
+                    <option value="event_announcement">Events</option>
+                    <option value="poll_reminder">Polls</option>
+                    <option value="marketplace_alert">Marketplace</option>
+                </select>
+                <label class="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-200 rounded-lg bg-slate-50 font-semibold text-slate-700 cursor-pointer shrink-0">
+                    <input type="checkbox" id="ntf_unread" onchange="renderCommNotifications()" class="rounded border-slate-300">
+                    <span>Unread only</span>
+                </label>
+            </div>
+        </div>
+        <div id="res-notifs-list" class="space-y-3">Loading notifications...</div>
+    </section>
 </main>
 
 <script>
 const csrf = <?php echo json_encode($csrfToken); ?>;
+const communitySuiteLocked = <?php echo $communityLocked ? 'true' : 'false'; ?>;
 let calDate = new Date();
 let eventsCache = [];
+let commNotifsCache = [];
+let commNotifsUnread = 0;
 
-document.addEventListener('DOMContentLoaded', () => switchCommTab(<?php echo json_encode($initTab); ?>));
+document.addEventListener('DOMContentLoaded', () => {
+    const startTab = <?php echo json_encode($initTab); ?>;
+    switchCommTab(startTab);
+    if (startTab !== 'notifications') {
+        loadCommNotifications(true);
+    }
+    const notifsList = document.getElementById('res-notifs-list');
+    if (notifsList) {
+        notifsList.addEventListener('click', (ev) => {
+            const markBtn = ev.target.closest('[data-comm-mark-id]');
+            if (markBtn) {
+                markCommNotifRead(Number(markBtn.dataset.commMarkId), '');
+                return;
+            }
+            const openBtn = ev.target.closest('[data-comm-open-id]');
+            if (openBtn) {
+                markCommNotifRead(Number(openBtn.dataset.commOpenId), openBtn.dataset.commOpenUrl || '');
+            }
+        });
+    }
+});
 
 function switchCommTab(tab) {
-    const valid = ['discussions','polls','events','lostfound','suggestions','notices'];
+    const valid = ['discussions','polls','events','lostfound','suggestions','notices','notifications'];
+    const alwaysOpen = ['notices', 'notifications'];
     if (!valid.includes(tab)) tab = 'discussions';
+    const isBlocked = communitySuiteLocked && !alwaysOpen.includes(tab);
     valid.forEach(t => {
-        document.getElementById('ctab-' + t).classList.toggle('hidden', t !== tab);
-        document.getElementById('ctab-btn-' + t).className = t === tab
-            ? 'px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer bg-slate-900 text-white border-slate-900 shadow-xs'
-            : 'px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer bg-white text-slate-700 border-slate-200 hover:bg-slate-100';
+        const panel = document.getElementById('ctab-' + t);
+        if (panel) panel.classList.toggle('hidden', t !== tab || isBlocked);
+        const btn = document.getElementById('ctab-btn-' + t);
+        if (btn) {
+            btn.className = t === tab
+                ? 'px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer bg-slate-900 text-white border-slate-900 shadow-xs inline-flex items-center gap-1.5'
+                : 'px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer bg-white text-slate-700 border-slate-200 hover:bg-slate-100 inline-flex items-center gap-1.5';
+        }
     });
+    const gateEl = document.getElementById('ctab-upgrade-gate');
+    if (gateEl) gateEl.classList.toggle('hidden', !isBlocked);
+    if (isBlocked) return;
     if (tab === 'polls') loadPolls();
     if (tab === 'events') loadEvents();
     if (tab === 'lostfound') loadLostFound();
     if (tab === 'suggestions') loadSuggestions();
     if (tab === 'discussions') loadDiscussions();
     if (tab === 'notices') loadNotices();
+    if (tab === 'notifications') loadCommNotifications();
 }
 
 function toBase64(file) {
@@ -440,6 +522,163 @@ async function loadNotices() {
             ${n.attachment_path ? `<a href="${appPath('/api/stream_media.php?bucket=notices&file=' + encodeURIComponent(String(n.attachment_path).split('/').pop()))}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2 text-brand-900 font-bold underline">📎 Download Attachment</a>` : ''}
         </div>
     `).join('');
+}
+
+function isSafeCommUrl(url) {
+    return typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') && !/^\/\\/.test(url);
+}
+
+function isSelfNotifsUrl(url) {
+    if (!isSafeCommUrl(url)) return false;
+    try {
+        const u = new URL(url, window.location.origin);
+        return u.pathname.endsWith('/resident/community') && u.searchParams.get('tab') === 'notifications';
+    } catch (_) {
+        return false;
+    }
+}
+
+function updateCommNotifsBadge(count) {
+    commNotifsUnread = Math.max(0, Number(count || 0));
+    const badge = document.getElementById('ctab-notifs-badge');
+    if (badge) {
+        badge.textContent = commNotifsUnread > 99 ? '99+' : String(commNotifsUnread);
+        badge.classList.toggle('hidden', commNotifsUnread <= 0);
+    }
+}
+
+async function loadCommNotifications(silent = false) {
+    const listEl = document.getElementById('res-notifs-list');
+    const summaryEl = document.getElementById('ntf_summary');
+    try {
+        const cat = document.getElementById('ntf_cat')?.value || 'all';
+        const qs = new URLSearchParams({ limit: '50' });
+        if (cat && cat !== 'all') qs.set('category', cat);
+        const res = await fetch(appPath('/api/notifications.php?' + qs.toString()), { credentials: 'same-origin' });
+        const j = await res.json();
+        if (!res.ok || j.status !== 'success') {
+            if (!silent && listEl) {
+                listEl.innerHTML = `<div class="bg-white rounded-xl border border-rose-200 p-6 text-center text-rose-700 font-semibold">${escapeHtml(j.message || 'Unable to load notifications.')}</div>`;
+            }
+            return;
+        }
+        commNotifsCache = j.notifications || [];
+        updateCommNotifsBadge(j.unread_count || 0);
+        if (summaryEl) {
+            summaryEl.textContent = commNotifsUnread > 0
+                ? `${commNotifsUnread} unread notification(s) • Showing latest ${commNotifsCache.length}`
+                : `All caught up • Showing latest ${commNotifsCache.length} notification(s)`;
+        }
+        if (!silent) renderCommNotifications();
+    } catch (_) {
+        if (!silent && listEl) {
+            listEl.innerHTML = '<div class="bg-white rounded-xl border border-rose-200 p-6 text-center text-rose-700 font-semibold">Network error loading notifications.</div>';
+        }
+    }
+}
+
+function renderCommNotifications() {
+    const listEl = document.getElementById('res-notifs-list');
+    if (!listEl) return;
+    const q = (document.getElementById('ntf_q')?.value || '').trim().toLowerCase();
+    const unreadOnly = Boolean(document.getElementById('ntf_unread')?.checked);
+    const items = commNotifsCache.filter(n => {
+        if (unreadOnly && Number(n.is_read) !== 0) return false;
+        if (q) {
+            const hay = `${n.title || ''} ${n.message || ''} ${n.category || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+    if (!items.length) {
+        listEl.innerHTML = '<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500">No notifications match this filter.</div>';
+        return;
+    }
+    const prioBorder = {
+        Critical: 'border-l-4 border-l-rose-600 border-rose-200',
+        High: 'border-l-4 border-l-amber-500 border-amber-200',
+        Normal: 'border-l-4 border-l-blue-500 border-slate-200',
+        Low: 'border-l-4 border-l-slate-300 border-slate-200'
+    };
+    const prioBadge = {
+        Critical: 'bg-rose-100 text-rose-800',
+        High: 'bg-amber-100 text-amber-900',
+        Normal: 'bg-blue-50 text-blue-800',
+        Low: 'bg-slate-100 text-slate-600'
+    };
+    const catLabels = {
+        society_notice: 'Broadcast / Notice',
+        emergency_broadcast: 'Emergency Broadcast',
+        visitor_arrival: 'Visitor Arrival',
+        emergency_sos: 'Emergency SOS',
+        payment_reminder: 'Payment',
+        complaint_update: 'Helpdesk',
+        facility_booking: 'Facility',
+        event_announcement: 'Event',
+        poll_reminder: 'Poll',
+        marketplace_alert: 'Marketplace',
+        gate_handover: 'Handover'
+    };
+    listEl.innerHTML = items.map(n => {
+        const isUnread = Number(n.is_read) === 0;
+        const prio = n.priority || 'Normal';
+        const safeUrl = isSafeCommUrl(n.action_url || '') && !isSelfNotifsUrl(n.action_url || '') ? n.action_url : '';
+        const timeStr = typeof formatDisplayDateTime === 'function' ? formatDisplayDateTime(n.created_at) : (n.created_at || '');
+        return `
+            <article class="bg-white rounded-xl border ${prioBorder[prio] || prioBorder.Normal} p-4 shadow-2xs space-y-2 ${isUnread ? 'ring-1 ring-brand-900/10' : 'opacity-85'}">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        ${isUnread ? '<span class="inline-block w-2 h-2 rounded-full bg-rose-600" aria-label="Unread"></span>' : ''}
+                        <span class="px-2 py-0.5 rounded font-bold text-[10px] ${prioBadge[prio] || prioBadge.Normal}">${escapeHtml(prio)}</span>
+                        <span class="px-2 py-0.5 rounded font-semibold text-[10px] bg-slate-100 text-slate-700">${escapeHtml(catLabels[n.category] || n.category || 'Alert')}</span>
+                    </div>
+                    <span class="text-[11px] text-slate-400">${escapeHtml(timeStr)}</span>
+                </div>
+                <h3 class="text-sm font-bold text-slate-900">${escapeHtml(n.title || '')}</h3>
+                <p class="text-slate-600 whitespace-pre-wrap leading-relaxed">${escapeHtml(n.message || '')}</p>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    ${isUnread ? `<button type="button" data-comm-mark-id="${Number(n.id)}" class="px-3 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold cursor-pointer">✓ Mark Read</button>` : '<span class="text-[11px] text-emerald-700 font-semibold">Read</span>'}
+                    ${safeUrl ? `<button type="button" data-comm-open-id="${Number(n.id)}" data-comm-open-url="${escapeHtml(safeUrl)}" class="px-3 py-1 rounded-lg bg-brand-900 hover:bg-brand-800 text-white font-bold cursor-pointer">Open →</button>` : ''}
+                </div>
+            </article>
+        `;
+    }).join('');
+}
+
+async function markCommNotifRead(id, actionUrl) {
+    if (!id) return;
+    try {
+        await fetch(appPath('/api/notifications.php'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'mark_read', id: id, csrf_token: csrf })
+        });
+        if (actionUrl && isSafeCommUrl(actionUrl) && !isSelfNotifsUrl(actionUrl)) {
+            window.location.href = appPath(actionUrl);
+            return;
+        }
+        await loadCommNotifications();
+        if (typeof window.refreshNotifications === 'function') window.refreshNotifications(true);
+    } catch (_) {
+        showToast('Could not update notification status.', 'error');
+    }
+}
+
+async function markAllCommNotifsRead() {
+    try {
+        const res = await fetch(appPath('/api/notifications.php'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'mark_all_read', csrf_token: csrf })
+        });
+        if (res.ok) {
+            await loadCommNotifications();
+            if (typeof window.refreshNotifications === 'function') window.refreshNotifications(true);
+            showToast('All notifications marked as read.', 'success');
+        }
+    } catch (_) {
+        showToast('Could not mark notifications as read.', 'error');
+    }
 }
 </script>
 </body></html>

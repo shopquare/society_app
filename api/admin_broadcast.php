@@ -64,26 +64,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 jsonError('Broadcast title and message are required.', 400);
             }
 
-            $roleIds = match ($audience) {
-                'residents' => [3],
-                'guards' => [4],
-                'committee' => [1, 2],
-                default => [1, 2, 3, 4]
-            };
-
             $idemKey = 'bcast_' . date('YmdHis') . '_' . substr(md5($title . $message . $audience), 0, 8);
-            $res = dispatchNotification($conn, [
+            $basePayload = [
                 'society_id' => $societyId,
-                'role_ids' => $roleIds,
                 'category' => $isEmergency ? 'emergency_broadcast' : 'society_notice',
                 'priority' => $isEmergency ? 'Critical' : trim((string)($data['priority'] ?? 'High')),
                 'title' => $isEmergency ? ('🚨 EMERGENCY: ' . $title) : $title,
                 'message' => $message,
-                'action_url' => ($audience === 'guards') ? '/guard/dashboard?open_notifications=1' : '/resident/dashboard?open_notifications=1',
-                'idempotency_key' => $idemKey,
                 'channels' => $channels,
                 'scheduled_at' => $sched !== '' ? str_replace('T', ' ', $sched) . ':00' : null
-            ]);
+            ];
+
+            if ($audience === 'guards') {
+                $res = dispatchNotification($conn, $basePayload + [
+                    'role_ids' => [4],
+                    'action_url' => '/guard/dashboard?tab=circulars',
+                    'idempotency_key' => $idemKey,
+                ]);
+            } elseif ($audience === 'residents') {
+                $res = dispatchNotification($conn, $basePayload + [
+                    'role_ids' => [3],
+                    'action_url' => '/resident/community?tab=notifications',
+                    'idempotency_key' => $idemKey,
+                ]);
+            } elseif ($audience === 'committee') {
+                $res = dispatchNotification($conn, $basePayload + [
+                    'role_ids' => [1, 2],
+                    'action_url' => '/resident/community?tab=notifications',
+                    'idempotency_key' => $idemKey,
+                ]);
+            } else {
+                // Route residents/committee and guards to their respective dedicated tabs
+                $resMain = dispatchNotification($conn, $basePayload + [
+                    'role_ids' => [1, 2, 3],
+                    'action_url' => '/resident/community?tab=notifications',
+                    'idempotency_key' => $idemKey . '_rg',
+                ]);
+                $resGuards = dispatchNotification($conn, $basePayload + [
+                    'role_ids' => [4],
+                    'action_url' => '/guard/dashboard?tab=circulars',
+                    'idempotency_key' => $idemKey . '_g',
+                ]);
+                $res = [
+                    'dispatched' => (int)($resMain['dispatched'] ?? 0) + (int)($resGuards['dispatched'] ?? 0),
+                    'skipped' => (int)($resMain['skipped'] ?? 0) + (int)($resGuards['skipped'] ?? 0),
+                ];
+            }
 
             logAudit($conn, $societyId, $actorId, $isEmergency ? 'EMERGENCY_BROADCAST' : 'SOCIETY_BROADCAST', 'notification', null, ['audience' => $audience, 'dispatched' => $res['dispatched']]);
             jsonSuccess([
