@@ -94,8 +94,25 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         </article>
     </main>
 
-    <footer class="py-6 text-center text-xs text-slate-400">
-        &copy; <?php echo date('Y'); ?> SecureGate &bull; Nexaquare. All rights reserved.
+    <footer class="bg-slate-900 text-slate-400 py-6 text-center text-xs mt-auto border-t border-slate-800 px-4">
+        <div class="max-w-4xl mx-auto space-y-2">
+            <p>&copy; <?php echo date('Y'); ?> SecureGate &bull; Nexaquare. All rights reserved.</p>
+            <div class="flex flex-wrap justify-center gap-x-3 gap-y-1.5">
+                <a href="<?php echo $base; ?>/privacy" class="text-white font-semibold">Privacy Policy</a>
+                <span class="text-slate-600">&bull;</span>
+                <a href="<?php echo $base; ?>/terms" class="hover:text-white transition">Terms of Use</a>
+                <span class="text-slate-600">&bull;</span>
+                <a href="<?php echo $base; ?>/acceptable-use" class="hover:text-white transition">Acceptable Use</a>
+                <span class="text-slate-600">&bull;</span>
+                <a href="<?php echo $base; ?>/refund-policy" class="hover:text-white transition">Refund Policy</a>
+                <span class="text-slate-600">&bull;</span>
+                <a href="<?php echo $base; ?>/data-retention" class="hover:text-white transition">Data Retention</a>
+                <span class="text-slate-600">&bull;</span>
+                <a href="<?php echo $base; ?>/grievance" class="hover:text-white transition">Contact &amp; Grievance</a>
+                <span class="text-slate-600">&bull;</span>
+                <a href="<?php echo $base; ?>/download" class="hover:text-white transition">Download App</a>
+            </div>
+        </div>
     </footer>
 </body>
 </html>

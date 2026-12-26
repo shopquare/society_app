@@ -196,14 +196,26 @@ $apkDirectUrl = $base . '/download/apk';
 
     <!-- Footer -->
     <footer class="bg-slate-900 text-slate-400 py-6 text-center text-xs mt-auto border-t border-slate-800">
-        <div class="max-w-5xl mx-auto px-4">
-            <p>© <?php echo date('Y'); ?> SocietyHub. Built for modern gated communities.</p>
-            <div class="flex justify-center gap-4 mt-2">
+        <div class="max-w-5xl mx-auto px-4 space-y-2">
+            <p>© <?php echo date('Y'); ?> SocietyHub &bull; SecureGate. Built for modern gated communities.</p>
+            <div class="flex flex-wrap justify-center gap-x-3 gap-y-1.5">
                 <a href="<?php echo $base; ?>/login" class="hover:text-white transition">Sign In</a>
                 <span class="text-slate-600">•</span>
                 <a href="<?php echo $base; ?>/register" class="hover:text-white transition">Register</a>
                 <span class="text-slate-600">•</span>
                 <a href="<?php echo $apkDirectUrl; ?>" class="hover:text-white transition">Direct APK</a>
+                <span class="text-slate-600">•</span>
+                <a href="<?php echo $base; ?>/privacy" class="hover:text-white transition">Privacy Policy</a>
+                <span class="text-slate-600">•</span>
+                <a href="<?php echo $base; ?>/terms" class="hover:text-white transition">Terms of Use</a>
+                <span class="text-slate-600">•</span>
+                <a href="<?php echo $base; ?>/acceptable-use" class="hover:text-white transition">Acceptable Use</a>
+                <span class="text-slate-600">•</span>
+                <a href="<?php echo $base; ?>/refund-policy" class="hover:text-white transition">Refund Policy</a>
+                <span class="text-slate-600">•</span>
+                <a href="<?php echo $base; ?>/data-retention" class="hover:text-white transition">Data Retention</a>
+                <span class="text-slate-600">•</span>
+                <a href="<?php echo $base; ?>/grievance" class="hover:text-white transition">Contact &amp; Grievance</a>
             </div>
         </div>
     </footer>

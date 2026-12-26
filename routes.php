@@ -61,6 +61,31 @@ switch ($path) {
         require __DIR__ . '/modules/auth/privacy.php';
         break;
 
+    case '/terms':
+    case '/terms/':
+        require __DIR__ . '/modules/auth/terms.php';
+        break;
+
+    case '/acceptable-use':
+    case '/acceptable-use/':
+        require __DIR__ . '/modules/auth/acceptable_use.php';
+        break;
+
+    case '/refund-policy':
+    case '/refund-policy/':
+        require __DIR__ . '/modules/auth/refund_policy.php';
+        break;
+
+    case '/data-retention':
+    case '/data-retention/':
+        require __DIR__ . '/modules/auth/data_retention.php';
+        break;
+
+    case '/grievance':
+    case '/grievance/':
+        require __DIR__ . '/modules/auth/grievance.php';
+        break;
+
     case '/register':
         require __DIR__ . '/modules/auth/register.php';
         break;
