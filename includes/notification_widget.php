@@ -31,7 +31,7 @@ $notifInboxLabel = ($notifRoleId === 4) ? 'View all in Circulars & Alerts →' :
             <div class="p-6 text-center text-xs text-slate-500">Loading notifications...</div>
         </div>
         <div class="p-2.5 bg-slate-50 border-t border-slate-200 text-center">
-            <a href="<?php echo htmlspecialchars(appPath($notifInboxUrl), ENT_QUOTES, 'UTF-8'); ?>" class="text-xs font-bold text-brand-900 hover:underline inline-block"><?php echo htmlspecialchars($notifInboxLabel, ENT_QUOTES, 'UTF-8'); ?></a>
+            <a href="<?php echo htmlspecialchars(appBasePath() . $notifInboxUrl, ENT_QUOTES, 'UTF-8'); ?>" class="text-xs font-bold text-brand-900 hover:underline inline-block"><?php echo htmlspecialchars($notifInboxLabel, ENT_QUOTES, 'UTF-8'); ?></a>
         </div>
     </div>
 </div>
