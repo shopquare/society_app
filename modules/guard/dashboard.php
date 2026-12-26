@@ -1995,20 +1995,6 @@ try {
 
         let guardNotifsCache = [];
 
-        function isSafeGuardUrl(url) {
-            return typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') && !/^\/\\/.test(url);
-        }
-
-        function isSelfGuardCircularsUrl(url) {
-            if (!isSafeGuardUrl(url)) return false;
-            try {
-                const u = new URL(url, window.location.origin);
-                return u.pathname.endsWith('/guard/dashboard') && u.searchParams.get('tab') === 'circulars';
-            } catch (_) {
-                return false;
-            }
-        }
-
         function updateGuardCircularsBadge(count) {
             const c = Math.max(0, Number(count || 0));
             const badge = document.getElementById('guard-circulars-badge');
@@ -2108,7 +2094,6 @@ try {
             listEl.innerHTML = items.map(n => {
                 const isUnread = Number(n.is_read) === 0;
                 const prio = n.priority || 'Normal';
-                const safeUrl = isSafeGuardUrl(n.action_url || '') && !isSelfGuardCircularsUrl(n.action_url || '') ? n.action_url : '';
                 return `
                     <article class="rounded-xl border ${prioBorder[prio] || prioBorder.Normal} p-3.5 space-y-1.5 ${isUnread ? '' : 'opacity-80'}">
                         <div class="flex flex-wrap items-center justify-between gap-1.5">
@@ -2122,14 +2107,13 @@ try {
                         <p class="text-slate-600 whitespace-pre-wrap leading-relaxed">${escapeHtml(n.message || '')}</p>
                         <div class="flex flex-wrap items-center gap-2 pt-1">
                             ${isUnread ? `<button type="button" data-guard-mark-id="${Number(n.id)}" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-bold cursor-pointer">✓ Mark Read</button>` : '<span class="text-[11px] text-emerald-700 font-semibold">Read</span>'}
-                            ${safeUrl ? `<button type="button" data-guard-open-id="${Number(n.id)}" data-guard-open-url="${escapeHtml(safeUrl)}" class="px-2.5 py-1 rounded-lg bg-brand-900 hover:bg-brand-800 text-white font-bold cursor-pointer">Open →</button>` : ''}
                         </div>
                     </article>
                 `;
             }).join('');
         }
 
-        async function markGuardNotifRead(id, actionUrl) {
+        async function markGuardNotifRead(id) {
             if (!id) return;
             try {
                 await fetch(appPath('/api/notifications.php'), {
@@ -2137,10 +2121,6 @@ try {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action: 'mark_read', id: id, csrf_token: csrfToken })
                 });
-                if (actionUrl && isSafeGuardUrl(actionUrl) && !isSelfGuardCircularsUrl(actionUrl)) {
-                    window.location.href = appPath(actionUrl);
-                    return;
-                }
                 await fetchGuardCircularNotifs(false);
                 if (typeof window.refreshNotifications === 'function') window.refreshNotifications(true);
             } catch (_) {
@@ -2173,12 +2153,7 @@ try {
                 guardNotifsList.addEventListener('click', (ev) => {
                     const markBtn = ev.target.closest('[data-guard-mark-id]');
                     if (markBtn) {
-                        markGuardNotifRead(Number(markBtn.dataset.guardMarkId), '');
-                        return;
-                    }
-                    const openBtn = ev.target.closest('[data-guard-open-id]');
-                    if (openBtn) {
-                        markGuardNotifRead(Number(openBtn.dataset.guardOpenId), openBtn.dataset.guardOpenUrl || '');
+                        markGuardNotifRead(Number(markBtn.dataset.guardMarkId));
                     }
                 });
             }

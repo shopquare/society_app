@@ -83,6 +83,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $stmt->execute($params);
         $items = $stmt->fetchAll();
 
+        $roleId = (int)($_SESSION['role_id'] ?? 0);
+        $fallbackInbox = ($roleId === 4) ? '/guard/dashboard?tab=circulars' : '/resident/community?tab=notifications';
+        foreach ($items as &$row) {
+            $aUrl = (string)($row['action_url'] ?? '');
+            if ($aUrl === '' || str_contains($aUrl, 'open_notifications=1')) {
+                $row['action_url'] = $fallbackInbox;
+            }
+        }
+        unset($row);
+
         $cntStmt = $conn->prepare("SELECT COUNT(*) FROM sms_notifications WHERE user_id = :uid AND is_read = 0");
         $cntStmt->execute([':uid' => $userId]);
         $unreadCount = (int)$cntStmt->fetchColumn();

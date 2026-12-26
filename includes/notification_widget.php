@@ -3,6 +3,9 @@
 // Reusable Notification Bell, Popover Feed & Preferences Modal for Admin, Resident & Guard Headers
 
 $notifWidgetCsrf = generateCsrfToken();
+$notifRoleId = (int)($_SESSION['role_id'] ?? 0);
+$notifInboxUrl = ($notifRoleId === 4) ? '/guard/dashboard?tab=circulars' : '/resident/community?tab=notifications';
+$notifInboxLabel = ($notifRoleId === 4) ? 'View all in Circulars & Alerts →' : 'View all in Notifications →';
 ?>
 <div class="relative inline-block" id="notif-widget-root">
     <button type="button" id="notif-bell-btn" onclick="toggleNotifDrawer()" aria-expanded="false" aria-controls="notif-drawer" aria-haspopup="true" class="relative p-2 text-slate-200 hover:text-white hover:bg-white/10 rounded-lg transition cursor-pointer" aria-label="Notifications" title="Notifications">
@@ -26,6 +29,9 @@ $notifWidgetCsrf = generateCsrfToken();
         </div>
         <div id="notif-feed-list" class="max-h-80 sm:max-h-96 overflow-y-auto divide-y divide-slate-100 sg-scroll-thin">
             <div class="p-6 text-center text-xs text-slate-500">Loading notifications...</div>
+        </div>
+        <div class="p-2.5 bg-slate-50 border-t border-slate-200 text-center">
+            <a href="<?php echo htmlspecialchars(appPath($notifInboxUrl), ENT_QUOTES, 'UTF-8'); ?>" class="text-xs font-bold text-brand-900 hover:underline inline-block"><?php echo htmlspecialchars($notifInboxLabel, ENT_QUOTES, 'UTF-8'); ?></a>
         </div>
     </div>
 </div>
@@ -51,6 +57,21 @@ $notifWidgetCsrf = generateCsrfToken();
 <script>
 (function () {
     const widgetCsrf = <?php echo json_encode($notifWidgetCsrf); ?>;
+    const notifInboxUrl = <?php echo json_encode($notifInboxUrl); ?>;
+
+    function isLegacyOpenNotifUrl(url) {
+        return !url || typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//') || url.includes('open_notifications=1');
+    }
+
+    function isOnNotifInboxPage() {
+        try {
+            const target = new URL(appPath(notifInboxUrl), window.location.origin);
+            const cur = new URL(window.location.href);
+            return cur.pathname === target.pathname && cur.searchParams.get('tab') === target.searchParams.get('tab');
+        } catch (_) {
+            return false;
+        }
+    }
 
     async function refreshNotifications(silent = false) {
         const listEl = document.getElementById('notif-feed-list');
@@ -90,7 +111,7 @@ $notifWidgetCsrf = generateCsrfToken();
                 const pCls = prioColors[n.priority] || prioColors.Normal;
                 const timeStr = typeof formatDisplayDateTime === 'function' ? formatDisplayDateTime(n.created_at) : (n.created_at || '');
                 return `
-                    <button type="button" data-notif-id="${Number(n.id)}" data-notif-url="${escapeHtml(n.action_url || '')}" class="w-full text-left p-3.5 hover:bg-slate-100 transition cursor-pointer block ${pCls} ${unreadCls}">
+                    <button type="button" data-notif-id="${Number(n.id)}" data-notif-url="${escapeHtml(n.action_url || '')}" data-notif-cat="${escapeHtml(n.category || '')}" class="w-full text-left p-3.5 hover:bg-slate-100 transition cursor-pointer block ${pCls} ${unreadCls}">
                         <div class="flex items-start justify-between gap-2">
                             <span class="text-xs text-slate-900 font-bold">${escapeHtml(n.title)}</span>
                             <span class="text-[11px] text-slate-500 shrink-0">${escapeHtml(timeStr)}</span>
@@ -120,7 +141,7 @@ $notifWidgetCsrf = generateCsrfToken();
         document.getElementById('notif-prefs-modal')?.classList.add('hidden');
     };
 
-    window.handleNotifClick = async function (id, actionUrl) {
+    window.handleNotifClick = async function (id, actionUrl, category = '') {
         try {
             await fetch(appPath('/api/notifications.php'), {
                 method: 'POST',
@@ -128,8 +149,14 @@ $notifWidgetCsrf = generateCsrfToken();
                 body: JSON.stringify({ action: 'mark_read', id: id, csrf_token: widgetCsrf })
             });
             refreshNotifications(true);
-            if (actionUrl && typeof actionUrl === 'string' && actionUrl.startsWith('/') && !actionUrl.startsWith('//')) {
-                window.location.href = appPath(actionUrl);
+            const broadcastCats = ['society_notice', 'emergency_broadcast'];
+            const dest = (isLegacyOpenNotifUrl(actionUrl) || broadcastCats.includes(category))
+                ? notifInboxUrl
+                : actionUrl;
+            document.getElementById('notif-drawer')?.classList.add('hidden');
+            document.getElementById('notif-bell-btn')?.setAttribute('aria-expanded', 'false');
+            if (dest && dest.startsWith('/') && !dest.startsWith('//')) {
+                window.location.href = appPath(dest);
             }
         } catch (_) {}
     };
@@ -181,7 +208,7 @@ $notifWidgetCsrf = generateCsrfToken();
     document.addEventListener('click', (ev) => {
         const notifBtn = ev.target.closest('[data-notif-id]');
         if (notifBtn) {
-            handleNotifClick(Number(notifBtn.dataset.notifId), notifBtn.dataset.notifUrl || '');
+            handleNotifClick(Number(notifBtn.dataset.notifId), notifBtn.dataset.notifUrl || '', notifBtn.dataset.notifCat || '');
         }
     });
     document.addEventListener('change', (ev) => {
@@ -226,17 +253,13 @@ $notifWidgetCsrf = generateCsrfToken();
         try {
             const params = new URLSearchParams(window.location.search);
             if (params.get('open_notifications') === '1') {
-                const drawer = document.getElementById('notif-drawer');
-                const btn = document.getElementById('notif-bell-btn');
-                if (drawer) {
-                    drawer.classList.remove('hidden');
-                    btn?.setAttribute('aria-expanded', 'true');
-                    refreshNotifications(false);
-                }
                 params.delete('open_notifications');
                 const qs = params.toString();
                 const cleanUrl = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
                 window.history.replaceState({}, '', cleanUrl);
+                if (!isOnNotifInboxPage()) {
+                    window.location.replace(appPath(notifInboxUrl));
+                }
             }
         } catch (_) {}
     }

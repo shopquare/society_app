@@ -208,12 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
         notifsList.addEventListener('click', (ev) => {
             const markBtn = ev.target.closest('[data-comm-mark-id]');
             if (markBtn) {
-                markCommNotifRead(Number(markBtn.dataset.commMarkId), '');
-                return;
-            }
-            const openBtn = ev.target.closest('[data-comm-open-id]');
-            if (openBtn) {
-                markCommNotifRead(Number(openBtn.dataset.commOpenId), openBtn.dataset.commOpenUrl || '');
+                markCommNotifRead(Number(markBtn.dataset.commMarkId));
             }
         });
     }
@@ -223,6 +218,13 @@ function switchCommTab(tab) {
     const valid = ['discussions','polls','events','lostfound','suggestions','notices','notifications'];
     const alwaysOpen = ['notices', 'notifications'];
     if (!valid.includes(tab)) tab = 'discussions';
+    try {
+        const u = new URL(window.location.href);
+        if (u.searchParams.get('tab') !== tab) {
+            u.searchParams.set('tab', tab);
+            window.history.replaceState({}, '', u.pathname + u.search + u.hash);
+        }
+    } catch (_) {}
     const isBlocked = communitySuiteLocked && !alwaysOpen.includes(tab);
     valid.forEach(t => {
         const panel = document.getElementById('ctab-' + t);
@@ -524,20 +526,6 @@ async function loadNotices() {
     `).join('');
 }
 
-function isSafeCommUrl(url) {
-    return typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') && !/^\/\\/.test(url);
-}
-
-function isSelfNotifsUrl(url) {
-    if (!isSafeCommUrl(url)) return false;
-    try {
-        const u = new URL(url, window.location.origin);
-        return u.pathname.endsWith('/resident/community') && u.searchParams.get('tab') === 'notifications';
-    } catch (_) {
-        return false;
-    }
-}
-
 function updateCommNotifsBadge(count) {
     commNotifsUnread = Math.max(0, Number(count || 0));
     const badge = document.getElementById('ctab-notifs-badge');
@@ -622,7 +610,6 @@ function renderCommNotifications() {
     listEl.innerHTML = items.map(n => {
         const isUnread = Number(n.is_read) === 0;
         const prio = n.priority || 'Normal';
-        const safeUrl = isSafeCommUrl(n.action_url || '') && !isSelfNotifsUrl(n.action_url || '') ? n.action_url : '';
         const timeStr = typeof formatDisplayDateTime === 'function' ? formatDisplayDateTime(n.created_at) : (n.created_at || '');
         return `
             <article class="bg-white rounded-xl border ${prioBorder[prio] || prioBorder.Normal} p-4 shadow-2xs space-y-2 ${isUnread ? 'ring-1 ring-brand-900/10' : 'opacity-85'}">
@@ -638,14 +625,13 @@ function renderCommNotifications() {
                 <p class="text-slate-600 whitespace-pre-wrap leading-relaxed">${escapeHtml(n.message || '')}</p>
                 <div class="flex flex-wrap items-center gap-2 pt-1">
                     ${isUnread ? `<button type="button" data-comm-mark-id="${Number(n.id)}" class="px-3 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold cursor-pointer">✓ Mark Read</button>` : '<span class="text-[11px] text-emerald-700 font-semibold">Read</span>'}
-                    ${safeUrl ? `<button type="button" data-comm-open-id="${Number(n.id)}" data-comm-open-url="${escapeHtml(safeUrl)}" class="px-3 py-1 rounded-lg bg-brand-900 hover:bg-brand-800 text-white font-bold cursor-pointer">Open →</button>` : ''}
                 </div>
             </article>
         `;
     }).join('');
 }
 
-async function markCommNotifRead(id, actionUrl) {
+async function markCommNotifRead(id) {
     if (!id) return;
     try {
         await fetch(appPath('/api/notifications.php'), {
@@ -653,10 +639,6 @@ async function markCommNotifRead(id, actionUrl) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'mark_read', id: id, csrf_token: csrf })
         });
-        if (actionUrl && isSafeCommUrl(actionUrl) && !isSelfNotifsUrl(actionUrl)) {
-            window.location.href = appPath(actionUrl);
-            return;
-        }
         await loadCommNotifications();
         if (typeof window.refreshNotifications === 'function') window.refreshNotifications(true);
     } catch (_) {
