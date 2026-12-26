@@ -120,7 +120,7 @@ try {
 
         $guardPayload = $notifPayload;
         $guardPayload['role_ids'] = [4];
-        $guardPayload['action_url'] = '/guard/dashboard?tab=circulars';
+        $guardPayload['action_url'] = '/guard/notifications?tab=circulars';
         dispatchNotification($conn, $guardPayload);
     }
 

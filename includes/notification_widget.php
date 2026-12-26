@@ -9,7 +9,7 @@ if (in_array($notifRoleId, [1, 2], true)) {
     $notifInboxLabel = 'View all in My Notifications →';
     $notifAllowedPrefixes = (function_exists('isPlatformSuperAdmin') && isPlatformSuperAdmin()) ? ['/admin/', '/platform/'] : ['/admin/'];
 } elseif ($notifRoleId === 4) {
-    $notifInboxUrl = '/guard/dashboard?tab=circulars';
+    $notifInboxUrl = '/guard/notifications?tab=alerts';
     $notifInboxLabel = 'View all in Circulars & Alerts →';
     $notifAllowedPrefixes = ['/guard/'];
 } else {

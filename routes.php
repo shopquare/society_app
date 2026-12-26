@@ -259,6 +259,11 @@ switch ($path) {
         require __DIR__ . '/modules/guard/profile.php';
         break;
 
+    case '/guard/notifications':
+        requireRole(4);
+        require __DIR__ . '/modules/guard/notifications.php';
+        break;
+
     // --- 404 FALLBACK ---
     default:
         http_response_code(404);

@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $roleId = (int)($_SESSION['role_id'] ?? 0);
         $fallbackInbox = match ($roleId) {
             1, 2 => '/admin/notifications?tab=inbox',
-            4 => '/guard/dashboard?tab=circulars',
+            4 => '/guard/notifications?tab=alerts',
             default => '/resident/community?tab=notifications',
         };
         foreach ($items as &$row) {

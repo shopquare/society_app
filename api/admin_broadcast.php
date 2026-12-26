@@ -78,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($audience === 'guards') {
                 $res = dispatchNotification($conn, $basePayload + [
                     'role_ids' => [4],
-                    'action_url' => '/guard/dashboard?tab=circulars',
+                    'action_url' => '/guard/notifications?tab=alerts',
                     'idempotency_key' => $idemKey,
                 ]);
             } elseif ($audience === 'residents') {
@@ -107,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
                 $resGuards = dispatchNotification($conn, $basePayload + [
                     'role_ids' => [4],
-                    'action_url' => '/guard/dashboard?tab=circulars',
+                    'action_url' => '/guard/notifications?tab=alerts',
                     'idempotency_key' => $idemKey . '_g',
                 ]);
                 $res = [

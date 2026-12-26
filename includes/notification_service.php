@@ -10,7 +10,7 @@ require_once __DIR__ . '/saas_guard.php';
 function resolveDefaultNotificationUrlForRole(int $roleId): string {
     return match ($roleId) {
         1, 2 => '/admin/notifications?tab=inbox',
-        4 => '/guard/dashboard?tab=circulars',
+        4 => '/guard/notifications?tab=alerts',
         default => '/resident/community?tab=notifications',
     };
 }
