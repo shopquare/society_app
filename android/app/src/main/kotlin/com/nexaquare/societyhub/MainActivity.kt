@@ -36,14 +36,27 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.MobileAds
 import com.razorpay.Checkout
 import com.razorpay.PaymentData
 import com.razorpay.PaymentResultWithDataListener
@@ -60,6 +73,11 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         private set
     private var lastFailedUrl: String? = null
     private var showingErrorPage: Boolean = false
+    private val adMobEnabledState = mutableStateOf(false)
+    private val adMobUnitIdState = mutableStateOf("")
+    private var adMobInitialized: Boolean = false
+    private val adMobUnitRegex = Regex("^ca-app-pub-\\d{16}/\\d{10}$")
+    private val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var cameraPhotoUri: Uri? = null
     private var pendingCameraUri: Uri? = null
@@ -191,6 +209,16 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         } catch (e: Exception) {
             Log.w("MainActivity", "Razorpay preload warning: ${e.message}")
         }
+        // 2b. Initialize Google Mobile Ads SDK off main thread
+        Thread {
+            try {
+                MobileAds.initialize(this) {
+                    adMobInitialized = true
+                }
+            } catch (e: Exception) {
+                Log.w("MainActivity", "AdMob init warning: ${e.message}")
+            }
+        }.start()
 
         // 2. Request runtime permissions on Android 13+
         requestAppPermissions()
@@ -217,10 +245,14 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
             }
         })
 
-        // 6. Render the Full-Screen Hybrid Web Portal
+        // 6. Render the Full-Screen Hybrid Web Portal + Optional Free-Plan Resident AdMob Banner
         setContent {
+            val showAdMob by adMobEnabledState
+            val activeAdUnitId by adMobUnitIdState
             SocietyPortalView(
                 url = BuildConfig.BASE_URL,
+                showAdMob = showAdMob,
+                adMobUnitId = activeAdUnitId,
                 onWebViewCreated = { wv ->
                     webView = wv
                     setupWebView(wv)
@@ -482,6 +514,10 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                 if (url != null && url.startsWith("http", ignoreCase = true)) {
                     lastFailedUrl = url
                     showingErrorPage = false
+                    if (!isResidentPortalUrl(url)) {
+                        adMobEnabledState.value = false
+                        adMobUnitIdState.value = ""
+                    }
                 }
                 CookieManager.getInstance().flush()
                 try {
@@ -691,7 +727,36 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
             runOnUiThread {
                 showingErrorPage = false
                 lastFailedUrl = BuildConfig.BASE_URL
+                adMobEnabledState.value = false
+                adMobUnitIdState.value = ""
                 webView?.loadUrl(BuildConfig.BASE_URL)
+            }
+        }
+
+        @JavascriptInterface
+        fun setAdMobConfig(enabled: Boolean, unitId: String?) {
+            runOnUiThread {
+                val curUrl = webView?.url.orEmpty()
+                if (!enabled || showingErrorPage || !isResidentPortalUrl(curUrl)) {
+                    adMobEnabledState.value = false
+                    adMobUnitIdState.value = ""
+                    return@runOnUiThread
+                }
+                val cleanId = unitId?.trim().orEmpty()
+                val effectiveUnitId = if (BuildConfig.DEBUG) {
+                    testBannerAdUnitId
+                } else if (adMobUnitRegex.matches(cleanId)) {
+                    cleanId
+                } else {
+                    ""
+                }
+                if (effectiveUnitId.isNotEmpty()) {
+                    adMobUnitIdState.value = effectiveUnitId
+                    adMobEnabledState.value = true
+                } else {
+                    adMobEnabledState.value = false
+                    adMobUnitIdState.value = ""
+                }
             }
         }
 
@@ -1072,6 +1137,8 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
             lastFailedUrl = failedUrl
         }
         showingErrorPage = true
+        adMobEnabledState.value = false
+        adMobUnitIdState.value = ""
         runOnUiThread {
             try {
                 val template = assets.open("offline.html").bufferedReader().use { it.readText() }
@@ -1083,14 +1150,29 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
             }
         }
     }
+    private fun isResidentPortalUrl(url: String): Boolean {
+        return try {
+            val uri = Uri.parse(url)
+            val baseHost = Uri.parse(BuildConfig.BASE_URL).host.orEmpty().lowercase()
+            val host = uri.host.orEmpty().lowercase()
+            val path = uri.path.orEmpty().lowercase()
+            val sameHost = (baseHost.isNotEmpty() && (host == baseHost || host.endsWith(".$baseHost"))) ||
+                (BuildConfig.DEBUG && (host == "localhost" || host == "127.0.0.1"))
+            sameHost && path.contains("/resident/")
+        } catch (_: Exception) {
+            false
+        }
+    }
 }
 
 @Composable
 fun SocietyPortalView(
     url: String,
+    showAdMob: Boolean,
+    adMobUnitId: String,
     onWebViewCreated: (WebView) -> Unit
 ) {
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(androidx.compose.ui.graphics.Color(0xFF0F172A))
@@ -1098,7 +1180,9 @@ fun SocietyPortalView(
             .navigationBarsPadding()
     ) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
             factory = { context ->
                 WebView(context).apply {
                     layoutParams = android.view.ViewGroup.LayoutParams(
@@ -1108,6 +1192,39 @@ fun SocietyPortalView(
                     onWebViewCreated(this)
                 }
             }
+        )
+        if (showAdMob && adMobUnitId.isNotBlank()) {
+            AdMobAdaptiveBanner(adUnitId = adMobUnitId)
+        }
+    }
+}
+
+@Composable
+private fun AdMobAdaptiveBanner(adUnitId: String) {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val adWidthDp = configuration.screenWidthDp.coerceAtLeast(320)
+    val adView = remember(adUnitId, adWidthDp) {
+        AdView(context).apply {
+            this.adUnitId = adUnitId
+            setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, adWidthDp))
+            loadAd(AdRequest.Builder().build())
+        }
+    }
+    DisposableEffect(adView) {
+        onDispose {
+            try { adView.destroy() } catch (_: Exception) {}
+        }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(androidx.compose.ui.graphics.Color(0xFFFFFFFF)),
+        contentAlignment = Alignment.Center
+    ) {
+        AndroidView(
+            factory = { adView },
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }

@@ -112,7 +112,7 @@ function ensureDatabaseMigrated(PDO $conn): bool {
         return true;
     }
 
-    $schemaVersion = '2026_12_26_v2_r9';
+    $schemaVersion = '2026_12_26_v2_r10';
     try {
         if (!shouldSeedDemoData()) {
             $vStmt = $conn->prepare("SELECT version_key FROM sms_schema_versions WHERE version_key = :v LIMIT 1");
@@ -396,6 +396,8 @@ function ensureSchemaUpgrades(PDO $conn): void {
                 ads_enabled TINYINT(1) DEFAULT 1,
                 adsense_publisher_id VARCHAR(100) NULL,
                 adsense_slot_id VARCHAR(100) NULL,
+                admob_enabled TINYINT(1) NOT NULL DEFAULT 0,
+                admob_banner_unit_id VARCHAR(120) NULL,
                 allow_resident_ads TINYINT(1) DEFAULT 1,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 UNIQUE KEY uq_ad_settings_society (society_id),
@@ -548,6 +550,16 @@ function ensureSchemaUpgrades(PDO $conn): void {
         $chkPriority = $conn->query("SHOW COLUMNS FROM sms_advertisements LIKE 'priority'")->fetch();
         if (!$chkPriority) {
             execSqlStatementsWithFkFallback($conn, "ALTER TABLE sms_advertisements ADD COLUMN priority INT DEFAULT 5 AFTER target_audience");
+        }
+        try {
+            if (!$conn->query("SHOW COLUMNS FROM sms_ad_settings LIKE 'admob_enabled'")->fetch()) {
+                $conn->exec("ALTER TABLE sms_ad_settings ADD COLUMN admob_enabled TINYINT(1) NOT NULL DEFAULT 0 AFTER adsense_slot_id");
+            }
+            if (!$conn->query("SHOW COLUMNS FROM sms_ad_settings LIKE 'admob_banner_unit_id'")->fetch()) {
+                $conn->exec("ALTER TABLE sms_ad_settings ADD COLUMN admob_banner_unit_id VARCHAR(120) NULL AFTER admob_enabled");
+            }
+        } catch (Throwable $admobColEx) {
+            error_log('sms_ad_settings admob columns migration notice: ' . $admobColEx->getMessage());
         }
         execSqlStatementsWithFkFallback($conn, "
             ALTER TABLE sms_advertisements MODIFY COLUMN ad_type ENUM('Google_AdSense', 'Custom_Banner', 'Resident_Paid', 'Company_Sponsored') NOT NULL DEFAULT 'Company_Sponsored';

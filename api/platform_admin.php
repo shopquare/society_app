@@ -172,10 +172,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             ];
         }
 
-        $adsenseRow = $conn->query("SELECT ads_enabled AS adsense_enabled, adsense_publisher_id, adsense_slot_id FROM sms_ad_settings ORDER BY id ASC LIMIT 1")->fetch() ?: [
+        $adsenseRow = $conn->query("SELECT ads_enabled AS adsense_enabled, adsense_publisher_id, adsense_slot_id, COALESCE(admob_enabled, 0) AS admob_enabled, admob_banner_unit_id FROM sms_ad_settings ORDER BY id ASC LIMIT 1")->fetch() ?: [
             'adsense_enabled' => 0,
             'adsense_publisher_id' => '',
-            'adsense_slot_id' => ''
+            'adsense_slot_id' => '',
+            'admob_enabled' => 0,
+            'admob_banner_unit_id' => ''
         ];
 
         jsonSuccess([
@@ -408,6 +410,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             )->execute([':sid' => $primarySid, ':en' => $enabled, ':pub' => $pubId ?: null, ':slot' => $slotId ?: null]);
             logAudit($conn, $primarySid, $actorId, 'platform_adsense_updated', 'ad_settings', $primarySid, "Updated platform AdSense (enabled={$enabled})");
             jsonSuccess(['message' => 'Platform Google AdSense settings saved (applies to Free Plan societies only).']);
+        } elseif ($action === 'save_platform_admob') {
+            $enabled = !empty($data['admob_enabled']) ? 1 : 0;
+            $unitId = trim((string)($data['admob_banner_unit_id'] ?? ''));
+            if ($unitId !== '' && !preg_match('#^ca-app-pub-\d{16}/\d{10}$#', $unitId)) {
+                jsonError('Invalid AdMob Banner Ad Unit ID format. Expected: ca-app-pub-XXXXXXXXXXXXXXXX/YYYYYYYYYY', 400);
+            }
+            if ($enabled === 1 && $unitId === '') {
+                jsonError('Please enter your AdMob Banner Ad Unit ID before enabling Android AdMob.', 400);
+            }
+            $primarySid = (int)($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1);
+            $conn->prepare(
+                "INSERT INTO sms_ad_settings (society_id, ads_enabled, admob_enabled, admob_banner_unit_id, allow_resident_ads)
+                 VALUES (:sid, 0, :en, :uid, 1)
+                 ON DUPLICATE KEY UPDATE
+                 admob_enabled = VALUES(admob_enabled),
+                 admob_banner_unit_id = VALUES(admob_banner_unit_id)"
+            )->execute([':sid' => $primarySid, ':en' => $enabled, ':uid' => $unitId ?: null]);
+            logAudit($conn, $primarySid, $actorId, 'platform_admob_updated', 'ad_settings', $primarySid, "Updated platform Android AdMob (enabled={$enabled})");
+            jsonSuccess(['message' => 'Platform Android AdMob settings saved (applies to Free Plan resident app users only).']);
         } elseif ($action === 'toggle_user_status') {
             $uid = (int)($data['user_id'] ?? 0);
             $newSt = trim((string)($data['status'] ?? 'active'));

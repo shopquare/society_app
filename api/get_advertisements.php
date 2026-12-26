@@ -24,6 +24,7 @@ foreach ($prohibitedPages as $prohibited) {
             'cards' => [],
             'offers' => [],
             'adsense' => null,
+            'admob' => ['enabled' => false, 'unit_id' => ''],
             'notice' => 'Advertisements are strictly prohibited on security, emergency, and authentication interfaces.'
         ]);
     }
@@ -128,11 +129,13 @@ try {
         $filteredAds = array_values($filteredAds);
     }
 
-    // 2. Fetch Platform AdSense config (ONLY shown to Free Plan societies)
+    // 2. Fetch Platform AdSense & Android AdMob config (STRICTLY Free Plan societies + AdMob Residents only)
     $adsense = null;
+    $admob = ['enabled' => false, 'unit_id' => ''];
     if (($subCtx['plan_slug'] ?? '') === 'free') {
         $settings = $conn->query(
-            "SELECT ads_enabled AS adsense_enabled, adsense_publisher_id, adsense_slot_id
+            "SELECT ads_enabled AS adsense_enabled, adsense_publisher_id, adsense_slot_id,
+                    COALESCE(admob_enabled, 0) AS admob_enabled, admob_banner_unit_id
              FROM sms_ad_settings
              ORDER BY id ASC LIMIT 1"
         )->fetch();
@@ -140,6 +143,14 @@ try {
             $adsense = [
                 'publisher_id' => $settings['adsense_publisher_id'],
                 'slot_id' => $settings['adsense_slot_id']
+            ];
+        }
+        $callerRoleId = (int)($_SESSION['role_id'] ?? 0);
+        $admobUnit = trim((string)($settings['admob_banner_unit_id'] ?? ''));
+        if ($settings && !empty($settings['admob_enabled']) && $admobUnit !== '' && $callerRoleId === 3) {
+            $admob = [
+                'enabled' => true,
+                'unit_id' => $admobUnit
             ];
         }
     }
@@ -156,6 +167,7 @@ try {
         'cards' => $cards,
         'offers' => $offers,
         'adsense' => $adsense,
+        'admob' => $admob,
         'count' => count($filteredAds)
     ]);
 } catch (Throwable $e) {

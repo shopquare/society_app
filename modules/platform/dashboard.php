@@ -297,6 +297,32 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 <button type="submit" class="py-2.5 px-4 bg-brand-900 text-white font-bold rounded-lg cursor-pointer">Save AdSense Settings</button>
             </form>
         </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 font-serif">Platform Android AdMob (Free Plan Only)</h2>
+                    <p class="text-xs text-slate-500">Only Developer / Platform Super Admin can control Android AdMob. Adaptive bottom banners show strictly to Residents on Free Community plans inside the APK (never on Login, Guard, Admin, or SOS screens).</p>
+                </div>
+                <span class="px-2.5 py-1 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold">Android APK &bull; Free Tier</span>
+            </div>
+            <div class="mb-3 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                <span><strong>Manifest App ID:</strong> <code class="font-mono text-slate-800">ca-app-pub-6326713976005779~7420503908</code></span>
+                <span><strong>app-ads.txt:</strong> <a href="<?php echo $base; ?>/app-ads.txt" target="_blank" rel="noopener noreferrer" class="text-brand-900 font-semibold underline">/app-ads.txt</a></span>
+            </div>
+            <form onsubmit="event.preventDefault(); savePlatformAdmob();" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end text-xs">
+                <label class="inline-flex items-center gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg font-bold text-slate-800 cursor-pointer">
+                    <input type="checkbox" id="plat-admob-en" class="w-4 h-4">
+                    <span>Enable Android AdMob</span>
+                </label>
+                <div class="sm:col-span-2">
+                    <label class="block font-semibold text-slate-700 mb-1">Banner Ad Unit ID (Slash <code class="font-mono">/</code> format)</label>
+                    <input type="text" id="plat-admob-unit" placeholder="ca-app-pub-6326713976005779/YYYYYYYYYY" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono">
+                </div>
+                <button type="submit" class="py-2.5 px-4 bg-brand-900 text-white font-bold rounded-lg cursor-pointer">Save AdMob Settings</button>
+            </form>
+            <p class="text-[11px] text-slate-400 mt-2">Note: Debug APK builds automatically display Google's official test banner ID so you never risk invalid-traffic flags while testing.</p>
+        </div>
     </main>
 
     <!-- Support Ticket Reply Modal -->
@@ -573,6 +599,10 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 document.getElementById('plat-ads-en').checked = Boolean(Number(d.adsense.adsense_enabled));
                 document.getElementById('plat-ads-pub').value = d.adsense.adsense_publisher_id || '';
                 document.getElementById('plat-ads-slot').value = d.adsense.adsense_slot_id || '';
+                const admEn = document.getElementById('plat-admob-en');
+                const admUnit = document.getElementById('plat-admob-unit');
+                if (admEn) admEn.checked = Boolean(Number(d.adsense.admob_enabled));
+                if (admUnit) admUnit.value = d.adsense.admob_banner_unit_id || '';
             }
         }
 
@@ -784,6 +814,19 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     adsense_enabled: document.getElementById('plat-ads-en').checked ? 1 : 0,
                     adsense_publisher_id: document.getElementById('plat-ads-pub').value.trim(),
                     adsense_slot_id: document.getElementById('plat-ads-slot').value.trim()
+                })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Saved', res.ok ? 'success' : 'error');
+        }
+
+        async function savePlatformAdmob() {
+            const res = await fetch(appPath('/api/platform_admin.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    csrf_token: csrfToken, action: 'save_platform_admob',
+                    admob_enabled: document.getElementById('plat-admob-en').checked ? 1 : 0,
+                    admob_banner_unit_id: document.getElementById('plat-admob-unit').value.trim()
                 })
             });
             const r = await res.json();

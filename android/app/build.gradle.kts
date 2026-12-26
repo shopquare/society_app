@@ -96,6 +96,7 @@ dependencies {
   implementation(libs.firebase.messaging)
   implementation("androidx.fragment:fragment-ktx:1.8.6")
   implementation("com.razorpay:checkout:1.6.41")
+  implementation("com.google.android.gms:play-services-ads:23.6.0")
 
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)

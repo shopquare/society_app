@@ -109,5 +109,17 @@ $resNavItems = [
     document.addEventListener('DOMContentLoaded', () => {
         const mainEl = document.querySelector('main');
         if (mainEl && !mainEl.id) mainEl.id = 'main-content';
+        // Sync native Android AdMob banner strictly for Free Plan resident accounts
+        if (window.SecureGateNative && typeof window.SecureGateNative.setAdMobConfig === 'function') {
+            fetch(appPath('/api/get_advertisements.php?page=' + encodeURIComponent(<?php echo json_encode($resActivePage); ?>)), { credentials: 'same-origin' })
+                .then(r => r.ok ? r.json() : null)
+                .then(j => {
+                    const admob = (j && j.status === 'success' && ((j.data && j.data.admob) || j.admob)) || null;
+                    window.SecureGateNative.setAdMobConfig(Boolean(admob && admob.enabled), (admob && admob.unit_id) ? String(admob.unit_id) : '');
+                })
+                .catch(() => {
+                    window.SecureGateNative.setAdMobConfig(false, '');
+                });
+        }
     });
 </script>

@@ -35,6 +35,14 @@ if (preg_match('#^/(apk(/.*)?|download/apk)$#i', $path)) {
     exit;
 }
 
+// Serve app-ads.txt for Google AdMob verification
+if ($path === '/app-ads.txt') {
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: public, max-age=3600');
+    echo "google.com, pub-6326713976005779, DIRECT, f08c47fec0942fa0\n";
+    exit;
+}
+
 // Serve clean SVG favicon so /favicon.ico never returns 404
 if ($path === '/favicon.ico') {
     header('Content-Type: image/svg+xml; charset=utf-8');

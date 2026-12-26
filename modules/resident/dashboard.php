@@ -1977,9 +1977,22 @@ try {
                     // 3. Render Notice Board Sponsor & Dashboard Cards placements
                     renderNoticeBoardSponsor(noticeBoardAds);
                     renderDashboardSponsorCards(dashboardCardAds);
+
+                    // 4. Sync native Android AdMob banner strictly for Free Plan residents
+                    window.__lastAdMobConfig = adPayload.admob || { enabled: false, unit_id: '' };
+                    applyNativeAdMobConfig(window.__lastAdMobConfig);
                 }
             } catch (e) {
                 console.warn('Ad loader notice:', e);
+                applyNativeAdMobConfig({ enabled: false, unit_id: '' });
+            }
+        }
+
+        function applyNativeAdMobConfig(cfg) {
+            if (window.SecureGateNative && typeof window.SecureGateNative.setAdMobConfig === 'function') {
+                const enabled = Boolean(cfg && cfg.enabled);
+                const unitId = (cfg && cfg.unit_id) ? String(cfg.unit_id) : '';
+                window.SecureGateNative.setAdMobConfig(enabled, unitId);
             }
         }
 
@@ -4154,10 +4167,12 @@ try {
         // --- EMERGENCY SOS UTILITIES ---
         function openEmergencyModal() {
             document.getElementById('emergency-sos-modal').classList.remove('hidden');
+            applyNativeAdMobConfig({ enabled: false, unit_id: '' });
         }
 
         function closeEmergencyModal() {
             document.getElementById('emergency-sos-modal').classList.add('hidden');
+            if (window.__lastAdMobConfig) applyNativeAdMobConfig(window.__lastAdMobConfig);
         }
 
         async function submitEmergencySos() {

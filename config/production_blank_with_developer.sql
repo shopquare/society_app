@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS `sms_ad_settings` (
   `ads_enabled` tinyint(1) DEFAULT 1,
   `adsense_publisher_id` varchar(100) DEFAULT NULL,
   `adsense_slot_id` varchar(100) DEFAULT NULL,
+  `admob_enabled` tinyint(1) NOT NULL DEFAULT 0,
+  `admob_banner_unit_id` varchar(120) DEFAULT NULL,
   `allow_resident_ads` tinyint(1) DEFAULT 1,
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
