@@ -87,6 +87,7 @@ function dispatchNotification(PDO $conn, array $payload): array {
 
     $dispatched = 0;
     $skipped = 0;
+    $criticalSentViaChannel = [];
     $primaryChan = (string)($channels[0] ?? 'in_app');
     $nowStr = date('Y-m-d H:i:s');
     $isScheduledFuture = ($scheduledAt !== null && strtotime($scheduledAt) > time());
@@ -155,14 +156,97 @@ function dispatchNotification(PDO $conn, array $payload): array {
                     continue;
                 }
 
-                if ($chan === 'in_app' || $chan === 'android') {
-                    // Available immediately via notifications feed / polling endpoint
+                $isCriticalAlert = ($priority === 'Critical' || $category === 'emergency_sos');
+                if ($chan === 'in_app') {
+                    // Available immediately in the in-app bell icon feed
                     $insDeliv->execute([
-                        ':nid' => $notifId, ':sid' => $societyId, ':uid' => $uid, ':chan' => $chan,
+                        ':nid' => $notifId, ':sid' => $societyId, ':uid' => $uid, ':chan' => 'in_app',
                         ':prio' => $priority, ':st' => $isScheduledFuture ? 'Pending' : 'Sent',
                         ':att' => 1, ':resp' => 'Stored in unified notification ledger',
                         ':sched' => $scheduledAt, ':sent' => $isScheduledFuture ? null : $nowStr
                     ]);
+                } elseif ($chan === 'android') {
+                    if ($isScheduledFuture) {
+                        $insDeliv->execute([
+                            ':nid' => $notifId, ':sid' => $societyId, ':uid' => $uid, ':chan' => 'android',
+                            ':prio' => $priority, ':st' => 'Pending', ':att' => 0,
+                            ':resp' => 'Queued for scheduled Android FCM push', ':sched' => $scheduledAt, ':sent' => null
+                        ]);
+                    } else {
+                        try {
+                            require_once __DIR__ . '/fcm_helper.php';
+                            $safeActionUrl = ($actionUrl !== null && str_starts_with($actionUrl, '/') && !str_starts_with($actionUrl, '//'))
+                                ? $actionUrl
+                                : '/resident/dashboard';
+
+                            if ($isCriticalAlert) {
+                                // Critical / SOS keeps loud data-only alarm FCM push (sent once, never double-pushed)
+                                $fcmRes = sendFcmPushToUsers($conn, [$uid], [
+                                    'type' => $category,
+                                    'priority' => $priority,
+                                    'title' => $title,
+                                    'message' => $message,
+                                    'reference_id' => (string)($refId ?? 0),
+                                    'action_url' => (string)($actionUrl ?? '/guard/dashboard'),
+                                ]);
+                                $criticalSentViaChannel[$uid] = true;
+                                $chanLabel = 'societyhub_gate_alerts_v2';
+                            } else {
+                                // Important vs General soft notification channels (hybrid notification + data payload)
+                                $isImportant = ($priority === 'High' || in_array($category, ['payment_reminder', 'complaint_update', 'gate_handover'], true));
+                                $chanLabel = $isImportant ? 'societyhub_important_alerts' : 'societyhub_general_notifications';
+                                $fcmPriority = $isImportant ? 'HIGH' : 'NORMAL';
+                                $fcmRes = sendFcmPushToUsers($conn, [$uid], [
+                                    'type' => $category,
+                                    'priority' => $priority,
+                                    'title' => $title,
+                                    'message' => $message,
+                                    'reference_id' => (string)($refId ?? 0),
+                                    'action_url' => $safeActionUrl,
+                                    'channel_id' => $chanLabel,
+                                    'sound_mode' => 'soft',
+                                ], [
+                                    'priority' => $fcmPriority,
+                                    'ttl' => '86400s',
+                                    'notification' => [
+                                        'title' => $title,
+                                        'body' => mb_substr($message, 0, 200),
+                                        'channel_id' => $chanLabel,
+                                    ],
+                                ]);
+                            }
+
+                            if (($fcmRes['sent'] ?? 0) > 0) {
+                                $dStatus = 'Sent';
+                                $dResp = "FCM delivered to {$fcmRes['sent']} device(s) [{$chanLabel}]";
+                                $dSentAt = $nowStr;
+                            } elseif (!empty($fcmRes['skipped'])) {
+                                $dStatus = 'Skipped';
+                                $dResp = "FCM skipped: {$fcmRes['skipped']}";
+                                $dSentAt = null;
+                            } elseif (!empty($fcmRes['no_tokens'])) {
+                                $dStatus = 'Skipped';
+                                $dResp = 'No registered Android device token';
+                                $dSentAt = null;
+                            } else {
+                                $dStatus = 'Failed';
+                                $dResp = 'FCM delivery failed (' . (int)($fcmRes['failed'] ?? 0) . ' token(s))';
+                                $dSentAt = null;
+                            }
+                            $insDeliv->execute([
+                                ':nid' => $notifId, ':sid' => $societyId, ':uid' => $uid, ':chan' => 'android',
+                                ':prio' => $priority, ':st' => $dStatus, ':att' => 1,
+                                ':resp' => mb_substr($dResp, 0, 250), ':sched' => null, ':sent' => $dSentAt
+                            ]);
+                        } catch (Throwable $fcmEx) {
+                            error_log('FCM android channel error: ' . $fcmEx->getMessage());
+                            $insDeliv->execute([
+                                ':nid' => $notifId, ':sid' => $societyId, ':uid' => $uid, ':chan' => 'android',
+                                ':prio' => $priority, ':st' => 'Failed', ':att' => 1,
+                                ':resp' => 'FCM dispatch error', ':sched' => null, ':sent' => null
+                            ]);
+                        }
+                    }
                 } elseif ($chan === 'web_push' && !$isScheduledFuture) {
                     $pushOk = attemptWebPushDispatch($conn, $uid, $title, $message, $actionUrl ?? '/resident/dashboard');
                     $insDeliv->execute([
@@ -185,20 +269,23 @@ function dispatchNotification(PDO $conn, array $payload): array {
         }
     }
 
-    // Immediate high-priority FCM push for Critical / SOS alerts
+    // Immediate high-priority loud FCM push for Critical / SOS alerts when not already sent via 'android' channel
     if (!$isScheduledFuture && ($priority === 'Critical' || $category === 'emergency_sos')) {
-        try {
-            require_once __DIR__ . '/fcm_helper.php';
-            sendFcmPushToUsers($conn, $userIds, [
-                'type' => $category,
-                'priority' => $priority,
-                'title' => $title,
-                'message' => $message,
-                'reference_id' => (string)($refId ?? 0),
-                'action_url' => (string)($actionUrl ?? '/guard/dashboard'),
-            ]);
-        } catch (Throwable $fcmEx) {
-            error_log('FCM dispatch notice: ' . $fcmEx->getMessage());
+        $remainingCriticalUsers = array_values(array_filter($userIds, fn($id) => empty($criticalSentViaChannel[(int)$id])));
+        if (!empty($remainingCriticalUsers)) {
+            try {
+                require_once __DIR__ . '/fcm_helper.php';
+                sendFcmPushToUsers($conn, $remainingCriticalUsers, [
+                    'type' => $category,
+                    'priority' => $priority,
+                    'title' => $title,
+                    'message' => $message,
+                    'reference_id' => (string)($refId ?? 0),
+                    'action_url' => (string)($actionUrl ?? '/guard/dashboard'),
+                ]);
+            } catch (Throwable $fcmEx) {
+                error_log('FCM dispatch notice: ' . $fcmEx->getMessage());
+            }
         }
     }
 

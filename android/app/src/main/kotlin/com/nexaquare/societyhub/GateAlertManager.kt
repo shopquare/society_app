@@ -41,6 +41,8 @@ import javax.crypto.spec.SecretKeySpec
 object GateAlertManager {
     private const val TAG = "GateAlertManager"
     const val CHANNEL_ID = "societyhub_gate_alerts_v2"
+    const val IMPORTANT_CHANNEL_ID = "societyhub_important_alerts"
+    const val GENERAL_CHANNEL_ID = "societyhub_general_notifications"
     const val NOTIFICATION_ID = 9001
     val BASE_URL: String = BuildConfig.BASE_URL
 
@@ -103,7 +105,95 @@ object GateAlertManager {
 
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)
+
+            // 2. Important alerts (payment due, complaint update, handover): soft chime + heads-up banner, NO alarm loop
+            val softSoundUri: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val softAudioAttrs = AudioAttributes.Builder()
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .build()
+
+            val importantChannel = NotificationChannel(
+                IMPORTANT_CHANNEL_ID,
+                "Important Updates",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Payment reminders, complaints, parcel updates, and handovers (soft sound)"
+                setSound(softSoundUri, softAudioAttrs)
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 180, 100, 180)
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+            }
+            manager.createNotificationChannel(importantChannel)
+
+            // 3. General updates (notices, broadcasts, polls, events, discussions): gentle default chime, tray banner
+            val generalChannel = NotificationChannel(
+                GENERAL_CHANNEL_ID,
+                "Community & Broadcasts",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Society notices, announcements, discussions, polls, and events (soft sound)"
+                setSound(softSoundUri, softAudioAttrs)
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 120)
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
+            }
+            manager.createNotificationChannel(generalChannel)
         }
+    }
+
+    /**
+     * Displays a standard soft-sound notification (no alarm loop, no full-screen takeover).
+     * Tapping opens MainActivity directly to the validated same-origin action_url.
+     */
+    fun showSoftNotification(
+        context: Context,
+        title: String,
+        message: String,
+        actionUrl: String? = null,
+        channelId: String = GENERAL_CHANNEL_ID,
+        notificationId: Int = (System.currentTimeMillis() and 0x7FFFFFFF).toInt()
+    ) {
+        createNotificationChannel(context)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+
+        val resolvedChannel = if (channelId == IMPORTANT_CHANNEL_ID) IMPORTANT_CHANNEL_ID else GENERAL_CHANNEL_ID
+        val safePath = actionUrl?.trim().orEmpty().takeIf {
+            it.startsWith("/") && !it.startsWith("//") && !it.contains("\\") && !it.contains("://")
+        }
+
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (safePath != null) {
+                putExtra("ACTION_URL", safePath)
+            }
+        }
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+        val contentIntent = PendingIntent.getActivity(context, notificationId, openIntent, pendingFlags)
+
+        val softSoundUri: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val priority = if (resolvedChannel == IMPORTANT_CHANNEL_ID) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT
+
+        val notification = NotificationCompat.Builder(context, resolvedChannel)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title.ifBlank { "SecureGate" })
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setSound(softSoundUri)
+            .setPriority(priority)
+            .setAutoCancel(true)
+            .setContentIntent(contentIntent)
+            .build()
+
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(notificationId, notification)
     }
 
     /**

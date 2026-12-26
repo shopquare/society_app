@@ -556,7 +556,36 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
             }
         }
 
-        wv.loadUrl(BuildConfig.BASE_URL)
+        wv.loadUrl(resolveInitialPortalUrl(intent))
+    }
+
+    private fun sanitizeInternalActionUrl(raw: String?): String? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.contains("\\") || trimmed.contains("://")) {
+            return null
+        }
+        return trimmed
+    }
+
+    private fun resolveInitialPortalUrl(intent: Intent?): String {
+        val safePath = sanitizeInternalActionUrl(
+            intent?.getStringExtra("ACTION_URL") ?: intent?.getStringExtra("action_url")
+        )
+        return if (safePath != null) BuildConfig.BASE_URL.trimEnd('/') + safePath else BuildConfig.BASE_URL
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val safePath = sanitizeInternalActionUrl(
+            intent.getStringExtra("ACTION_URL") ?: intent.getStringExtra("action_url")
+        )
+        if (safePath != null) {
+            runOnUiThread {
+                webView?.loadUrl(BuildConfig.BASE_URL.trimEnd('/') + safePath)
+            }
+        }
     }
 
     override fun onResume() {

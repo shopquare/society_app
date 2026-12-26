@@ -76,6 +76,31 @@ class SecureGateMessagingService : FirebaseMessagingService() {
                     isSos = true
                 )
             }
+        } else {
+            val title = data["title"] ?: remoteMessage.notification?.title ?: "SecureGate"
+            val message = data["message"] ?: remoteMessage.notification?.body ?: ""
+            if (title.isBlank() && message.isBlank()) return
+            val actionUrl = data["action_url"]?.takeIf { it.isNotBlank() }
+            val requestedChannel = data["channel_id"].orEmpty()
+            val targetChannel = when {
+                requestedChannel == GateAlertManager.IMPORTANT_CHANNEL_ID -> GateAlertManager.IMPORTANT_CHANNEL_ID
+                requestedChannel == GateAlertManager.GENERAL_CHANNEL_ID -> GateAlertManager.GENERAL_CHANNEL_ID
+                priority.equals("High", ignoreCase = true) -> GateAlertManager.IMPORTANT_CHANNEL_ID
+                else -> GateAlertManager.GENERAL_CHANNEL_ID
+            }
+            val refId = data["reference_id"]?.toLongOrNull() ?: System.currentTimeMillis()
+            val notifId = (200000 + (refId % 700000).toInt())
+
+            mainHandler.post {
+                GateAlertManager.showSoftNotification(
+                    context = applicationContext,
+                    title = title,
+                    message = message,
+                    actionUrl = actionUrl,
+                    channelId = targetChannel,
+                    notificationId = notifId
+                )
+            }
         }
     }
 

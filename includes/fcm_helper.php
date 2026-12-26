@@ -108,12 +108,16 @@ function getFcmAccessToken(): ?array {
 }
 
 /**
- * Sends a high-priority data-only FCM push to all registered Android tokens for the given user IDs.
+ * Sends an FCM push to all registered Android tokens for the given user IDs.
+ *
+ * Defaults to HIGH priority, 60s TTL, data-only payload (preserves Visitor Arrival & SOS loud ring behavior).
+ * Pass $options = ['priority' => 'NORMAL'|'HIGH', 'ttl' => '86400s', 'notification' => ['title' => ..., 'body' => ..., 'channel_id' => ...]]
+ * for soft OS-managed hybrid notifications (reliable even when killed by OEM battery savers).
  */
-function sendFcmPushToUsers(PDO $conn, array $userIds, array $dataPayload): array {
+function sendFcmPushToUsers(PDO $conn, array $userIds, array $dataPayload, array $options = []): array {
     $userIds = array_values(array_unique(array_filter(array_map('intval', $userIds), fn($v) => $v > 0)));
     if (empty($userIds)) {
-        return ['sent' => 0, 'failed' => 0];
+        return ['sent' => 0, 'failed' => 0, 'no_tokens' => true];
     }
 
     $auth = getFcmAccessToken();
@@ -129,11 +133,11 @@ function sendFcmPushToUsers(PDO $conn, array $userIds, array $dataPayload): arra
         $tokens = $stmt->fetchAll(PDO::FETCH_ASSOC);
     } catch (Throwable $e) {
         error_log('FCM token lookup error: ' . $e->getMessage());
-        return ['sent' => 0, 'failed' => 0];
+        return ['sent' => 0, 'failed' => 0, 'error' => 'Token lookup failed'];
     }
 
     if (empty($tokens)) {
-        return ['sent' => 0, 'failed' => 0];
+        return ['sent' => 0, 'failed' => 0, 'no_tokens' => true];
     }
 
     // FCM data values must all be strings
@@ -144,22 +148,48 @@ function sendFcmPushToUsers(PDO $conn, array $userIds, array $dataPayload): arra
         }
     }
 
+    $androidPriority = strtoupper((string)($options['priority'] ?? 'HIGH'));
+    if (!in_array($androidPriority, ['HIGH', 'NORMAL'], true)) {
+        $androidPriority = 'HIGH';
+    }
+    $ttl = trim((string)($options['ttl'] ?? '60s'));
+    if (!preg_match('/^\d+s$/', $ttl)) {
+        $ttl = '60s';
+    }
+    $notifSpec = is_array($options['notification'] ?? null) ? $options['notification'] : null;
+
     $url = 'https://fcm.googleapis.com/v1/projects/' . rawurlencode($auth['project_id']) . '/messages:send';
     $sent = 0;
     $failed = 0;
     $delStmt = $conn->prepare("DELETE FROM sms_fcm_tokens WHERE id = ?");
 
     foreach ($tokens as $row) {
-        $body = json_encode([
-            'message' => [
-                'token' => $row['fcm_token'],
-                'android' => [
-                    'priority' => 'HIGH',
-                    'ttl' => '60s',
-                ],
-                'data' => $strData,
-            ],
-        ]);
+        $androidBlock = [
+            'priority' => $androidPriority,
+            'ttl' => $ttl,
+        ];
+        $messageBlock = [
+            'token' => $row['fcm_token'],
+            'android' => $androidBlock,
+            'data' => $strData,
+        ];
+
+        if ($notifSpec !== null) {
+            $nTitle = (string)($notifSpec['title'] ?? '');
+            $nBody = (string)($notifSpec['body'] ?? '');
+            $nChan = (string)($notifSpec['channel_id'] ?? 'societyhub_general_notifications');
+            $messageBlock['notification'] = [
+                'title' => $nTitle,
+                'body' => $nBody,
+            ];
+            $messageBlock['android']['notification'] = [
+                'channel_id' => $nChan,
+                'sound' => 'default',
+                'default_vibrate_timings' => true,
+            ];
+        }
+
+        $body = json_encode(['message' => $messageBlock]);
 
         $ch = curl_init($url);
         curl_setopt_array($ch, [
@@ -172,6 +202,8 @@ function sendFcmPushToUsers(PDO $conn, array $userIds, array $dataPayload): arra
             ],
             CURLOPT_TIMEOUT => 5,
             CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
         ]);
         $resp = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -187,5 +219,5 @@ function sendFcmPushToUsers(PDO $conn, array $userIds, array $dataPayload): arra
         }
     }
 
-    return ['sent' => $sent, 'failed' => $failed];
+    return ['sent' => $sent, 'failed' => $failed, 'no_tokens' => false];
 }
