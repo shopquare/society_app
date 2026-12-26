@@ -532,19 +532,24 @@ try {
             </div>
 
             <!-- Hero Company Advertisement Banner -->
-            <div id="resident-ad-banner" class="hidden mb-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-4 text-white border border-indigo-500/30 shadow-md relative overflow-hidden">
-                <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div class="flex items-center gap-3">
-                        <span class="text-2xl" id="ad-banner-icon">📢</span>
-                        <div>
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-300 flex items-center gap-2">
-                                <span id="ad-banner-company">Community Sponsor</span>
-                                <span id="ad-banner-badge" class="hidden bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.2 rounded-full uppercase"></span>
+            <div id="resident-ad-banner" class="hidden mb-6 relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border border-indigo-500/30 shadow-md cursor-pointer group">
+                <img id="ad-banner-bg" src="" alt="" onerror="this.classList.add('hidden')" class="hidden absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]">
+                <div class="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/75 to-slate-950/50 pointer-events-none"></div>
+                <span class="hidden sm:inline-block absolute top-2 right-2.5 z-10 bg-black/45 backdrop-blur-xs text-white/90 text-[9px] font-semibold px-1.5 py-0.5 rounded uppercase tracking-wider">Sponsored</span>
+                <div class="relative z-10 p-3.5 sm:p-4 min-h-[82px] flex items-center justify-between gap-3 sm:gap-4">
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-white border border-white/25 p-1 flex items-center justify-center overflow-hidden shadow-sm shrink-0">
+                            <img id="ad-banner-logo" src="" alt="" class="w-full h-full object-contain">
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-200 flex flex-wrap items-center gap-1.5">
+                                <span id="ad-banner-company" class="truncate max-w-[160px] sm:max-w-[240px]">Community Sponsor</span>
+                                <span id="ad-banner-badge" class="hidden bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase whitespace-nowrap"></span>
                             </div>
-                            <div id="ad-banner-title" class="font-bold text-white text-sm">Welcome to SecureGate Marketplace</div>
+                            <div id="ad-banner-title" class="font-bold text-white text-sm sm:text-base leading-snug line-clamp-1 mt-0.5">Welcome to SecureGate Marketplace</div>
                         </div>
                     </div>
-                    <a id="ad-banner-link" href="#" target="_blank" rel="noopener noreferrer" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-lg shadow transition">Learn More →</a>
+                    <a id="ad-banner-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3 sm:px-4 py-1.5 sm:py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] sm:text-xs rounded-lg shadow transition whitespace-nowrap shrink-0">Learn More →</a>
                 </div>
             </div>
 
@@ -1940,6 +1945,23 @@ try {
                         const linkEl = document.getElementById('ad-banner-link');
 
                         if (bannerEl && titleEl && linkEl) {
+                            const bgEl = document.getElementById('ad-banner-bg');
+                            const logoEl = document.getElementById('ad-banner-logo');
+                            const defaultLogo = appPath('/assets/icon-192.svg');
+                            if (bgEl) {
+                                if (topAd.banner_url) {
+                                    bgEl.src = topAd.banner_url;
+                                    bgEl.classList.remove('hidden');
+                                } else {
+                                    bgEl.classList.add('hidden');
+                                    bgEl.removeAttribute('src');
+                                }
+                            }
+                            if (logoEl) {
+                                logoEl.src = topAd.logo_url || defaultLogo;
+                                logoEl.alt = topAd.company_name || 'Sponsor Logo';
+                                logoEl.onerror = () => { logoEl.src = defaultLogo; };
+                            }
                             titleEl.textContent = topAd.headline || topAd.title || (topAd.company_name + ' Deals');
                             if (compEl) compEl.textContent = topAd.company_name || topAd.advertiser_name || 'Sponsored';
                             if (badgeEl) {
@@ -1951,10 +1973,12 @@ try {
                                 }
                             }
                             linkEl.textContent = `${topAd.cta_text || 'View Offer'} →`;
-                            linkEl.onclick = (e) => {
+                            const openHero = (e) => {
                                 e.preventDefault();
                                 recordAdClickAndOpen(topAd.id, topAd.target_url, 'dashboard_banner');
                             };
+                            linkEl.onclick = openHero;
+                            bannerEl.onclick = openHero;
                             bannerEl.classList.remove('hidden');
 
                             // Record impression
@@ -2012,26 +2036,36 @@ try {
                 return;
             }
 
+            const defaultLogo = appPath('/assets/icon-192.svg');
             const cardsHtml = items.map(ad => {
                 const badge = ad.offer_badge
-                    ? `<span class="bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.2 rounded-full uppercase">${escapeHtml(ad.offer_badge)}</span>`
+                    ? `<span class="bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase whitespace-nowrap">${escapeHtml(ad.offer_badge)}</span>`
                     : '';
                 const company = escapeHtml(ad.company_name || ad.advertiser_name || 'Community Sponsor');
                 const headline = escapeHtml(ad.headline || ad.title || (company + ' Deals'));
                 const cta = escapeHtml(ad.cta_text || 'Learn More');
+                const logoSrc = ad.logo_url || defaultLogo;
+                const bgImg = ad.banner_url
+                    ? `<img src="${escapeHtml(ad.banner_url)}" alt="" onerror="this.classList.add('hidden')" class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]">`
+                    : '';
                 return `
-                    <div data-ad-url="${escapeHtml(ad.target_url || '')}" data-ad-id="${Number(ad.id)}" data-ad-placement="below_welcome" onclick="recordAdClickAndOpen(Number(this.dataset.adId), this.dataset.adUrl, this.dataset.adPlacement)" class="min-w-[300px] sm:min-w-[440px] max-w-[520px] shrink-0 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-4 text-white border border-indigo-500/30 shadow-md flex items-center justify-between gap-4 cursor-pointer hover:border-indigo-400 transition">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <span class="text-2xl shrink-0">📢</span>
+                    <div data-ad-url="${escapeHtml(ad.target_url || '')}" data-ad-id="${Number(ad.id)}" data-ad-placement="below_welcome" onclick="recordAdClickAndOpen(Number(this.dataset.adId), this.dataset.adUrl, this.dataset.adPlacement)" class="relative overflow-hidden min-w-[300px] sm:min-w-[430px] max-w-[520px] min-h-[82px] shrink-0 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-3.5 sm:p-4 text-white border border-indigo-500/30 shadow-md flex items-center justify-between gap-3 cursor-pointer hover:border-indigo-400 transition group">
+                        ${bgImg}
+                        <div class="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/75 to-slate-950/50 pointer-events-none"></div>
+                        <span class="hidden sm:inline-block absolute top-1.5 right-2 z-10 bg-black/45 backdrop-blur-xs text-white/90 text-[8px] font-semibold px-1.5 py-0.5 rounded uppercase tracking-wider">Sponsored</span>
+                        <div class="relative z-10 flex items-center gap-3 min-w-0 flex-1">
+                            <div class="w-11 h-11 rounded-xl bg-white border border-white/25 p-1 flex items-center justify-center overflow-hidden shadow-sm shrink-0">
+                                <img src="${escapeHtml(logoSrc)}" alt="${company}" onerror="this.src='${escapeHtml(defaultLogo)}'" class="w-full h-full object-contain">
+                            </div>
                             <div class="min-w-0">
-                                <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-300 flex items-center gap-2">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-200 flex items-center gap-1.5">
                                     <span class="truncate">${company}</span>
                                     ${badge}
                                 </div>
-                                <div class="font-bold text-white text-sm truncate">${headline}</div>
+                                <div class="font-bold text-white text-sm leading-snug truncate mt-0.5">${headline}</div>
                             </div>
                         </div>
-                        <span class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-lg shadow shrink-0">${cta} →</span>
+                        <span class="relative z-10 px-3 sm:px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] sm:text-xs rounded-lg shadow whitespace-nowrap shrink-0">${cta} →</span>
                     </div>
                 `;
             }).join('');

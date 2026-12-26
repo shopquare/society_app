@@ -347,11 +347,19 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
 
                     <!-- Right Column: Live Resident Preview (5 Cols) -->
                     <div class="lg:col-span-5 bg-slate-100 p-4 rounded-xl border border-slate-200 flex flex-col">
-                        <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                            <span>📱</span> Live Resident App Preview
-                        </span>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <span class="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                                <span>📱</span> Live Preview
+                            </span>
+                            <div class="inline-flex bg-white p-0.5 rounded-lg border border-slate-200 text-[10px] font-bold">
+                                <button type="button" id="pv-tab-card" onclick="switchAdPreviewMode('card')" class="px-2 py-1 rounded-md bg-slate-900 text-white cursor-pointer transition">Offer Card</button>
+                                <button type="button" id="pv-tab-banner" onclick="switchAdPreviewMode('banner')" class="px-2 py-1 rounded-md text-slate-600 hover:bg-slate-100 cursor-pointer transition">Banner</button>
+                                <button type="button" id="pv-tab-chip" onclick="switchAdPreviewMode('chip')" class="px-2 py-1 rounded-md text-slate-600 hover:bg-slate-100 cursor-pointer transition">Chip</button>
+                            </div>
+                        </div>
 
-                        <div class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden mt-auto mb-auto flex flex-col">
+                        <!-- Preview 1: Full Offer Card (/resident/offers) -->
+                        <div id="pv-panel-card" class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden mt-auto mb-auto flex flex-col">
                             <!-- Banner Image Area -->
                             <div class="relative w-full h-36 bg-slate-900 flex items-center justify-center overflow-hidden">
                                 <img id="preview-banner-img" src="<?php echo $base; ?>/uploads/ads/banners/zomato_banner.svg" alt="Banner Preview" class="w-full h-full object-cover">
@@ -389,6 +397,50 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
                                     <button type="button" id="preview-cta-btn" class="ml-auto px-3.5 py-1.5 bg-brand-900 hover:bg-brand-800 text-white font-bold text-[11px] rounded-lg shadow-xs transition">
                                         Order Now →
                                     </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Preview 2: Dashboard Banner (Hero & Below-Welcome) -->
+                        <div id="pv-panel-banner" class="hidden mt-auto mb-auto space-y-2">
+                            <span class="text-[10px] font-semibold text-slate-500 block">Shown above &amp; below Welcome card on Resident Home:</span>
+                            <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border border-indigo-500/30 shadow-md">
+                                <img id="pv-banner-bg" src="<?php echo $base; ?>/uploads/ads/banners/zomato_banner.svg" alt="" class="absolute inset-0 w-full h-full object-cover">
+                                <div class="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/75 to-slate-950/50"></div>
+                                <span class="absolute top-1.5 right-2 z-10 bg-black/45 text-white/90 text-[8px] font-semibold px-1.5 py-0.5 rounded uppercase tracking-wider">Sponsored</span>
+                                <div class="relative z-10 p-3.5 min-h-[82px] flex items-center justify-between gap-3">
+                                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                        <div class="w-10 h-10 rounded-xl bg-white border border-white/25 p-1 flex items-center justify-center overflow-hidden shadow-sm shrink-0">
+                                            <img id="pv-banner-logo" src="<?php echo $base; ?>/uploads/ads/logos/zomato.svg" alt="" class="w-full h-full object-contain">
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="text-[9px] font-bold uppercase tracking-wider text-indigo-200 flex flex-wrap items-center gap-1">
+                                                <span id="pv-banner-company" class="truncate">Zomato</span>
+                                                <span id="pv-banner-badge" class="bg-amber-400 text-slate-950 text-[8px] font-black px-1.5 py-0.5 rounded-full uppercase whitespace-nowrap">FLAT 50% OFF</span>
+                                            </div>
+                                            <div id="pv-banner-headline" class="font-bold text-white text-xs leading-snug line-clamp-1 mt-0.5">Craving Delicious Food? Flat 50% OFF!</div>
+                                        </div>
+                                    </div>
+                                    <span id="pv-banner-cta" class="px-2.5 py-1.5 bg-indigo-600 text-white font-bold text-[10px] rounded-lg shadow whitespace-nowrap shrink-0">View Offer →</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Preview 3: Featured Brands Carousel Chip -->
+                        <div id="pv-panel-chip" class="hidden mt-auto mb-auto space-y-2">
+                            <span class="text-[10px] font-semibold text-slate-500 block">Shown in the top Featured Brands &amp; Offers strip:</span>
+                            <div class="bg-white rounded-xl p-3 border border-slate-200 flex items-center justify-center">
+                                <div class="flex items-center gap-2.5 p-2 pr-3.5 bg-slate-50 rounded-xl border border-slate-200 shadow-2xs max-w-full">
+                                    <div class="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center p-0.5 overflow-hidden shadow-2xs shrink-0">
+                                        <img id="pv-chip-logo" src="<?php echo $base; ?>/uploads/ads/logos/zomato.svg" alt="" class="w-full h-full object-contain">
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1.5">
+                                            <span id="pv-chip-company" class="font-bold text-xs text-slate-900 truncate">Zomato</span>
+                                            <span id="pv-chip-badge" class="bg-amber-100 text-amber-900 text-[9px] font-black px-1.5 py-0.2 rounded-full border border-amber-200 uppercase whitespace-nowrap">FLAT 50% OFF</span>
+                                        </div>
+                                        <span class="text-[10px] text-slate-500 block">View Offer</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -686,8 +738,11 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
             const planFilterEl = document.getElementById('form-target-plan-filter');
             if (planFilterEl) planFilterEl.value = 'all';
             renderTargetSocietyOptions('global');
-            document.getElementById('preview-logo-img').src = `${appPath('/assets/icon-192.svg')}`;
-            document.getElementById('preview-banner-img').src = `${appPath('/uploads/ads/banners/zomato_banner.svg')}`;
+            setPreviewImages(
+                `${appPath('/assets/icon-192.svg')}`,
+                `${appPath('/uploads/ads/banners/zomato_banner.svg')}`
+            );
+            switchAdPreviewMode('card');
             document.getElementById('form-cta-text').value = 'View Offer';
             document.getElementById('form-start-date').value = new Date().toISOString().split('T')[0];
             const future = new Date();
@@ -736,12 +791,11 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
                 cb.checked = locs.includes(cb.value);
             });
 
-            if (ad.logo_url) {
-                document.getElementById('preview-logo-img').src = ad.logo_url;
-            }
-            if (ad.banner_url) {
-                document.getElementById('preview-banner-img').src = ad.banner_url;
-            }
+            setPreviewImages(
+                ad.logo_url || `${appPath('/assets/icon-192.svg')}`,
+                ad.banner_url || ''
+            );
+            switchAdPreviewMode('card');
 
             updateLivePreview();
             document.getElementById('ad-form-modal').classList.remove('hidden');
@@ -749,6 +803,39 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
 
         function closeAdModal() {
             document.getElementById('ad-form-modal').classList.add('hidden');
+        }
+
+        function switchAdPreviewMode(mode) {
+            ['card', 'banner', 'chip'].forEach(m => {
+                const panel = document.getElementById('pv-panel-' + m);
+                const tab = document.getElementById('pv-tab-' + m);
+                if (panel) panel.classList.toggle('hidden', m !== mode);
+                if (tab) {
+                    tab.className = m === mode
+                        ? 'px-2 py-1 rounded-md bg-slate-900 text-white cursor-pointer transition'
+                        : 'px-2 py-1 rounded-md text-slate-600 hover:bg-slate-100 cursor-pointer transition';
+                }
+            });
+        }
+
+        function setPreviewImages(logoSrc, bannerSrc) {
+            if (logoSrc !== undefined && logoSrc !== null && logoSrc !== '') {
+                ['preview-logo-img', 'pv-banner-logo', 'pv-chip-logo'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.src = logoSrc;
+                });
+            }
+            if (bannerSrc !== undefined && bannerSrc !== null) {
+                const cardBanner = document.getElementById('preview-banner-img');
+                const homeBanner = document.getElementById('pv-banner-bg');
+                if (bannerSrc !== '') {
+                    if (cardBanner) { cardBanner.src = bannerSrc; cardBanner.classList.remove('hidden'); }
+                    if (homeBanner) { homeBanner.src = bannerSrc; homeBanner.classList.remove('hidden'); }
+                } else {
+                    if (cardBanner) { cardBanner.classList.add('hidden'); cardBanner.removeAttribute('src'); }
+                    if (homeBanner) { homeBanner.classList.add('hidden'); homeBanner.removeAttribute('src'); }
+                }
+            }
         }
 
         function updateLivePreview() {
@@ -766,12 +853,28 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
             document.getElementById('preview-cta-btn').textContent = `${cta} →`;
             document.getElementById('preview-category-text').textContent = cat;
 
+            // Sync Banner & Chip previews
+            const pvBComp = document.getElementById('pv-banner-company');
+            const pvBHead = document.getElementById('pv-banner-headline');
+            const pvBCta = document.getElementById('pv-banner-cta');
+            const pvBBadge = document.getElementById('pv-banner-badge');
+            const pvCComp = document.getElementById('pv-chip-company');
+            const pvCBadge = document.getElementById('pv-chip-badge');
+            if (pvBComp) pvBComp.textContent = name;
+            if (pvBHead) pvBHead.textContent = headline;
+            if (pvBCta) pvBCta.textContent = `${cta} →`;
+            if (pvCComp) pvCComp.textContent = name;
+
             const badgePill = document.getElementById('preview-badge-pill');
             if (badge) {
                 badgePill.textContent = badge;
                 badgePill.classList.remove('hidden');
+                if (pvBBadge) { pvBBadge.textContent = badge; pvBBadge.classList.remove('hidden'); }
+                if (pvCBadge) { pvCBadge.textContent = badge; pvCBadge.classList.remove('hidden'); }
             } else {
                 badgePill.classList.add('hidden');
+                if (pvBBadge) pvBBadge.classList.add('hidden');
+                if (pvCBadge) pvCBadge.classList.add('hidden');
             }
 
             const contactWrap = document.getElementById('preview-contact-wrap');
@@ -787,7 +890,14 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
             if (input.files && input.files[0]) {
                 const reader = new FileReader();
                 reader.onload = e => {
-                    document.getElementById(previewImgId).src = e.target.result;
+                    if (previewImgId === 'preview-logo-img') {
+                        setPreviewImages(e.target.result, undefined);
+                    } else if (previewImgId === 'preview-banner-img') {
+                        setPreviewImages(undefined, e.target.result);
+                    } else {
+                        const el = document.getElementById(previewImgId);
+                        if (el) el.src = e.target.result;
+                    }
                 };
                 reader.readAsDataURL(input.files[0]);
             }
