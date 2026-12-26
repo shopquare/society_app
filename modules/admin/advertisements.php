@@ -358,11 +358,13 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
                             </div>
                         </div>
 
-                        <!-- Preview 1: Full Offer Card (/resident/offers) -->
-                        <div id="pv-panel-card" class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden mt-auto mb-auto flex flex-col">
-                            <!-- Banner Image Area -->
-                            <div class="relative w-full h-36 bg-slate-900 flex items-center justify-center overflow-hidden">
-                                <img id="preview-banner-img" src="<?php echo $base; ?>/uploads/ads/banners/zomato_banner.svg" alt="Banner Preview" class="w-full h-full object-cover">
+                        <!-- Preview 1: Full Offer Card (Hero Ad & /resident/offers) -->
+                        <div id="pv-panel-card" class="mt-auto mb-auto space-y-2">
+                            <span class="text-[10px] font-semibold text-slate-500 block">Shown above Welcome card on Resident Home &amp; /resident/offers:</span>
+                            <div class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden flex flex-col">
+                                <!-- Banner Image Area -->
+                                <div class="relative w-full h-36 bg-slate-900 flex items-center justify-center overflow-hidden">
+                                    <img id="preview-banner-img" src="<?php echo $base; ?>/uploads/ads/banners/zomato_banner.svg" alt="Banner Preview" class="w-full h-full object-cover object-top">
                                 <div id="preview-badge-pill" class="absolute top-2.5 left-2.5 bg-amber-400 text-amber-950 text-[10px] font-black px-2 py-0.5 rounded-full shadow uppercase tracking-wide">
                                     FLAT 50% OFF
                                 </div>
@@ -399,11 +401,12 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
                                     </button>
                                 </div>
                             </div>
+                            </div>
                         </div>
 
-                        <!-- Preview 2: Dashboard Banner (Hero & Below-Welcome) -->
+                        <!-- Preview 2: Below-Welcome Scrolling Banner -->
                         <div id="pv-panel-banner" class="hidden mt-auto mb-auto space-y-2">
-                            <span class="text-[10px] font-semibold text-slate-500 block">Shown above &amp; below Welcome card on Resident Home:</span>
+                            <span class="text-[10px] font-semibold text-slate-500 block">Shown in Below-Welcome scrolling banner strip:</span>
                             <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border border-indigo-500/30 shadow-md">
                                 <img id="pv-banner-bg" src="<?php echo $base; ?>/uploads/ads/banners/zomato_banner.svg" alt="" class="absolute inset-0 w-full h-full object-cover">
                                 <div class="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/75 to-slate-950/50"></div>

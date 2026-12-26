@@ -531,25 +531,40 @@ try {
                 </div>
             </div>
 
-            <!-- Hero Company Advertisement Banner -->
-            <div id="resident-ad-banner" class="hidden mb-6 relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border border-indigo-500/30 shadow-md cursor-pointer group">
-                <img id="ad-banner-bg" src="" alt="" onerror="this.classList.add('hidden')" class="hidden absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]">
-                <div class="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/75 to-slate-950/50 pointer-events-none"></div>
-                <span class="hidden sm:inline-block absolute top-2 right-2.5 z-10 bg-black/45 backdrop-blur-xs text-white/90 text-[9px] font-semibold px-1.5 py-0.5 rounded uppercase tracking-wider">Sponsored</span>
-                <div class="relative z-10 p-3.5 sm:p-4 min-h-[82px] flex items-center justify-between gap-3 sm:gap-4">
-                    <div class="flex items-center gap-3 min-w-0 flex-1">
-                        <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-white border border-white/25 p-1 flex items-center justify-center overflow-hidden shadow-sm shrink-0">
-                            <img id="ad-banner-logo" src="" alt="" class="w-full h-full object-contain">
-                        </div>
-                        <div class="min-w-0">
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-200 flex flex-wrap items-center gap-1.5">
-                                <span id="ad-banner-company" class="truncate max-w-[160px] sm:max-w-[240px]">Community Sponsor</span>
-                                <span id="ad-banner-badge" class="hidden bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase whitespace-nowrap"></span>
+            <!-- Hero Company Advertisement Card (Matches Admin Offer Card Preview) -->
+            <div id="resident-ad-banner" class="hidden mb-6 bg-white rounded-2xl shadow-sm hover:shadow-md transition border border-slate-200 overflow-hidden cursor-pointer group flex flex-col sm:flex-row">
+                <!-- Banner Image Area -->
+                <div id="ad-banner-media-wrap" class="relative w-full sm:w-64 md:w-72 aspect-[16/10] sm:aspect-auto sm:min-h-[190px] bg-slate-900 overflow-hidden shrink-0">
+                    <img id="ad-banner-bg" src="" alt="" onerror="document.getElementById('ad-banner-media-wrap')?.classList.add('hidden')" class="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]">
+                    <span id="ad-banner-badge" class="hidden absolute top-2.5 left-2.5 bg-amber-400 text-amber-950 text-[10px] font-black px-2.5 py-0.5 rounded-full shadow uppercase tracking-wide"></span>
+                    <span class="absolute top-2.5 right-2.5 bg-black/60 backdrop-blur-xs text-white text-[9px] font-semibold px-1.5 py-0.5 rounded">Sponsored</span>
+                </div>
+
+                <!-- Card Body -->
+                <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3 min-w-0">
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center p-0.5 overflow-hidden shrink-0">
+                                <img id="ad-banner-logo" src="" alt="" class="w-full h-full object-contain">
                             </div>
-                            <div id="ad-banner-title" class="font-bold text-white text-sm sm:text-base leading-snug line-clamp-1 mt-0.5">Welcome to SecureGate Marketplace</div>
+                            <div class="min-w-0 flex-1">
+                                <span id="ad-banner-company" class="font-bold text-sm text-slate-900 block truncate">Community Sponsor</span>
+                                <span id="ad-banner-category" class="text-[11px] text-slate-500 block truncate">Deals &amp; Offers</span>
+                            </div>
+                            <span id="ad-banner-badge-inline" class="hidden bg-amber-400 text-amber-950 text-[10px] font-black px-2 py-0.5 rounded-full uppercase whitespace-nowrap shrink-0"></span>
                         </div>
+
+                        <h3 id="ad-banner-title" class="font-bold text-sm sm:text-base text-slate-900 leading-snug line-clamp-2 break-words">Welcome to SecureGate Marketplace</h3>
+                        <p id="ad-banner-body" class="hidden text-xs text-slate-600 line-clamp-2 leading-relaxed break-words"></p>
                     </div>
-                    <a id="ad-banner-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3 sm:px-4 py-1.5 sm:py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] sm:text-xs rounded-lg shadow transition whitespace-nowrap shrink-0">Learn More →</a>
+
+                    <div class="pt-2.5 flex items-center justify-between gap-2 border-t border-slate-100">
+                        <a id="ad-banner-phone" href="#" onclick="event.stopPropagation();" class="hidden text-xs font-medium text-slate-600 hover:text-brand-900 inline-flex items-center gap-1 min-w-0 truncate">
+                            <span aria-hidden="true">📞</span>
+                            <span id="ad-banner-phone-text" class="truncate"></span>
+                        </a>
+                        <a id="ad-banner-link" href="#" target="_blank" rel="noopener noreferrer" class="ml-auto px-4 py-2 bg-brand-900 hover:bg-brand-800 text-white font-bold text-xs rounded-lg shadow-xs transition whitespace-nowrap shrink-0">View Offer →</a>
+                    </div>
                 </div>
             </div>
 
@@ -1945,15 +1960,24 @@ try {
                         const linkEl = document.getElementById('ad-banner-link');
 
                         if (bannerEl && titleEl && linkEl) {
+                            const mediaWrap = document.getElementById('ad-banner-media-wrap');
                             const bgEl = document.getElementById('ad-banner-bg');
                             const logoEl = document.getElementById('ad-banner-logo');
+                            const catEl = document.getElementById('ad-banner-category');
+                            const bodyEl = document.getElementById('ad-banner-body');
+                            const badgeInlineEl = document.getElementById('ad-banner-badge-inline');
+                            const phoneEl = document.getElementById('ad-banner-phone');
+                            const phoneTextEl = document.getElementById('ad-banner-phone-text');
                             const defaultLogo = appPath('/assets/icon-192.svg');
-                            if (bgEl) {
-                                if (topAd.banner_url) {
+                            const hasBanner = Boolean(topAd.banner_url);
+
+                            if (mediaWrap && bgEl) {
+                                if (hasBanner) {
                                     bgEl.src = topAd.banner_url;
-                                    bgEl.classList.remove('hidden');
+                                    bgEl.alt = topAd.headline || topAd.company_name || 'Advertisement';
+                                    mediaWrap.classList.remove('hidden');
                                 } else {
-                                    bgEl.classList.add('hidden');
+                                    mediaWrap.classList.add('hidden');
                                     bgEl.removeAttribute('src');
                                 }
                             }
@@ -1962,14 +1986,41 @@ try {
                                 logoEl.alt = topAd.company_name || 'Sponsor Logo';
                                 logoEl.onerror = () => { logoEl.src = defaultLogo; };
                             }
-                            titleEl.textContent = topAd.headline || topAd.title || (topAd.company_name + ' Deals');
                             if (compEl) compEl.textContent = topAd.company_name || topAd.advertiser_name || 'Sponsored';
+                            if (catEl) catEl.textContent = topAd.category || 'Deals & Offers';
+                            titleEl.textContent = topAd.headline || topAd.title || (topAd.company_name + ' Deals');
+                            if (bodyEl) {
+                                if (topAd.body_text) {
+                                    bodyEl.textContent = topAd.body_text;
+                                    bodyEl.classList.remove('hidden');
+                                } else {
+                                    bodyEl.classList.add('hidden');
+                                }
+                            }
                             if (badgeEl) {
-                                if (topAd.offer_badge) {
+                                if (topAd.offer_badge && hasBanner) {
                                     badgeEl.textContent = topAd.offer_badge;
                                     badgeEl.classList.remove('hidden');
                                 } else {
                                     badgeEl.classList.add('hidden');
+                                }
+                            }
+                            if (badgeInlineEl) {
+                                if (topAd.offer_badge && !hasBanner) {
+                                    badgeInlineEl.textContent = topAd.offer_badge;
+                                    badgeInlineEl.classList.remove('hidden');
+                                } else {
+                                    badgeInlineEl.classList.add('hidden');
+                                }
+                            }
+                            const cleanPhone = String(topAd.contact_phone || '').replace(/[^0-9+\- ]/g, '').trim();
+                            if (phoneEl && phoneTextEl) {
+                                if (cleanPhone) {
+                                    phoneEl.href = 'tel:' + cleanPhone.replace(/\s+/g, '');
+                                    phoneTextEl.textContent = cleanPhone;
+                                    phoneEl.classList.remove('hidden');
+                                } else {
+                                    phoneEl.classList.add('hidden');
                                 }
                             }
                             linkEl.textContent = `${topAd.cta_text || 'View Offer'} →`;
