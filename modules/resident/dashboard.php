@@ -511,15 +511,19 @@ try {
         <!-- Main Content Area -->
         <main id="main-content" class="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
             <!-- Sponsored Brands Carousel (MyGate-Style) -->
-            <div id="company-carousel-section" class="hidden mb-6 bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
-                <div class="flex items-center justify-between mb-3 px-1">
-                    <div class="flex items-center gap-2">
-                        <span class="text-base">🏷️</span>
-                        <span class="font-bold text-xs uppercase tracking-wider text-slate-800 font-serif">Featured Brands & Offers</span>
-                        <span class="bg-amber-100 text-amber-800 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider border border-amber-200">Sponsored</span>
+            <div id="company-carousel-section" class="hidden mb-6 bg-white rounded-2xl p-3.5 sm:p-4 shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between gap-2 sm:gap-3 mb-3">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-7 h-7 rounded-lg bg-amber-50 border border-amber-200/80 flex items-center justify-center text-sm shrink-0" aria-hidden="true">🏷️</span>
+                        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                            <span class="font-bold text-[11px] sm:text-xs uppercase tracking-wide text-slate-800 leading-tight">Featured Brands &amp; Offers</span>
+                            <span class="bg-amber-100 text-amber-800 text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider border border-amber-200 whitespace-nowrap shrink-0">Sponsored</span>
+                        </div>
                     </div>
-                    <a href="<?php echo $base; ?>/resident/offers" class="text-xs font-bold text-brand-900 hover:text-brand-800 hover:underline flex items-center gap-1">
-                        Explore All Offers →
+                    <a href="<?php echo $base; ?>/resident/offers" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-brand-50 text-[11px] sm:text-xs font-bold text-brand-900 border border-slate-200 hover:border-brand-200 transition whitespace-nowrap shrink-0">
+                        <span class="sm:hidden">All Offers</span>
+                        <span class="hidden sm:inline">Explore All Offers</span>
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"></path></svg>
                     </a>
                 </div>
                 <div id="company-carousel-track" class="flex items-center gap-3 overflow-x-auto pb-1 scrollbar-none">
