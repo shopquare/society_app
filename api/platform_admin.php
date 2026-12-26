@@ -501,6 +501,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'priority' => 'High',
                     'title' => $title,
                     'message' => $message,
+                    'action_url' => '/admin/notifications?tab=inbox',
                     'channels' => ['in_app', 'web_push']
                 ]);
                 $sent += (int)($res['dispatched'] ?? 0);

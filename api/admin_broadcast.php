@@ -90,15 +90,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($audience === 'committee') {
                 $res = dispatchNotification($conn, $basePayload + [
                     'role_ids' => [1, 2],
-                    'action_url' => '/resident/community?tab=notifications',
+                    'action_url' => '/admin/notifications?tab=inbox',
                     'idempotency_key' => $idemKey,
                 ]);
             } else {
-                // Route residents/committee and guards to their respective dedicated tabs
-                $resMain = dispatchNotification($conn, $basePayload + [
-                    'role_ids' => [1, 2, 3],
+                // Keep every role strictly inside its own portal inbox tab
+                $resAdmin = dispatchNotification($conn, $basePayload + [
+                    'role_ids' => [1, 2],
+                    'action_url' => '/admin/notifications?tab=inbox',
+                    'idempotency_key' => $idemKey . '_a',
+                ]);
+                $resRes = dispatchNotification($conn, $basePayload + [
+                    'role_ids' => [3],
                     'action_url' => '/resident/community?tab=notifications',
-                    'idempotency_key' => $idemKey . '_rg',
+                    'idempotency_key' => $idemKey . '_r',
                 ]);
                 $resGuards = dispatchNotification($conn, $basePayload + [
                     'role_ids' => [4],
@@ -106,8 +111,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'idempotency_key' => $idemKey . '_g',
                 ]);
                 $res = [
-                    'dispatched' => (int)($resMain['dispatched'] ?? 0) + (int)($resGuards['dispatched'] ?? 0),
-                    'skipped' => (int)($resMain['skipped'] ?? 0) + (int)($resGuards['skipped'] ?? 0),
+                    'dispatched' => (int)($resAdmin['dispatched'] ?? 0) + (int)($resRes['dispatched'] ?? 0) + (int)($resGuards['dispatched'] ?? 0),
+                    'skipped' => (int)($resAdmin['skipped'] ?? 0) + (int)($resRes['skipped'] ?? 0) + (int)($resGuards['skipped'] ?? 0),
                 ];
             }
 

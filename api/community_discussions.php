@@ -166,7 +166,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $text = trim((string)($data['comment_text'] ?? ''));
             if ($discId <= 0 || $text === '') jsonError('Comment cannot be empty.', 400);
 
-            $dChk = $conn->prepare("SELECT id, author_id, is_locked, title FROM sms_discussions WHERE id = :id AND society_id = :sid AND status = 'Active'");
+            $dChk = $conn->prepare(
+                "SELECT d.id, d.author_id, d.is_locked, d.title, u.role_id AS author_role_id
+                 FROM sms_discussions d
+                 LEFT JOIN sms_users u ON u.id = d.author_id
+                 WHERE d.id = :id AND d.society_id = :sid AND d.status = 'Active'"
+            );
             $dChk->execute([':id' => $discId, ':sid' => $societyId]);
             $disc = $dChk->fetch();
             if (!$disc) jsonError('Discussion not found.', 404);
@@ -178,10 +183,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             )->execute([':did' => $discId, ':sid' => $societyId, ':aid' => $userId, ':pid' => $parentId, ':txt' => $text]);
 
             if ((int)$disc['author_id'] !== $userId) {
+                $authorRole = (int)($disc['author_role_id'] ?? 3);
+                $replyUrl = in_array($authorRole, [1, 2], true) ? '/admin/community' : '/resident/community?tab=discussions';
                 dispatchNotification($conn, [
                     'society_id' => $societyId, 'user_ids' => [(int)$disc['author_id']], 'category' => 'general', 'priority' => 'Normal',
                     'title' => "New Reply on: {$disc['title']}", 'message' => mb_substr($text, 0, 140),
-                    'action_url' => '/resident/community?tab=discussions', 'channels' => ['in_app']
+                    'action_url' => $replyUrl, 'channels' => ['in_app']
                 ]);
             }
             jsonSuccess(['message' => 'Reply added.'], 201);

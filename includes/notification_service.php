@@ -5,6 +5,17 @@
 require_once __DIR__ . '/saas_guard.php';
 
 /**
+ * Returns the default notification inbox route strictly scoped to the recipient's portal.
+ */
+function resolveDefaultNotificationUrlForRole(int $roleId): string {
+    return match ($roleId) {
+        1, 2 => '/admin/notifications?tab=inbox',
+        4 => '/guard/dashboard?tab=circulars',
+        default => '/resident/community?tab=notifications',
+    };
+}
+
+/**
  * Categories that must NEVER be suppressed by user marketing opt-outs.
  */
 const CRITICAL_SECURITY_CATEGORIES = [
@@ -71,6 +82,17 @@ function dispatchNotification(PDO $conn, array $payload): array {
     if (empty($userIds)) {
         return ['dispatched' => 0, 'skipped' => 0];
     }
+
+    // Lookup recipient roles so any missing action_url falls back strictly within their own portal
+    $userRoleMap = [];
+    try {
+        $uPh = implode(',', array_fill(0, count($userIds), '?'));
+        $rStmt = $conn->prepare("SELECT id, role_id FROM sms_users WHERE id IN ({$uPh})");
+        $rStmt->execute($userIds);
+        foreach ($rStmt->fetchAll() as $ur) {
+            $userRoleMap[(int)$ur['id']] = (int)$ur['role_id'];
+        }
+    } catch (Throwable $_) {}
 
     $isNonSuppressible = ($priority === 'Critical') || in_array($category, CRITICAL_SECURITY_CATEGORIES, true);
 
@@ -175,9 +197,10 @@ function dispatchNotification(PDO $conn, array $payload): array {
                     } else {
                         try {
                             require_once __DIR__ . '/fcm_helper.php';
+                            $roleFallbackUrl = resolveDefaultNotificationUrlForRole((int)($userRoleMap[$uid] ?? 3));
                             $safeActionUrl = ($actionUrl !== null && str_starts_with($actionUrl, '/') && !str_starts_with($actionUrl, '//'))
                                 ? $actionUrl
-                                : '/resident/dashboard';
+                                : $roleFallbackUrl;
 
                             if ($isCriticalAlert) {
                                 // Critical / SOS keeps loud data-only alarm FCM push (sent once, never double-pushed)
@@ -187,7 +210,7 @@ function dispatchNotification(PDO $conn, array $payload): array {
                                     'title' => $title,
                                     'message' => $message,
                                     'reference_id' => (string)($refId ?? 0),
-                                    'action_url' => (string)($actionUrl ?? '/guard/dashboard'),
+                                    'action_url' => $safeActionUrl,
                                 ]);
                                 $criticalSentViaChannel[$uid] = true;
                                 $chanLabel = 'societyhub_gate_alerts_v2';
@@ -275,14 +298,23 @@ function dispatchNotification(PDO $conn, array $payload): array {
         if (!empty($remainingCriticalUsers)) {
             try {
                 require_once __DIR__ . '/fcm_helper.php';
-                sendFcmPushToUsers($conn, $remainingCriticalUsers, [
-                    'type' => $category,
-                    'priority' => $priority,
-                    'title' => $title,
-                    'message' => $message,
-                    'reference_id' => (string)($refId ?? 0),
-                    'action_url' => (string)($actionUrl ?? '/guard/dashboard'),
-                ]);
+                $byUrl = [];
+                foreach ($remainingCriticalUsers as $rcUid) {
+                    $uUrl = ($actionUrl !== null && str_starts_with($actionUrl, '/') && !str_starts_with($actionUrl, '//'))
+                        ? $actionUrl
+                        : resolveDefaultNotificationUrlForRole((int)($userRoleMap[(int)$rcUid] ?? 3));
+                    $byUrl[$uUrl][] = (int)$rcUid;
+                }
+                foreach ($byUrl as $targetUrl => $groupUids) {
+                    sendFcmPushToUsers($conn, $groupUids, [
+                        'type' => $category,
+                        'priority' => $priority,
+                        'title' => $title,
+                        'message' => $message,
+                        'reference_id' => (string)($refId ?? 0),
+                        'action_url' => $targetUrl,
+                    ]);
+                }
             } catch (Throwable $fcmEx) {
                 error_log('FCM dispatch notice: ' . $fcmEx->getMessage());
             }

@@ -155,17 +155,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             logAudit($conn, $societyId, $guardId, 'START_GATE_HANDOVER', 'gate_handover', $handoverId, ['gate_id' => $gateId, 'type' => $handoverType]);
 
-            dispatchNotification($conn, [
+            $hoBase = [
                 'society_id' => $societyId,
-                'role_ids' => [1, 2, 4],
                 'category' => 'gate_handover',
                 'priority' => $handoverType === 'Emergency' ? 'Critical' : 'High',
                 'title' => "Shift Handover Initiated — {$gate['gate_name']}",
                 'message' => "{$handoverType} shift handover started ({$shiftName}). Open incidents: {$oiCount}, Pending parcels: {$ppCount}.",
-                'action_url' => '/guard/dashboard',
                 'reference_type' => 'gate_handover',
                 'reference_id' => $handoverId,
                 'channels' => ['in_app']
+            ];
+            dispatchNotification($conn, $hoBase + [
+                'role_ids' => [4],
+                'action_url' => '/guard/dashboard',
+            ]);
+            dispatchNotification($conn, $hoBase + [
+                'role_ids' => [1, 2],
+                'action_url' => '/admin/gates',
             ]);
 
             jsonSuccess(['message' => 'Shift handover started and logged cleanly.', 'handover_id' => $handoverId], 201);

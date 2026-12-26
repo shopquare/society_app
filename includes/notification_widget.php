@@ -4,8 +4,19 @@
 
 $notifWidgetCsrf = generateCsrfToken();
 $notifRoleId = (int)($_SESSION['role_id'] ?? 0);
-$notifInboxUrl = ($notifRoleId === 4) ? '/guard/dashboard?tab=circulars' : '/resident/community?tab=notifications';
-$notifInboxLabel = ($notifRoleId === 4) ? 'View all in Circulars & Alerts →' : 'View all in Notifications →';
+if (in_array($notifRoleId, [1, 2], true)) {
+    $notifInboxUrl = '/admin/notifications?tab=inbox';
+    $notifInboxLabel = 'View all in My Notifications →';
+    $notifAllowedPrefixes = (function_exists('isPlatformSuperAdmin') && isPlatformSuperAdmin()) ? ['/admin/', '/platform/'] : ['/admin/'];
+} elseif ($notifRoleId === 4) {
+    $notifInboxUrl = '/guard/dashboard?tab=circulars';
+    $notifInboxLabel = 'View all in Circulars & Alerts →';
+    $notifAllowedPrefixes = ['/guard/'];
+} else {
+    $notifInboxUrl = '/resident/community?tab=notifications';
+    $notifInboxLabel = 'View all in Notifications →';
+    $notifAllowedPrefixes = ['/resident/'];
+}
 ?>
 <div class="relative inline-block" id="notif-widget-root">
     <button type="button" id="notif-bell-btn" onclick="toggleNotifDrawer()" aria-expanded="false" aria-controls="notif-drawer" aria-haspopup="true" class="relative p-2 text-slate-200 hover:text-white hover:bg-white/10 rounded-lg transition cursor-pointer" aria-label="Notifications" title="Notifications">
@@ -58,9 +69,14 @@ $notifInboxLabel = ($notifRoleId === 4) ? 'View all in Circulars & Alerts →' :
 (function () {
     const widgetCsrf = <?php echo json_encode($notifWidgetCsrf); ?>;
     const notifInboxUrl = <?php echo json_encode($notifInboxUrl); ?>;
+    const notifAllowedPrefixes = <?php echo json_encode($notifAllowedPrefixes); ?>;
 
     function isLegacyOpenNotifUrl(url) {
         return !url || typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//') || url.includes('open_notifications=1');
+    }
+
+    function isAllowedPortalUrl(url) {
+        return typeof url === 'string' && notifAllowedPrefixes.some(p => url.startsWith(p));
     }
 
     function isOnNotifInboxPage() {
@@ -150,7 +166,7 @@ $notifInboxLabel = ($notifRoleId === 4) ? 'View all in Circulars & Alerts →' :
             });
             refreshNotifications(true);
             const broadcastCats = ['society_notice', 'emergency_broadcast'];
-            const dest = (isLegacyOpenNotifUrl(actionUrl) || broadcastCats.includes(category))
+            const dest = (isLegacyOpenNotifUrl(actionUrl) || broadcastCats.includes(category) || !isAllowedPortalUrl(actionUrl))
                 ? notifInboxUrl
                 : actionUrl;
             document.getElementById('notif-drawer')?.classList.add('hidden');

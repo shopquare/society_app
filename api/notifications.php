@@ -84,10 +84,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $items = $stmt->fetchAll();
 
         $roleId = (int)($_SESSION['role_id'] ?? 0);
-        $fallbackInbox = ($roleId === 4) ? '/guard/dashboard?tab=circulars' : '/resident/community?tab=notifications';
+        $fallbackInbox = match ($roleId) {
+            1, 2 => '/admin/notifications?tab=inbox',
+            4 => '/guard/dashboard?tab=circulars',
+            default => '/resident/community?tab=notifications',
+        };
         foreach ($items as &$row) {
             $aUrl = (string)($row['action_url'] ?? '');
-            if ($aUrl === '' || str_contains($aUrl, 'open_notifications=1')) {
+            $cat = (string)($row['category'] ?? '');
+            $isLegacy = ($aUrl === '' || str_contains($aUrl, 'open_notifications=1'));
+            if ($isLegacy) {
+                $row['action_url'] = $fallbackInbox;
+                continue;
+            }
+            if (in_array($roleId, [1, 2], true) && (str_starts_with($aUrl, '/resident/') || str_starts_with($aUrl, '/guard/'))) {
+                $row['action_url'] = match ($cat) {
+                    'emergency_sos' => '/admin/dashboard',
+                    'gate_handover' => '/admin/gates',
+                    default => $fallbackInbox,
+                };
+            } elseif ($roleId === 3 && (str_starts_with($aUrl, '/admin/') || str_starts_with($aUrl, '/guard/'))) {
+                $row['action_url'] = $fallbackInbox;
+            } elseif ($roleId === 4 && (str_starts_with($aUrl, '/admin/') || str_starts_with($aUrl, '/resident/'))) {
                 $row['action_url'] = $fallbackInbox;
             }
         }

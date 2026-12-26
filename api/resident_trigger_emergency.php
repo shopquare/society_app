@@ -79,19 +79,26 @@ try {
         );
     }
 
-    // Immediate non-suppressible Critical notification to guards and admins
-    dispatchNotification($conn, [
+    // Immediate non-suppressible Critical notification routed per portal (guards vs admins)
+    $sosBase = [
         'society_id' => $societyId,
-        'role_ids' => [1, 2, 4],
         'category' => 'emergency_sos',
         'priority' => 'Critical',
         'title' => "🚨 EMERGENCY SOS — Flat {$unitNumber}",
         'message' => "{$alertType} triggered from Unit {$unitNumber}." . ($description !== '' ? " Notes: {$description}" : ''),
-        'action_url' => '/guard/dashboard',
         'reference_type' => 'emergency_alert',
         'reference_id' => $alertId,
-        'idempotency_key' => 'sos_' . $alertId,
         'channels' => ['in_app', 'web_push', 'android']
+    ];
+    dispatchNotification($conn, $sosBase + [
+        'role_ids' => [4],
+        'action_url' => '/guard/dashboard',
+        'idempotency_key' => 'sos_' . $alertId . '_guard',
+    ]);
+    dispatchNotification($conn, $sosBase + [
+        'role_ids' => [1, 2],
+        'action_url' => '/admin/dashboard',
+        'idempotency_key' => 'sos_' . $alertId . '_admin',
     ]);
 
     jsonSuccess([
