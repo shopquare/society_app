@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SecureGate</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: #f8fafc;
+    color: #0f172a;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 22px;
+    text-align: center;
+  }
+  .card {
+    width: 100%;
+    max-width: 360px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 24px;
+    padding: 32px 24px 28px;
+    box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.12);
+  }
+  .anim-box {
+    width: 132px;
+    height: 132px;
+    margin: 0 auto 20px;
+    border-radius: 999px;
+    background: radial-gradient(circle at 50% 50%, #eef2ff 0%, #f8fafc 72%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .anim-box.error-theme {
+    background: radial-gradient(circle at 50% 50%, #fff1f2 0%, #f8fafc 72%);
+  }
+  .pulse-ring {
+    position: absolute;
+    inset: 10px;
+    border-radius: 999px;
+    border: 2px solid rgba(30, 58, 138, 0.22);
+    animation: pulseRing 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .error-theme .pulse-ring {
+    border-color: rgba(225, 29, 72, 0.22);
+  }
+  @keyframes pulseRing {
+    0% { transform: scale(0.75); opacity: 0.9; }
+    80%, 100% { transform: scale(1.18); opacity: 0; }
+  }
+  @keyframes floatBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes blinkWave {
+    0%, 100% { opacity: 0.25; }
+    50% { opacity: 1; }
+  }
+  .float-svg {
+    animation: floatBob 2.6s ease-in-out infinite;
+    position: relative;
+    z-index: 2;
+  }
+  .wave-1 { animation: blinkWave 1.8s ease-in-out infinite 0s; }
+  .wave-2 { animation: blinkWave 1.8s ease-in-out infinite 0.3s; }
+  .wave-3 { animation: blinkWave 1.8s ease-in-out infinite 0.6s; }
+
+  .brand {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #1e3a8a;
+    background: #eff6ff;
+    border: 1px solid #dbeafe;
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+  }
+  .error-theme-pill {
+    color: #be123c;
+    background: #fff1f2;
+    border-color: #fecdd3;
+  }
+  h1 {
+    font-size: 22px;
+    font-weight: 800;
+    color: #0f172a;
+    margin-bottom: 8px;
+    letter-spacing: -0.02em;
+  }
+  p {
+    font-size: 14px;
+    line-height: 1.55;
+    color: #475569;
+    margin-bottom: 24px;
+  }
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .btn-primary {
+    width: 100%;
+    border: none;
+    border-radius: 14px;
+    padding: 13px 18px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #ffffff;
+    background: #1e3a8a;
+    cursor: pointer;
+    box-shadow: 0 6px 16px -4px rgba(30, 58, 138, 0.38);
+    transition: transform 0.12s ease, opacity 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.7; }
+  .btn-secondary {
+    width: 100%;
+    border: 1px solid #cbd5e1;
+    border-radius: 14px;
+    padding: 11px 18px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #334155;
+    background: #ffffff;
+    cursor: pointer;
+  }
+  .status-note {
+    display: none;
+    margin-top: 14px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #047857;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    padding: 8px 12px;
+    border-radius: 10px;
+  }
+  .hidden { display: none !important; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2.5px solid rgba(255,255,255,0.35);
+    border-top-color: #ffffff;
+    border-radius: 999px;
+    animation: spin 0.7s linear infinite;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div id="anim-box" class="anim-box">
+      <div class="pulse-ring"></div>
+
+      <!-- Offline Animated SVG -->
+      <svg id="svg-offline" class="float-svg" width="68" height="68" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <path class="wave-3" d="M12 24C23.5 13 40.5 13 52 24" stroke="#94a3b8" stroke-width="4.5" stroke-linecap="round"/>
+        <path class="wave-2" d="M19 32C26.5 25 37.5 25 45 32" stroke="#64748b" stroke-width="4.5" stroke-linecap="round"/>
+        <path class="wave-1" d="M26 40C29.5 37 34.5 37 38 40" stroke="#1e3a8a" stroke-width="4.5" stroke-linecap="round"/>
+        <circle cx="32" cy="48" r="3.8" fill="#1e3a8a"/>
+        <line x1="14" y1="50" x2="50" y2="14" stroke="#e11d48" stroke-width="4.5" stroke-linecap="round"/>
+      </svg>
+
+      <!-- Generic Error Animated SVG -->
+      <svg id="svg-error" class="float-svg hidden" width="68" height="68" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <path d="M32 10L56 50H8L32 10Z" fill="#ffe4e6" stroke="#e11d48" stroke-width="4" stroke-linejoin="round"/>
+        <line x1="32" y1="25" x2="32" y2="37" stroke="#be123c" stroke-width="4.5" stroke-linecap="round"/>
+        <circle cx="32" cy="44" r="2.8" fill="#be123c"/>
+      </svg>
+    </div>
+
+    <span id="mode-pill" class="brand">No Internet</span>
+    <h1 id="err-title">You're Offline</h1>
+    <p id="err-desc">Check your internet connection and try again.</p>
+
+    <div class="actions">
+      <button type="button" id="retry-btn" class="btn-primary" onclick="handleRetry()">
+        <span id="retry-spin" class="spinner hidden"></span>
+        <span id="retry-label">Try Again</span>
+      </button>
+      <button type="button" id="home-btn" class="btn-secondary hidden" onclick="handleHome()">Go to Home</button>
+    </div>
+
+    <div id="online-note" class="status-note">Connection restored — reconnecting...</div>
+  </div>
+</div>
+
+<script>
+  const MODE = "{{MODE}}";
+  if (MODE === "error") {
+    document.getElementById("anim-box").classList.add("error-theme");
+    document.getElementById("svg-offline").classList.add("hidden");
+    document.getElementById("svg-error").classList.remove("hidden");
+    const pill = document.getElementById("mode-pill");
+    pill.textContent = "Connection Issue";
+    pill.classList.add("error-theme-pill");
+    document.getElementById("err-title").textContent = "Something Went Wrong";
+    document.getElementById("err-desc").textContent = "We couldn't load SecureGate right now. Please try again in a moment.";
+    document.getElementById("home-btn").classList.remove("hidden");
+  }
+
+  function handleRetry() {
+    const btn = document.getElementById("retry-btn");
+    const spin = document.getElementById("retry-spin");
+    const lbl = document.getElementById("retry-label");
+    btn.disabled = true;
+    spin.classList.remove("hidden");
+    lbl.textContent = "Reconnecting...";
+    try {
+      if (window.SecureGateNative && typeof window.SecureGateNative.retryLastPage === "function") {
+        window.SecureGateNative.retryLastPage();
+        return;
+      }
+    } catch (_) {}
+    window.location.reload();
+  }
+
+  function handleHome() {
+    try {
+      if (window.SecureGateNative && typeof window.SecureGateNative.goHome === "function") {
+        window.SecureGateNative.goHome();
+        return;
+      }
+    } catch (_) {}
+    handleRetry();
+  }
+
+  window.addEventListener("online", function () {
+    const note = document.getElementById("online-note");
+    if (note) note.style.display = "block";
+    setTimeout(handleRetry, 700);
+  });
+</script>
+</body>
+</html>

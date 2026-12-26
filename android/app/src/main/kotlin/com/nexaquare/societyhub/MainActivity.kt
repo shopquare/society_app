@@ -7,6 +7,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -20,7 +22,9 @@ import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -54,6 +58,8 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
 
     var webView: WebView? = null
         private set
+    private var lastFailedUrl: String? = null
+    private var showingErrorPage: Boolean = false
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var cameraPhotoUri: Uri? = null
     private var pendingCameraUri: Uri? = null
@@ -438,8 +444,45 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                 return false
             }
 
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?
+            ) {
+                super.onReceivedError(view, request, error)
+                if (request?.isForMainFrame != true) return
+                val failedUrl = request.url?.toString()
+                if (failedUrl.isNullOrBlank() || failedUrl == "about:blank" || failedUrl.startsWith("data:")) return
+
+                val errCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) error?.errorCode ?: ERROR_UNKNOWN else ERROR_UNKNOWN
+                val isOffline = !isNetworkAvailable() ||
+                    errCode == ERROR_HOST_LOOKUP ||
+                    errCode == ERROR_CONNECT ||
+                    errCode == ERROR_TIMEOUT ||
+                    errCode == ERROR_IO
+                showFriendlyErrorPage(view, failedUrl, if (isOffline) "offline" else "error")
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: WebResourceResponse?
+            ) {
+                super.onReceivedHttpError(view, request, errorResponse)
+                if (request?.isForMainFrame != true) return
+                val code = errorResponse?.statusCode ?: 0
+                if (code >= 500) {
+                    val failedUrl = request.url?.toString()
+                    showFriendlyErrorPage(view, failedUrl, "error")
+                }
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                if (url != null && url.startsWith("http", ignoreCase = true)) {
+                    lastFailedUrl = url
+                    showingErrorPage = false
+                }
                 CookieManager.getInstance().flush()
                 try {
                     com.google.firebase.messaging.FirebaseMessaging.getInstance().token
@@ -631,6 +674,24 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         fun stopVisitorAlert() {
             runOnUiThread {
                 GateAlertManager.stopAlarm(this@MainActivity)
+            }
+        }
+
+        @JavascriptInterface
+        fun retryLastPage() {
+            runOnUiThread {
+                val target = lastFailedUrl?.takeIf { it.startsWith("http", ignoreCase = true) } ?: BuildConfig.BASE_URL
+                showingErrorPage = false
+                webView?.loadUrl(target)
+            }
+        }
+
+        @JavascriptInterface
+        fun goHome() {
+            runOnUiThread {
+                showingErrorPage = false
+                lastFailedUrl = BuildConfig.BASE_URL
+                webView?.loadUrl(BuildConfig.BASE_URL)
             }
         }
 
@@ -986,6 +1047,41 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                 try { activeConn?.disconnect() } catch (_: Exception) {}
             }
         }.start()
+    }
+
+    private fun isNetworkAvailable(): Boolean {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val net = cm.activeNetwork ?: return false
+                val caps = cm.getNetworkCapabilities(net) ?: return false
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            } else {
+                @Suppress("DEPRECATION")
+                cm.activeNetworkInfo?.isConnected == true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun showFriendlyErrorPage(view: WebView?, failedUrl: String?, mode: String) {
+        val targetView = view ?: webView ?: return
+        if (!failedUrl.isNullOrBlank() && failedUrl.startsWith("http", ignoreCase = true)) {
+            lastFailedUrl = failedUrl
+        }
+        showingErrorPage = true
+        runOnUiThread {
+            try {
+                val template = assets.open("offline.html").bufferedReader().use { it.readText() }
+                val html = template.replace("{{MODE}}", if (mode == "error") "error" else "offline")
+                targetView.stopLoading()
+                targetView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+            } catch (e: Exception) {
+                Log.e("MainActivity", "Failed to load offline error view: ${e.message}")
+            }
+        }
     }
 }
 
