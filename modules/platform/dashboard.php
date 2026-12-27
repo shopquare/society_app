@@ -190,7 +190,6 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     <div id="plat-health-grid" class="grid grid-cols-2 gap-3 text-xs"></div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 pt-4 mt-4 border-t border-slate-100">
-                    <button type="button" onclick="runPlatformMigration()" class="px-3.5 py-2 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-lg cursor-pointer">Run DB Migrations</button>
                     <button type="button" id="btn-db-backup" onclick="downloadDatabaseBackup()" class="px-3.5 py-2 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer">Download Full DB Backup (.sql)</button>
                     <a href="<?php echo $base; ?>/api/health.php" target="_blank" class="px-3.5 py-2 text-xs font-semibold border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50">View /api/health.php</a>
                 </div>
