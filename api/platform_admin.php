@@ -289,6 +289,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!in_array($newSt, ['Active', 'Grace_Period', 'Suspended', 'Trial'], true)) jsonError('Invalid society status.', 400);
             $conn->prepare("UPDATE sms_societies SET status = :st WHERE id = :sid")->execute([':st' => $newSt, ':sid' => $sid]);
             jsonSuccess(['message' => "Society status set to {$newSt}."]);
+        } elseif ($action === 'toggle_resident_block') {
+            $sid = (int)($data['society_id'] ?? 0);
+            $blocked = !empty($data['blocked']) ? 1 : 0;
+            if ($sid <= 1 && $blocked === 1) jsonError('Primary flagship tenant residents cannot be blocked.', 400);
+            if ($sid <= 0) jsonError('Valid society ID required.', 400);
+            $conn->prepare("UPDATE sms_societies SET resident_blocked = :rb WHERE id = :sid")->execute([':rb' => $blocked, ':sid' => $sid]);
+            logAudit($conn, $sid, $actorId, $blocked ? 'RESIDENT_ACCESS_BLOCKED' : 'RESIDENT_ACCESS_UNBLOCKED', 'society', $sid, $blocked ? "Platform Admin blocked resident portal & login for society #{$sid}" : "Platform Admin unblocked resident portal & login for society #{$sid}");
+            jsonSuccess(['message' => $blocked ? 'Resident login & portal access blocked for this society.' : 'Resident login & portal access restored for this society.']);
         } elseif ($action === 'mark_saas_invoice_paid') {
             $iid = (int)($data['invoice_id'] ?? 0);
             if ($iid <= 0) jsonError('Valid invoice ID required.', 400);

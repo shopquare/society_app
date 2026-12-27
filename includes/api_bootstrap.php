@@ -80,6 +80,15 @@ function requireApiAuth(?array $allowedRoles = null): void {
     if ($allowedRoles !== null && !hasRole($allowedRoles)) {
         jsonError('Unauthorized access.', 403);
     }
+    if ((int)($_SESSION['role_id'] ?? 0) === 3 && !$isPlatform) {
+        global $conn;
+        if ($conn instanceof PDO) {
+            require_once __DIR__ . '/saas_guard.php';
+            if (isSocietyResidentAccessBlocked($conn, (int)($_SESSION['society_id'] ?? 0))) {
+                jsonError("Your society's resident access has been temporarily blocked due to an expired subscription. Please contact your Society Administrator.", 403);
+            }
+        }
+    }
 }
 
 /**

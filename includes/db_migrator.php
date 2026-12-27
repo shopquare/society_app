@@ -112,7 +112,7 @@ function ensureDatabaseMigrated(PDO $conn): bool {
         return true;
     }
 
-    $schemaVersion = '2026_12_27_v2_r12';
+    $schemaVersion = '2026_12_27_v2_r13';
     try {
         if (!shouldSeedDemoData()) {
             $vStmt = $conn->prepare("SELECT version_key FROM sms_schema_versions WHERE version_key = :v LIMIT 1");
@@ -613,6 +613,9 @@ function ensureSchemaUpgrades(PDO $conn): void {
                      grace_until_ms = COALESCE(grace_until_ms, IF(grace_until IS NOT NULL, FLOOR(UNIX_TIMESTAMP(grace_until) * 1000), NULL))
                  WHERE starts_at_ms IS NULL OR expires_at_ms IS NULL OR grace_until_ms IS NULL"
             );
+            if (!$conn->query("SHOW COLUMNS FROM sms_societies LIKE 'resident_blocked'")->fetch()) {
+                $conn->exec("ALTER TABLE sms_societies ADD COLUMN resident_blocked TINYINT(1) NOT NULL DEFAULT 0 AFTER status");
+            }
         } catch (Throwable $subMsEx) {
             error_log('sms_society_subscriptions epoch ms migration notice: ' . $subMsEx->getMessage());
         }

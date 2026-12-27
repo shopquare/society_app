@@ -96,6 +96,26 @@ function getSocietySubscriptionContext(PDO $conn, int $societyId): array {
 }
 
 /**
+ * Checks if a society's resident portal & login access has been manually blocked by Platform Admin (or suspended).
+ */
+function isSocietyResidentAccessBlocked(PDO $conn, int $societyId): bool {
+    if ($societyId <= 0) {
+        return false;
+    }
+    try {
+        $stmt = $conn->prepare("SELECT status, COALESCE(resident_blocked, 0) AS resident_blocked FROM sms_societies WHERE id = :sid LIMIT 1");
+        $stmt->execute([':sid' => $societyId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return false;
+        }
+        return ((int)($row['resident_blocked'] ?? 0) === 1) || (($row['status'] ?? 'Active') === 'Suspended');
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+/**
  * Checks whether a society's subscription plan enables a specific feature key.
  */
 function hasSocietyFeature(PDO $conn, int $societyId, string $featureKey): bool {

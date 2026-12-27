@@ -571,13 +571,14 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             document.getElementById('saas-socs-tbody').innerHTML = visibleSocs.map(s => {
                 const flatPct = Number(s.max_flats) > 0 ? Math.round((Number(s.total_flats || 0) / Number(s.max_flats)) * 100) : 0;
                 const quotaBadge = flatPct >= 90 ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-bold text-[10px]">Near Cap</span>' : '';
+                const isResBlocked = Number(s.resident_blocked || 0) === 1;
                 return `
                 <tr class="hover:bg-slate-50">
                     <td class="px-4 py-3"><div class="font-bold text-slate-900">${escapeHtml(s.society_name)}</div><div class="font-mono text-[11px] text-slate-400">${escapeHtml(s.society_code)} • ${escapeHtml(s.city || '')}</div></td>
                     <td class="px-4 py-3"><strong>${escapeHtml(s.plan_name || 'Enterprise')}</strong><div class="text-slate-400">${escapeHtml(s.billing_cycle || 'Annual')}</div></td>
                     <td class="px-4 py-3"><div>${s.total_flats || 0}/${s.max_flats || 5000} Flats${quotaBadge} • ${s.total_users || 0} Users</div><div class="text-[11px] text-slate-400">${s.total_guards || 0}/${s.max_guards || 100} Guards • ${s.total_gates || 0}/${s.max_gates || 30} Gates</div></td>
-                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded font-semibold ${s.status === 'Suspended' || s.subscription_status === 'Expired' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${escapeHtml(s.subscription_status || s.status)}</span></td>
-                    <td class="px-4 py-3 text-right space-x-1"><button onclick="focusSocietyFilter('${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? '' : Number(s.id)}')" class="px-2 py-1 rounded border border-brand-200 text-brand-900 font-semibold cursor-pointer">${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? 'Show All' : 'Filter'}</button><button onclick="resendWelcomeEmail(${Number(s.id)})" class="px-2 py-1 rounded border border-indigo-200 text-indigo-800 font-semibold cursor-pointer">Resend Email</button>${s.id > 1 ? `<button onclick="extendTrial(${Number(s.id)}, 14)" class="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold cursor-pointer">+14d Trial</button><button onclick="toggleSuspend(${Number(s.id)}, '${s.status === 'Suspended' ? 'Active' : 'Suspended'}')" class="px-2.5 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${s.status === 'Suspended' ? 'Activate' : 'Suspend'}</button><button type="button" data-del-soc-id="${Number(s.id)}" data-del-soc-name="${escapeHtml(s.society_name)}" class="px-2 py-1 rounded border border-rose-200 text-rose-700 font-semibold cursor-pointer">Delete</button>` : '<span class="text-slate-400">Primary</span>'}</td>
+                    <td class="px-4 py-3"><div class="flex flex-wrap items-center gap-1"><span class="px-2 py-0.5 rounded font-semibold ${s.status === 'Suspended' || s.subscription_status === 'Expired' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${escapeHtml(s.subscription_status || s.status)}</span>${isResBlocked ? '<span class="px-2 py-0.5 rounded font-semibold bg-rose-600 text-white">Residents Blocked</span>' : ''}</div></td>
+                    <td class="px-4 py-3 text-right space-x-1"><button onclick="focusSocietyFilter('${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? '' : Number(s.id)}')" class="px-2 py-1 rounded border border-brand-200 text-brand-900 font-semibold cursor-pointer">${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? 'Show All' : 'Filter'}</button><button onclick="resendWelcomeEmail(${Number(s.id)})" class="px-2 py-1 rounded border border-indigo-200 text-indigo-800 font-semibold cursor-pointer">Resend Email</button>${s.id > 1 ? `<button onclick="extendTrial(${Number(s.id)}, 14)" class="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold cursor-pointer">+14d Trial</button><button onclick="toggleResidentBlock(${Number(s.id)}, ${isResBlocked ? 0 : 1})" class="px-2.5 py-1 rounded border font-semibold cursor-pointer ${isResBlocked ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800'}">${isResBlocked ? 'Unblock Residents' : 'Block Residents'}</button><button onclick="toggleSuspend(${Number(s.id)}, '${s.status === 'Suspended' ? 'Active' : 'Suspended'}')" class="px-2.5 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${s.status === 'Suspended' ? 'Activate' : 'Suspend'}</button><button type="button" data-del-soc-id="${Number(s.id)}" data-del-soc-name="${escapeHtml(s.society_name)}" class="px-2 py-1 rounded border border-rose-200 text-rose-700 font-semibold cursor-pointer">Delete</button>` : '<span class="text-slate-400">Primary</span>'}</td>
                 </tr>`;
             }).join('');
 
@@ -915,6 +916,14 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 
         async function toggleSuspend(societyId, status) {
             const res = await fetch(appPath('/api/platform_admin.php'), { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ csrf_token: csrfToken, action: 'toggle_society_suspend', society_id: societyId, status }) });
+            const r = await res.json();
+            const ok = res.ok && r.status === 'success';
+            showToast(r.message || (ok ? 'Updated' : 'Action failed'), ok ? 'success' : 'error');
+            if (ok) loadPlatform();
+        }
+
+        async function toggleResidentBlock(societyId, blocked) {
+            const res = await fetch(appPath('/api/platform_admin.php'), { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ csrf_token: csrfToken, action: 'toggle_resident_block', society_id: societyId, blocked: Boolean(blocked) }) });
             const r = await res.json();
             const ok = res.ok && r.status === 'success';
             showToast(r.message || (ok ? 'Updated' : 'Action failed'), ok ? 'success' : 'error');

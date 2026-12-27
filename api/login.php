@@ -2,6 +2,7 @@
 // /society_app/api/login.php
 
 require_once __DIR__ . '/../includes/api_bootstrap.php';
+require_once __DIR__ . '/../includes/saas_guard.php';
 
 initApi(['POST']);
 
@@ -39,6 +40,9 @@ try {
         }
         if ($user['status'] !== 'active') {
             jsonError('Your account is suspended or deactivated. Contact admin.', 403);
+        }
+        if ((int)$user['role_id'] === 3 && isSocietyResidentAccessBlocked($conn, (int)$user['society_id'])) {
+            jsonError("Your society's resident access has been temporarily blocked due to an expired subscription. Please contact your Society Administrator.", 403);
         }
 
         $updateStmt = $conn->prepare('UPDATE sms_users SET last_login = NOW() WHERE id = :id');
