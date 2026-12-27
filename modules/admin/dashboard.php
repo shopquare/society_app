@@ -541,7 +541,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             if (cur.expires_at) {
                 const label = cur.in_grace ? 'Grace ends' : 'Valid until';
                 const dt = cur.in_grace && cur.grace_until ? cur.grace_until : cur.expires_at;
-                expiryEl.textContent = `${label}: ${formatDisplayDateTime(dt)}`;
+                const parsed = new Date(String(dt).replace(' ', 'T') + '+05:30');
+                const formatted = isNaN(parsed.getTime())
+                    ? formatDisplayDateTime(dt)
+                    : parsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+                expiryEl.textContent = `${label}: ${formatted}`;
             } else {
                 expiryEl.textContent = 'No expiry limit';
             }
@@ -550,9 +554,9 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             cycleNote.textContent = cur.billing_cycle ? `${cur.billing_cycle} billing cycle` : '';
 
             const quotaRows = [
-                { label: 'Flats / Units', used: Number(usage.flats || 0), max: Number(limits.max_flats || 0) },
-                { label: 'Active Guards', used: Number(usage.guards || 0), max: Number(limits.max_guards || 0) },
-                { label: 'Active Gates', used: Number(usage.gates || 0), max: Number(limits.max_gates || 0) }
+                { label: 'Flats / Units', used: Number(usage.flats || 0), max: Number(cur.max_flats ?? limits.max_flats ?? 0) },
+                { label: 'Active Guards', used: Number(usage.guards || 0), max: Number(cur.max_guards ?? limits.max_guards ?? 0) },
+                { label: 'Active Gates', used: Number(usage.gates || 0), max: Number(cur.max_gates ?? limits.max_gates ?? 0) }
             ];
             document.getElementById('plan-card-quotas').innerHTML = quotaRows.map(q => {
                 const unlimited = q.max <= 0;

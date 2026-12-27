@@ -43,8 +43,10 @@ function getSocietySubscriptionContext(PDO $conn, int $societyId): array {
     $isWritable = !in_array($effectiveStatus, ['Expired', 'Cancelled'], true) && (($row['society_status'] ?? 'Active') !== 'Suspended');
 
     return [
+        'plan_id' => (int)$row['plan_id'],
         'plan_slug' => (string)$row['plan_slug'],
         'plan_name' => (string)$row['plan_name'],
+        'billing_cycle' => (string)($row['billing_cycle'] ?? ''),
         'status' => $effectiveStatus,
         'is_writable' => $isWritable,
         'max_flats' => (int)$row['max_flats'],
