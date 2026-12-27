@@ -302,7 +302,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'toggle_resident_block') {
             $sid = (int)($data['society_id'] ?? 0);
             $blocked = !empty($data['blocked']) ? 1 : 0;
-            if ($sid <= 1 && $blocked === 1) jsonError('Primary flagship tenant residents cannot be blocked.', 400);
             if ($sid <= 0) jsonError('Valid society ID required.', 400);
             $conn->prepare("UPDATE sms_societies SET resident_blocked = :rb WHERE id = :sid")->execute([':rb' => $blocked, ':sid' => $sid]);
             logAudit($conn, $sid, $actorId, $blocked ? 'RESIDENT_ACCESS_BLOCKED' : 'RESIDENT_ACCESS_UNBLOCKED', 'society', $sid, $blocked ? "Platform Admin blocked resident portal & login for society #{$sid}" : "Platform Admin unblocked resident portal & login for society #{$sid}");
