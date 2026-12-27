@@ -575,23 +575,10 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 `;
             }).join('');
 
-            const featureLabels = {
-                gate_pass: 'Gate Pass',
-                visitor_qr: 'Visitor QR',
-                accounting: 'Accounting',
-                online_payments: 'Online Payments',
-                complaints: 'Helpdesk',
-                notices: 'Notices',
-                polls: 'Polls',
-                documents: 'Documents',
-                amenities: 'Amenities',
-                fcm_push: 'Push Alerts',
-                whatsapp_alerts: 'WhatsApp Alerts'
-            };
             const feats = cur.features || {};
-            const activeFeats = Object.keys(featureLabels).filter(k => !!feats[k]);
+            const activeFeats = Object.keys(feats).filter(k => !!feats[k]);
             document.getElementById('plan-card-features').innerHTML = activeFeats.map(k =>
-                `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/80">${escapeHtml(featureLabels[k])}</span>`
+                `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/80">${escapeHtml(formatPlanFeatureLabel(k))}</span>`
             ).join('');
 
             const upgradeBtn = document.getElementById('btn-open-upgrade-plan');
@@ -654,6 +641,21 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             renderUpgradePlans();
         }
 
+        function formatPlanFeatureLabel(key) {
+            const labels = {
+                multi_gate: 'Multi-Gate Control',
+                community_suite: 'Community Hub & Polls',
+                financial_v2: 'Billing & Online Dues',
+                service_directory: 'Service Directory',
+                document_vault: 'Document Vault',
+                whatsapp_alerts: 'WhatsApp Alerts',
+                api_access: 'REST API Access',
+                company_ads: 'Ad-Free / Company Ads'
+            };
+            if (labels[key]) return labels[key];
+            return String(key).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        }
+
         function renderUpgradePlans() {
             if (!adminSubState) return;
             const grid = document.getElementById('upgrade-plans-grid');
@@ -668,12 +670,13 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 const flatsText = Number(p.max_flats) > 0 ? `Up to ${p.max_flats} Flats` : 'Unlimited Flats';
                 const guardsText = Number(p.max_guards) > 0 ? `Up to ${p.max_guards} Guards` : 'Unlimited Guards';
                 const gatesText = Number(p.max_gates) > 0 ? `Up to ${p.max_gates} Gates` : 'Unlimited Gates';
+                const enabledFeatureKeys = Object.keys(p.features || {}).filter(k => !!p.features[k]);
 
                 let ctaHtml = '';
                 if (isCurrent) {
                     ctaHtml = `<span class="block w-full text-center px-4 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">Current Plan</span>`;
                 } else if (price <= 0) {
-                    ctaHtml = `<span class="block w-full text-center px-4 py-2.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold">Free Tier</span>`;
+                    ctaHtml = `<span class="block w-full text-center px-4 py-2.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold">Included Free</span>`;
                 } else {
                     const label = adminSubState.platform_razorpay_enabled ? 'Upgrade & Pay' : 'Request Upgrade';
                     ctaHtml = `<button type="button" onclick="startPlanUpgrade(${Number(p.id)})" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-colors">${label}</button>`;
@@ -694,8 +697,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                                 <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${escapeHtml(flatsText)}</li>
                                 <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${escapeHtml(guardsText)}</li>
                                 <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${escapeHtml(gatesText)}</li>
-                                <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${p.features?.online_payments ? 'Online Razorpay Dues' : 'Manual Dues Tracking'}</li>
-                                <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${p.features?.fcm_push ? 'Real-Time Push Alerts' : 'Standard In-App Alerts'}</li>
+                                ${enabledFeatureKeys.map(k => `<li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${escapeHtml(formatPlanFeatureLabel(k))}</li>`).join('')}
                             </ul>
                         </div>
                         <div>${ctaHtml}</div>
