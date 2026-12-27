@@ -19,6 +19,7 @@ if ($societyId <= 0) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     try {
+        processSaasSubscriptionReminders($conn, true);
         $ctx = getSocietySubscriptionContext($conn, $societyId);
 
         $uFlats = $conn->prepare("SELECT COUNT(*) FROM sms_units WHERE society_id = :sid");

@@ -23,7 +23,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             "SELECT s.*,
                     COALESCE(sub.status, 'Active') AS subscription_status,
                     sub.expires_at, sub.grace_until, sub.starts_at_ms, sub.expires_at_ms, sub.grace_until_ms, sub.billing_cycle,
-                    p.id AS plan_id, p.plan_name, p.monthly_price, p.max_flats, p.max_guards, p.max_gates,
+                    sub.renewal_reminder_sent_ms, COALESCE(sub.expired_followup_count, 0) AS expired_followup_count, sub.expired_followup_last_ms,
+                    p.id AS plan_id, p.plan_name, p.monthly_price, p.annual_price, p.max_flats, p.max_guards, p.max_gates,
                     (SELECT COUNT(*) FROM sms_users u WHERE u.society_id = s.id) AS total_users,
                     (SELECT COUNT(*) FROM sms_units un WHERE un.society_id = s.id) AS total_flats,
                     (SELECT COUNT(*) FROM sms_users ug WHERE ug.society_id = s.id AND ug.role_id = 4 AND ug.status = 'active') AS total_guards,
@@ -34,12 +35,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
              ORDER BY s.id ASC"
         )->fetchAll();
         require_once __DIR__ . '/../includes/saas_guard.php';
+        processSaasSubscriptionReminders($conn, true);
         $nowMs = epochMsNow();
+        $sevenDaysMs = 7 * 86400 * 1000;
+        $subSummary = ['active' => 0, 'expiring_soon' => 0, 'expired' => 0];
         foreach ($societies as &$socRow) {
             $expMs = isset($socRow['expires_at_ms']) && $socRow['expires_at_ms'] !== null ? (int)$socRow['expires_at_ms'] : null;
             $graceMs = isset($socRow['grace_until_ms']) && $socRow['grace_until_ms'] !== null ? (int)$socRow['grace_until_ms'] : null;
             if (($socRow['subscription_status'] ?? '') !== 'Expired' && $expMs !== null && $expMs < $nowMs) {
                 $socRow['subscription_status'] = ($graceMs !== null && $nowMs <= $graceMs) ? 'Grace_Period' : 'Expired';
+            }
+            $isPaid = ((float)($socRow['monthly_price'] ?? 0) > 0) || ((float)($socRow['annual_price'] ?? 0) > 0);
+            $daysLeft = ($expMs !== null) ? (int)ceil(($expMs - $nowMs) / (86400 * 1000)) : null;
+            $socRow['days_left'] = $daysLeft;
+            if (($socRow['subscription_status'] ?? '') === 'Expired' || ($expMs !== null && $expMs <= $nowMs)) {
+                $socRow['sub_health'] = 'expired';
+                $subSummary['expired']++;
+            } elseif ($isPaid && $expMs !== null && ($expMs - $nowMs) <= $sevenDaysMs) {
+                $socRow['sub_health'] = 'expiring_soon';
+                $subSummary['expiring_soon']++;
+            } else {
+                $socRow['sub_health'] = 'active';
+                $subSummary['active']++;
             }
         }
         unset($socRow);
@@ -202,7 +219,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 'trial_societies' => count(array_filter($societies, fn($s) => ($s['subscription_status'] ?? '') === 'Trial')),
                 'estimated_mrr' => $mrr,
                 'collected_revenue' => (float)$revRow['collected_revenue'],
-                'pending_dues' => (float)$revRow['pending_dues']
+                'pending_dues' => (float)$revRow['pending_dues'],
+                'sub_active' => $subSummary['active'],
+                'sub_expiring_soon' => $subSummary['expiring_soon'],
+                'sub_expired' => $subSummary['expired'],
             ],
             'societies' => $societies,
             'plans' => $plans,
@@ -274,7 +294,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conn->prepare(
                 "INSERT INTO sms_society_subscriptions (society_id, plan_id, billing_cycle, status, starts_at, expires_at, grace_until, starts_at_ms, expires_at_ms, grace_until_ms)
                  VALUES (:sid, :pid, :cyc, :st, :sa, :exp, :gr, :sams, :expms, :grms)
-                 ON DUPLICATE KEY UPDATE plan_id = VALUES(plan_id), billing_cycle = VALUES(billing_cycle), status = VALUES(status), starts_at = VALUES(starts_at), expires_at = VALUES(expires_at), grace_until = VALUES(grace_until), starts_at_ms = VALUES(starts_at_ms), expires_at_ms = VALUES(expires_at_ms), grace_until_ms = VALUES(grace_until_ms)"
+                 ON DUPLICATE KEY UPDATE plan_id = VALUES(plan_id), billing_cycle = VALUES(billing_cycle), status = VALUES(status), starts_at = VALUES(starts_at), expires_at = VALUES(expires_at), grace_until = VALUES(grace_until), starts_at_ms = VALUES(starts_at_ms), expires_at_ms = VALUES(expires_at_ms), grace_until_ms = VALUES(grace_until_ms), renewal_reminder_sent_ms = NULL, expired_followup_count = 0, expired_followup_last_ms = NULL"
             )->execute([
                 ':sid' => $sid, ':pid' => $pid, ':cyc' => $cycle, ':st' => $status,
                 ':sa' => $subWin['starts_at'], ':exp' => $subWin['expires_at'], ':gr' => $subWin['grace_until'],
@@ -299,6 +319,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!in_array($newSt, ['Active', 'Grace_Period', 'Suspended', 'Trial'], true)) jsonError('Invalid society status.', 400);
             $conn->prepare("UPDATE sms_societies SET status = :st WHERE id = :sid")->execute([':st' => $newSt, ':sid' => $sid]);
             jsonSuccess(['message' => "Society status set to {$newSt}."]);
+        } elseif ($action === 'run_renewal_reminders') {
+            require_once __DIR__ . '/../includes/saas_guard.php';
+            $remStats = processSaasSubscriptionReminders($conn, false);
+            $totalSent = (int)$remStats['renewal_sent'] + (int)$remStats['followup_1_sent'] + (int)$remStats['followup_2_sent'];
+            jsonSuccess([
+                'stats' => $remStats,
+                'message' => $totalSent > 0
+                    ? "Sent {$remStats['renewal_sent']} renewal reminder(s), {$remStats['followup_1_sent']} expired follow-up #1, {$remStats['followup_2_sent']} expired follow-up #2."
+                    : 'No societies currently need renewal or 2-day follow-up emails.',
+            ]);
         } elseif ($action === 'toggle_resident_block') {
             $sid = (int)($data['society_id'] ?? 0);
             $blocked = !empty($data['blocked']) ? 1 : 0;
@@ -465,7 +495,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $baseMs = max($nowMs, $curExpMs);
             $newExpMs = $baseMs + ($days * 86400 * 1000);
             $newGraceMs = $newExpMs + (7 * 86400 * 1000);
-            $conn->prepare("UPDATE sms_society_subscriptions SET expires_at = :exp, grace_until = :gr, expires_at_ms = :expms, grace_until_ms = :grms, status = 'Trial' WHERE society_id = :sid")
+            $conn->prepare("UPDATE sms_society_subscriptions SET expires_at = :exp, grace_until = :gr, expires_at_ms = :expms, grace_until_ms = :grms, status = 'Trial', renewal_reminder_sent_ms = NULL, expired_followup_count = 0, expired_followup_last_ms = NULL WHERE society_id = :sid")
                 ->execute([
                     ':exp' => date('Y-m-d H:i:s', intdiv($newExpMs, 1000)),
                     ':gr' => date('Y-m-d H:i:s', intdiv($newGraceMs, 1000)),

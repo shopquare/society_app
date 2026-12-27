@@ -112,6 +112,131 @@ function getSubscriptionFeatureCatalog(): array {
 }
 
 /**
+ * Evaluates subscription expiry & dispatches:
+ *  - 1 renewal reminder email when a paid plan is about to expire (<= 7 days left)
+ *  - Up to 2 expired follow-up emails spaced by at least 2 days (48 hours)
+ */
+function processSaasSubscriptionReminders(PDO $conn, bool $respectThrottle = true): array {
+    $lockFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'securegate_saas_reminder_last.txt';
+    $nowMs = epochMsNow();
+    if ($respectThrottle && is_file($lockFile)) {
+        $lastRun = (int)@file_get_contents($lockFile);
+        if ($lastRun > 0 && ($nowMs - $lastRun) < 600000) {
+            return ['throttled' => true, 'renewal_sent' => 0, 'followup_1_sent' => 0, 'followup_2_sent' => 0];
+        }
+    }
+    @file_put_contents($lockFile, (string)$nowMs, LOCK_EX);
+
+    require_once __DIR__ . '/channels/EmailProvider.php';
+    $stats = ['throttled' => false, 'renewal_sent' => 0, 'followup_1_sent' => 0, 'followup_2_sent' => 0];
+    $sevenDaysMs = 7 * 86400 * 1000;
+    $twoDaysMs = 2 * 86400 * 1000;
+    $appUrl = rtrim((string)(envValue('APP_URL', '') ?: 'https://society.nexaquare.com'), '/');
+    $portalUrl = $appUrl . '/admin/dashboard';
+
+    try {
+        $rows = $conn->query(
+            "SELECT sub.society_id, sub.plan_id, sub.billing_cycle, sub.status,
+                    sub.starts_at_ms, sub.expires_at, sub.expires_at_ms, sub.grace_until_ms,
+                    sub.renewal_reminder_sent_ms, sub.expired_followup_count, sub.expired_followup_last_ms,
+                    s.society_name, p.plan_name, p.monthly_price, p.annual_price
+             FROM sms_society_subscriptions sub
+             INNER JOIN sms_societies s ON s.id = sub.society_id
+             INNER JOIN sms_subscription_plans p ON p.id = sub.plan_id
+             WHERE (p.monthly_price > 0 OR p.annual_price > 0)
+               AND s.status <> 'Suspended'"
+        )->fetchAll();
+
+        $admStmt = $conn->prepare(
+            "SELECT u.email, TRIM(CONCAT(COALESCE(pr.first_name, ''), ' ', COALESCE(pr.last_name, ''))) AS full_name
+             FROM sms_users u
+             LEFT JOIN sms_user_profiles pr ON pr.user_id = u.id
+             WHERE u.society_id = :sid AND u.role_id = 1 AND COALESCE(u.is_platform_admin, 0) = 0 AND u.status = 'active'
+             ORDER BY u.id ASC"
+        );
+
+        foreach ($rows as $r) {
+            $sid = (int)$r['society_id'];
+            $expMs = isset($r['expires_at_ms']) && $r['expires_at_ms'] !== null
+                ? (int)$r['expires_at_ms']
+                : (!empty($r['expires_at']) ? (int)strtotime($r['expires_at']) * 1000 : null);
+            if ($expMs === null) continue;
+
+            $startsMs = isset($r['starts_at_ms']) && $r['starts_at_ms'] !== null ? (int)$r['starts_at_ms'] : 0;
+            $remSentMs = isset($r['renewal_reminder_sent_ms']) && $r['renewal_reminder_sent_ms'] !== null ? (int)$r['renewal_reminder_sent_ms'] : 0;
+            $fuCount = (int)($r['expired_followup_count'] ?? 0);
+            $fuLastMs = isset($r['expired_followup_last_ms']) && $r['expired_followup_last_ms'] !== null ? (int)$r['expired_followup_last_ms'] : 0;
+            $expDisplay = date('d M Y, h:i A', intdiv($expMs, 1000));
+
+            $kind = null;
+            $statusLabel = '';
+            $daysLeft = 0;
+
+            if ($expMs > $nowMs && ($expMs - $nowMs) <= $sevenDaysMs) {
+                if ($remSentMs <= $startsMs) {
+                    $kind = 'expiring_soon';
+                    $daysLeft = (int)ceil(($expMs - $nowMs) / (86400 * 1000));
+                    $statusLabel = "Expiring in {$daysLeft} day(s)";
+                }
+            } elseif ($expMs <= $nowMs) {
+                if ($fuCount === 0) {
+                    $kind = 'expired_followup_1';
+                    $statusLabel = 'Expired (Follow-up 1 of 2)';
+                } elseif ($fuCount === 1 && ($nowMs - $fuLastMs) >= $twoDaysMs) {
+                    $kind = 'expired_followup_2';
+                    $statusLabel = 'Expired (Final Follow-up 2 of 2)';
+                }
+            }
+
+            if ($kind === null) continue;
+
+            $admStmt->execute([':sid' => $sid]);
+            $admins = $admStmt->fetchAll();
+            if (empty($admins)) continue;
+
+            $sentAny = false;
+            foreach ($admins as $adm) {
+                $em = trim((string)($adm['email'] ?? ''));
+                if ($em === '') continue;
+                $res = sendSaasRenewalNoticeEmail([
+                    'kind' => $kind,
+                    'society_name' => $r['society_name'],
+                    'plan_name' => $r['plan_name'],
+                    'billing_cycle' => $r['billing_cycle'],
+                    'expires_at_display' => $expDisplay,
+                    'days_left' => $daysLeft,
+                    'status_label' => $statusLabel,
+                    'portal_url' => $portalUrl,
+                ], $em, trim((string)($adm['full_name'] ?? '')) ?: 'Society Admin');
+                if (!empty($res['sent'])) {
+                    $sentAny = true;
+                }
+            }
+
+            if ($sentAny) {
+                if ($kind === 'expiring_soon') {
+                    $conn->prepare("UPDATE sms_society_subscriptions SET renewal_reminder_sent_ms = :ms WHERE society_id = :sid")
+                        ->execute([':ms' => $nowMs, ':sid' => $sid]);
+                    $stats['renewal_sent']++;
+                } elseif ($kind === 'expired_followup_1') {
+                    $conn->prepare("UPDATE sms_society_subscriptions SET expired_followup_count = 1, expired_followup_last_ms = :ms WHERE society_id = :sid")
+                        ->execute([':ms' => $nowMs, ':sid' => $sid]);
+                    $stats['followup_1_sent']++;
+                } elseif ($kind === 'expired_followup_2') {
+                    $conn->prepare("UPDATE sms_society_subscriptions SET expired_followup_count = 2, expired_followup_last_ms = :ms WHERE society_id = :sid")
+                        ->execute([':ms' => $nowMs, ':sid' => $sid]);
+                    $stats['followup_2_sent']++;
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('processSaasSubscriptionReminders error: ' . $e->getMessage());
+    }
+
+    return $stats;
+}
+
+/**
  * Checks if a society's resident portal & login access has been manually blocked by Platform Admin (or suspended).
  */
 function isSocietyResidentAccessBlocked(PDO $conn, int $societyId): bool {

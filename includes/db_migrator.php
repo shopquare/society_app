@@ -112,7 +112,7 @@ function ensureDatabaseMigrated(PDO $conn): bool {
         return true;
     }
 
-    $schemaVersion = '2026_12_27_v2_r13';
+    $schemaVersion = '2026_12_27_v2_r14';
     try {
         if (!shouldSeedDemoData()) {
             $vStmt = $conn->prepare("SELECT version_key FROM sms_schema_versions WHERE version_key = :v LIMIT 1");
@@ -600,6 +600,9 @@ function ensureSchemaUpgrades(PDO $conn): void {
                 'starts_at_ms' => 'BIGINT NULL DEFAULT NULL AFTER starts_at',
                 'expires_at_ms' => 'BIGINT NULL DEFAULT NULL AFTER expires_at',
                 'grace_until_ms' => 'BIGINT NULL DEFAULT NULL AFTER grace_until',
+                'renewal_reminder_sent_ms' => 'BIGINT NULL DEFAULT NULL AFTER grace_until_ms',
+                'expired_followup_count' => 'TINYINT NOT NULL DEFAULT 0 AFTER renewal_reminder_sent_ms',
+                'expired_followup_last_ms' => 'BIGINT NULL DEFAULT NULL AFTER expired_followup_count',
             ];
             foreach ($subMsCols as $col => $def) {
                 if (!$conn->query("SHOW COLUMNS FROM sms_society_subscriptions LIKE '{$col}'")->fetch()) {

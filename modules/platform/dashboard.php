@@ -68,7 +68,21 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             </div>
 
             <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div class="p-5 border-b border-slate-100"><h2 class="text-lg font-bold text-slate-900 font-serif">Registered Tenant Societies</h2></div>
+                <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 font-serif">Registered Tenant Societies</h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Filter by Active, About to Expire (≤7d), or Expired • Auto-emails renewal + 2 follow-ups (2d gap).</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <select id="soc-health-filter" onchange="renderSocietiesTable()" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold">
+                            <option value="">All Subscriptions</option>
+                            <option value="active">Active</option>
+                            <option value="expiring_soon">About to Expire (≤7d)</option>
+                            <option value="expired">Expired / Grace</option>
+                        </select>
+                        <button type="button" onclick="runRenewalRemindersNow()" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-bold cursor-pointer">Send Renewal Emails</button>
+                    </div>
+                </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs whitespace-nowrap">
                         <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
@@ -496,6 +510,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 
     <script>
         const csrfToken = document.getElementById('csrf_token').value;
+        let platformSocieties = [];
         let platformPlans = [];
         let platformUsers = [];
         let platformTickets = [];
@@ -530,13 +545,14 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             const k = d.kpis || {};
             document.getElementById('saas-kpis').innerHTML = `
                 <div class="bg-white p-4 rounded-xl border border-slate-200"><span class="text-xs font-bold text-slate-400 uppercase">Total Societies</span><div class="text-2xl font-black text-slate-900 mt-1">${k.total_societies || 0}</div></div>
-                <div class="bg-white p-4 rounded-xl border border-slate-200"><span class="text-xs font-bold text-slate-400 uppercase">Active Tenants</span><div class="text-2xl font-black text-emerald-700 mt-1">${k.active_societies || 0}</div></div>
-                <div class="bg-white p-4 rounded-xl border border-slate-200"><span class="text-xs font-bold text-slate-400 uppercase">On Trial</span><div class="text-2xl font-black text-amber-600 mt-1">${k.trial_societies || 0}</div></div>
-                <div class="bg-white p-4 rounded-xl border border-slate-200"><span class="text-xs font-bold text-slate-400 uppercase">Estimated MRR</span><div class="text-2xl font-black text-brand-900 mt-1">₹${parseFloat(k.estimated_mrr || 0).toFixed(0)}</div></div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200"><span class="text-xs font-bold text-slate-400 uppercase">Active Subs</span><div class="text-2xl font-black text-emerald-700 mt-1">${k.sub_active ?? k.active_societies ?? 0}</div></div>
+                <div class="bg-white p-4 rounded-xl border border-amber-200 bg-amber-50/30"><span class="text-xs font-bold text-amber-700 uppercase">About to Expire</span><div class="text-2xl font-black text-amber-700 mt-1">${k.sub_expiring_soon || 0}</div></div>
+                <div class="bg-white p-4 rounded-xl border border-rose-200 bg-rose-50/30"><span class="text-xs font-bold text-rose-700 uppercase">Expired Subs</span><div class="text-2xl font-black text-rose-600 mt-1">${k.sub_expired || 0}</div></div>
                 <div class="bg-white p-4 rounded-xl border border-slate-200"><span class="text-xs font-bold text-slate-400 uppercase">Collected SaaS</span><div class="text-2xl font-black text-emerald-700 mt-1">₹${parseFloat(k.collected_revenue || 0).toFixed(0)}</div></div>
                 <div class="bg-white p-4 rounded-xl border border-slate-200"><span class="text-xs font-bold text-slate-400 uppercase">Pending Dues</span><div class="text-2xl font-black text-rose-600 mt-1">₹${parseFloat(k.pending_dues || 0).toFixed(0)}</div></div>`;
 
             const socs = d.societies || [];
+            platformSocieties = socs;
             const plans = d.plans || [];
             platformPlans = plans;
             platformUsers = d.users || [];
@@ -571,20 +587,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 </tr>`;
             }).join('');
 
-            const visibleSocs = selectedSocietyFilter ? socs.filter(s => String(s.id) === String(selectedSocietyFilter)) : socs;
-            document.getElementById('saas-socs-tbody').innerHTML = visibleSocs.map(s => {
-                const flatPct = Number(s.max_flats) > 0 ? Math.round((Number(s.total_flats || 0) / Number(s.max_flats)) * 100) : 0;
-                const quotaBadge = flatPct >= 90 ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-bold text-[10px]">Near Cap</span>' : '';
-                const isResBlocked = Number(s.resident_blocked || 0) === 1;
-                return `
-                <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-3"><div class="font-bold text-slate-900">${escapeHtml(s.society_name)}</div><div class="font-mono text-[11px] text-slate-400">${escapeHtml(s.society_code)} • ${escapeHtml(s.city || '')}</div></td>
-                    <td class="px-4 py-3"><strong>${escapeHtml(s.plan_name || 'Enterprise')}</strong><div class="text-slate-400">${escapeHtml(s.billing_cycle || 'Annual')}</div></td>
-                    <td class="px-4 py-3"><div>${s.total_flats || 0}/${s.max_flats || 5000} Flats${quotaBadge} • ${s.total_users || 0} Users</div><div class="text-[11px] text-slate-400">${s.total_guards || 0}/${s.max_guards || 100} Guards • ${s.total_gates || 0}/${s.max_gates || 30} Gates</div></td>
-                    <td class="px-4 py-3"><div class="flex flex-wrap items-center gap-1"><span class="px-2 py-0.5 rounded font-semibold ${s.status === 'Suspended' || s.subscription_status === 'Expired' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${escapeHtml(s.subscription_status || s.status)}</span>${isResBlocked ? '<span class="px-2 py-0.5 rounded font-semibold bg-rose-600 text-white">Residents Blocked</span>' : ''}</div></td>
-                    <td class="px-4 py-3 text-right space-x-1"><button onclick="focusSocietyFilter('${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? '' : Number(s.id)}')" class="px-2 py-1 rounded border border-brand-200 text-brand-900 font-semibold cursor-pointer">${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? 'Show All' : 'Filter'}</button><button onclick="resendWelcomeEmail(${Number(s.id)})" class="px-2 py-1 rounded border border-indigo-200 text-indigo-800 font-semibold cursor-pointer">Resend Email</button><button onclick="toggleResidentBlock(${Number(s.id)}, ${isResBlocked ? 0 : 1})" class="px-2.5 py-1 rounded border font-semibold cursor-pointer ${isResBlocked ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800'}">${isResBlocked ? 'Unblock Residents' : 'Block Residents'}</button>${s.id > 1 ? `<button onclick="extendTrial(${Number(s.id)}, 14)" class="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold cursor-pointer">+14d Trial</button><button onclick="toggleSuspend(${Number(s.id)}, '${s.status === 'Suspended' ? 'Active' : 'Suspended'}')" class="px-2.5 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${s.status === 'Suspended' ? 'Activate' : 'Suspend'}</button><button type="button" data-del-soc-id="${Number(s.id)}" data-del-soc-name="${escapeHtml(s.society_name)}" class="px-2 py-1 rounded border border-rose-200 text-rose-700 font-semibold cursor-pointer">Delete</button>` : '<span class="text-slate-400">Primary</span>'}</td>
-                </tr>`;
-            }).join('');
+            renderSocietiesTable();
 
             renderPlatformUsers();
             renderDeliveries();
@@ -654,6 +657,52 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 if (rEmail) rEmail.value = d.adsense.platform_ad_contact_email || '';
                 if (rUpi) rUpi.value = d.adsense.platform_ad_upi_id || '';
             }
+        }
+
+        async function runRenewalRemindersNow() {
+            const res = await fetch(appPath('/api/platform_admin.php'), { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ csrf_token: csrfToken, action: 'run_renewal_reminders' }) });
+            const r = await res.json();
+            const ok = res.ok && r.status === 'success';
+            showToast(r.message || (ok ? 'Processed' : 'Failed'), ok ? 'success' : 'error');
+            if (ok) loadPlatform();
+        }
+
+        function renderSocietiesTable() {
+            const tbody = document.getElementById('saas-socs-tbody');
+            if (!tbody) return;
+            const healthFilter = document.getElementById('soc-health-filter')?.value || '';
+            let visibleSocs = selectedSocietyFilter ? platformSocieties.filter(s => String(s.id) === String(selectedSocietyFilter)) : platformSocieties;
+            if (healthFilter) {
+                visibleSocs = visibleSocs.filter(s => s.sub_health === healthFilter);
+            }
+            if (!visibleSocs.length) {
+                tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">No societies match this subscription filter.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = visibleSocs.map(s => {
+                const flatPct = Number(s.max_flats) > 0 ? Math.round((Number(s.total_flats || 0) / Number(s.max_flats)) * 100) : 0;
+                const quotaBadge = flatPct >= 90 ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-bold text-[10px]">Near Cap</span>' : '';
+                const isResBlocked = Number(s.resident_blocked || 0) === 1;
+                const health = s.sub_health || 'active';
+                const expMs = s.expires_at_ms ? Number(s.expires_at_ms) : null;
+                const expLabel = expMs ? new Date(expMs).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '';
+                let statusBadge = `<span class="px-2 py-0.5 rounded font-semibold bg-emerald-50 text-emerald-700">${escapeHtml(s.subscription_status || s.status)}</span>`;
+                if (health === 'expired' || s.status === 'Suspended') {
+                    const fuCount = Number(s.expired_followup_count || 0);
+                    statusBadge = `<span class="px-2 py-0.5 rounded font-semibold bg-rose-50 text-rose-700">${escapeHtml(s.subscription_status || 'Expired')}</span><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">Mail ${fuCount}/2</span>`;
+                } else if (health === 'expiring_soon') {
+                    const dLeft = s.days_left !== null ? Math.max(0, Number(s.days_left)) : 0;
+                    statusBadge = `<span class="px-2 py-0.5 rounded font-semibold bg-amber-50 text-amber-800 border border-amber-200">Expiring (${dLeft}d)</span>`;
+                }
+                return `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3"><div class="font-bold text-slate-900">${escapeHtml(s.society_name)}</div><div class="font-mono text-[11px] text-slate-400">${escapeHtml(s.society_code)} • ${escapeHtml(s.city || '')}</div></td>
+                    <td class="px-4 py-3"><strong>${escapeHtml(s.plan_name || 'Enterprise')}</strong><div class="text-slate-400">${escapeHtml(s.billing_cycle || 'Annual')}${expLabel ? ` • Exp ${escapeHtml(expLabel)}` : ''}</div></td>
+                    <td class="px-4 py-3"><div>${s.total_flats || 0}/${s.max_flats || 5000} Flats${quotaBadge} • ${s.total_users || 0} Users</div><div class="text-[11px] text-slate-400">${s.total_guards || 0}/${s.max_guards || 100} Guards • ${s.total_gates || 0}/${s.max_gates || 30} Gates</div></td>
+                    <td class="px-4 py-3"><div class="flex flex-wrap items-center gap-1">${statusBadge}${isResBlocked ? '<span class="px-2 py-0.5 rounded font-semibold bg-rose-600 text-white">Residents Blocked</span>' : ''}</div></td>
+                    <td class="px-4 py-3 text-right space-x-1"><button onclick="focusSocietyFilter('${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? '' : Number(s.id)}')" class="px-2 py-1 rounded border border-brand-200 text-brand-900 font-semibold cursor-pointer">${selectedSocietyFilter && String(selectedSocietyFilter) === String(s.id) ? 'Show All' : 'Filter'}</button><button onclick="resendWelcomeEmail(${Number(s.id)})" class="px-2 py-1 rounded border border-indigo-200 text-indigo-800 font-semibold cursor-pointer">Resend Email</button><button onclick="toggleResidentBlock(${Number(s.id)}, ${isResBlocked ? 0 : 1})" class="px-2.5 py-1 rounded border font-semibold cursor-pointer ${isResBlocked ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800'}">${isResBlocked ? 'Unblock Residents' : 'Block Residents'}</button>${s.id > 1 ? `<button onclick="extendTrial(${Number(s.id)}, 14)" class="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold cursor-pointer">+14d Trial</button><button onclick="toggleSuspend(${Number(s.id)}, '${s.status === 'Suspended' ? 'Active' : 'Suspended'}')" class="px-2.5 py-1 rounded border border-slate-300 font-semibold cursor-pointer">${s.status === 'Suspended' ? 'Activate' : 'Suspend'}</button><button type="button" data-del-soc-id="${Number(s.id)}" data-del-soc-name="${escapeHtml(s.society_name)}" class="px-2 py-1 rounded border border-rose-200 text-rose-700 font-semibold cursor-pointer">Delete</button>` : '<span class="text-slate-400">Primary</span>'}</td>
+                </tr>`;
+            }).join('');
         }
 
         function renderPlatformUsers() {

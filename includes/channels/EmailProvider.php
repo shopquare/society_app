@@ -257,6 +257,53 @@ function sendSaasInvoiceEmail(array $inv, string $toEmail, string $toName = 'Soc
 }
 
 /**
+ * Sends SaaS subscription renewal reminder or expired follow-up email to Society Admin.
+ */
+function sendSaasRenewalNoticeEmail(array $info, string $toEmail, string $toName = 'Society Admin'): array {
+    $kind = (string)($info['kind'] ?? 'expiring_soon');
+    $socName = (string)($info['society_name'] ?? 'Your Society');
+    $planName = (string)($info['plan_name'] ?? 'Subscription');
+    $expiryStr = (string)($info['expires_at_display'] ?? '');
+    $portalUrl = (string)($info['portal_url'] ?? 'https://society.nexaquare.com/admin/dashboard');
+
+    if ($kind === 'expired_followup_2') {
+        $subject = "Final Reminder: {$socName} Subscription Expired — Renew Now";
+        $title = 'Final Subscription Expiry Reminder';
+        $subtitle = 'Follow-up 2 of 2 • Action Required';
+        $intro = "This is a final reminder that {$socName}'s {$planName} subscription has expired. Please renew or upgrade from your Admin Dashboard to restore full features and avoid resident access suspension.";
+    } elseif ($kind === 'expired_followup_1') {
+        $subject = "Action Required: {$socName} Subscription Has Expired";
+        $title = 'Subscription Expired';
+        $subtitle = 'Follow-up 1 of 2 • Renewal Required';
+        $intro = "{$socName}'s {$planName} subscription expired on {$expiryStr}. Please renew or upgrade your plan on the Admin Dashboard to keep all society features active.";
+    } else {
+        $daysLeft = max(1, (int)($info['days_left'] ?? 1));
+        $subject = "Renewal Reminder: {$socName} Plan Expires in {$daysLeft} Day(s)";
+        $title = 'Subscription Renewal Reminder';
+        $subtitle = "Expires in {$daysLeft} Day(s)";
+        $intro = "{$socName}'s {$planName} subscription is about to expire on {$expiryStr}. Renew now from your Admin Dashboard to ensure uninterrupted service.";
+    }
+
+    $html = buildSecureGateEmailHtml(
+        $title,
+        $subtitle,
+        'Hello ' . ($toName ?: 'Society Admin') . ',',
+        $intro,
+        [
+            'Society' => $socName,
+            'Current Plan' => $planName . (!empty($info['billing_cycle']) ? " ({$info['billing_cycle']})" : ''),
+            'Expiry Date (IST)' => $expiryStr,
+            'Status' => (string)($info['status_label'] ?? 'Renewal Due'),
+        ],
+        'Renew / Upgrade Plan →',
+        $portalUrl,
+        'You can renew instantly via Razorpay from your Admin Dashboard.'
+    );
+
+    return sendEmailMessage($toEmail, $toName, $subject, $html, true, 'billing');
+}
+
+/**
  * Builds a mobile-responsive HTML email using SecureGate's standard card layout.
  */
 function buildSecureGateEmailHtml(

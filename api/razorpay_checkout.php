@@ -205,7 +205,10 @@ try {
                  grace_until = VALUES(grace_until),
                  starts_at_ms = VALUES(starts_at_ms),
                  expires_at_ms = VALUES(expires_at_ms),
-                 grace_until_ms = VALUES(grace_until_ms)"
+                 grace_until_ms = VALUES(grace_until_ms),
+                 renewal_reminder_sent_ms = NULL,
+                 expired_followup_count = 0,
+                 expired_followup_last_ms = NULL"
             )->execute([
                 ':sid' => $societyId,
                 ':pid' => (int)$sInv['plan_id'],
