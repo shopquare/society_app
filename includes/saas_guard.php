@@ -3,6 +3,30 @@
 // Multi-Tenant SaaS Subscription Enforcement, Grace Period & Plan Quota Helpers
 
 /**
+ * Returns current Unix timestamp in milliseconds.
+ */
+function epochMsNow(): int {
+    return (int)floor(microtime(true) * 1000);
+}
+
+/**
+ * Computes subscription start, expiry, and +7 day grace timestamps (both DATETIME and epoch ms).
+ */
+function computeSubscriptionWindowMs(int $durationDays, ?int $startMs = null): array {
+    $start = $startMs ?? epochMsNow();
+    $exp = $start + ($durationDays * 86400 * 1000);
+    $grace = $exp + (7 * 86400 * 1000);
+    return [
+        'starts_at_ms' => $start,
+        'expires_at_ms' => $exp,
+        'grace_until_ms' => $grace,
+        'starts_at' => date('Y-m-d H:i:s', intdiv($start, 1000)),
+        'expires_at' => date('Y-m-d H:i:s', intdiv($exp, 1000)),
+        'grace_until' => date('Y-m-d H:i:s', intdiv($grace, 1000)),
+    ];
+}
+
+/**
  * Fetches active plan & subscription state for a society.
  * Preserves full data read access even if subscription enters Expired state.
  */
@@ -34,10 +58,19 @@ function getSocietySubscriptionContext(PDO $conn, int $societyId): array {
 
     $features = json_decode((string)($row['features_json'] ?? '{}'), true) ?: [];
     $effectiveStatus = (string)$row['status'];
-    $nowTs = time();
-    if ($effectiveStatus !== 'Expired' && !empty($row['expires_at']) && strtotime($row['expires_at']) < $nowTs) {
-        $graceTs = !empty($row['grace_until']) ? strtotime($row['grace_until']) : strtotime($row['expires_at'] . ' +7 days');
-        $effectiveStatus = ($nowTs <= $graceTs) ? 'Grace_Period' : 'Expired';
+    $nowMs = epochMsNow();
+    $startsAtMs = isset($row['starts_at_ms']) && $row['starts_at_ms'] !== null
+        ? (int)$row['starts_at_ms']
+        : (!empty($row['starts_at']) ? (int)strtotime($row['starts_at']) * 1000 : null);
+    $expiresAtMs = isset($row['expires_at_ms']) && $row['expires_at_ms'] !== null
+        ? (int)$row['expires_at_ms']
+        : (!empty($row['expires_at']) ? (int)strtotime($row['expires_at']) * 1000 : null);
+    $graceUntilMs = isset($row['grace_until_ms']) && $row['grace_until_ms'] !== null
+        ? (int)$row['grace_until_ms']
+        : (!empty($row['grace_until']) ? (int)strtotime($row['grace_until']) * 1000 : ($expiresAtMs !== null ? $expiresAtMs + (7 * 86400 * 1000) : null));
+
+    if ($effectiveStatus !== 'Expired' && $expiresAtMs !== null && $expiresAtMs < $nowMs) {
+        $effectiveStatus = ($graceUntilMs !== null && $nowMs <= $graceUntilMs) ? 'Grace_Period' : 'Expired';
     }
 
     $isWritable = !in_array($effectiveStatus, ['Expired', 'Cancelled'], true) && (($row['society_status'] ?? 'Active') !== 'Suspended');
@@ -53,8 +86,12 @@ function getSocietySubscriptionContext(PDO $conn, int $societyId): array {
         'max_guards' => (int)$row['max_guards'],
         'max_gates' => (int)$row['max_gates'],
         'features' => $features,
+        'starts_at' => $row['starts_at'] ?? null,
         'expires_at' => $row['expires_at'] ?? null,
         'grace_until' => $row['grace_until'] ?? null,
+        'starts_at_ms' => $startsAtMs,
+        'expires_at_ms' => $expiresAtMs,
+        'grace_until_ms' => $graceUntilMs,
     ];
 }
 

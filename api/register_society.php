@@ -5,6 +5,7 @@
 require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/audit_logger.php';
 require_once __DIR__ . '/../includes/razorpay_helper.php';
+require_once __DIR__ . '/../includes/saas_guard.php';
 require_once __DIR__ . '/../includes/channels/EmailProvider.php';
 
 initApi(['GET', 'POST']);
@@ -131,7 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $socStatus = 'Active';
         $subDays = $isPaidPlan ? (($billingCycle === 'Annual') ? 365 : 30) : 3650;
-        $subEnd = date('Y-m-d H:i:s', strtotime("+{$subDays} days"));
+        $subWin = computeSubscriptionWindowMs($subDays);
 
         $conn->prepare(
             "INSERT INTO sms_societies (society_name, society_code, address, city, state, zip_code, status, trial_ends_at)
@@ -155,9 +156,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Seed starter subscription, main gate & starter building block
         $conn->prepare(
-            "INSERT INTO sms_society_subscriptions (society_id, plan_id, billing_cycle, status, starts_at, expires_at, grace_until)
-             VALUES (:sid, :pid, :cyc, 'Active', NOW(), :exp, DATE_ADD(:exp2, INTERVAL 7 DAY))"
-        )->execute([':sid' => $newSocId, ':pid' => $planId, ':cyc' => $billingCycle, ':exp' => $subEnd, ':exp2' => $subEnd]);
+            "INSERT INTO sms_society_subscriptions (society_id, plan_id, billing_cycle, status, starts_at, expires_at, grace_until, starts_at_ms, expires_at_ms, grace_until_ms)
+             VALUES (:sid, :pid, :cyc, 'Active', :sa, :exp, :gr, :sams, :expms, :grms)"
+        )->execute([
+            ':sid' => $newSocId, ':pid' => $planId, ':cyc' => $billingCycle,
+            ':sa' => $subWin['starts_at'], ':exp' => $subWin['expires_at'], ':gr' => $subWin['grace_until'],
+            ':sams' => $subWin['starts_at_ms'], ':expms' => $subWin['expires_at_ms'], ':grms' => $subWin['grace_until_ms'],
+        ]);
 
         if ($isPaidPlan) {
             $invNo = 'SAAS-' . date('Ym') . '-' . $newSocId . '-' . strtoupper(bin2hex(random_bytes(2)));

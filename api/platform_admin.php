@@ -236,9 +236,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pRow = $plan->fetch();
             if (!$pRow) jsonError('Subscription plan not found.', 404);
 
+            require_once __DIR__ . '/../includes/saas_guard.php';
+            $nowMs = epochMsNow();
             $days = ($cycle === 'Annual') ? 365 : 30;
-            $expSql = ($status === 'Expired') ? "DATE_SUB(NOW(), INTERVAL 1 DAY)" : "DATE_ADD(NOW(), INTERVAL {$days} DAY)";
-            $graceSql = ($status === 'Expired') ? "DATE_SUB(NOW(), INTERVAL 1 DAY)" : "DATE_ADD(NOW(), INTERVAL " . ($days + 7) . " DAY)";
+            if ($status === 'Expired') {
+                $expMs = $nowMs - 86400000;
+                $subWin = [
+                    'starts_at_ms' => $nowMs,
+                    'expires_at_ms' => $expMs,
+                    'grace_until_ms' => $expMs,
+                    'starts_at' => date('Y-m-d H:i:s', intdiv($nowMs, 1000)),
+                    'expires_at' => date('Y-m-d H:i:s', intdiv($expMs, 1000)),
+                    'grace_until' => date('Y-m-d H:i:s', intdiv($expMs, 1000)),
+                ];
+            } else {
+                $subWin = computeSubscriptionWindowMs($days, $nowMs);
+            }
 
             $conn->beginTransaction();
             $socChk = $conn->prepare("SELECT id FROM sms_societies WHERE id = :sid LIMIT 1 FOR UPDATE");
@@ -249,10 +262,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $conn->prepare(
-                "INSERT INTO sms_society_subscriptions (society_id, plan_id, billing_cycle, status, starts_at, expires_at, grace_until)
-                 VALUES (:sid, :pid, :cyc, :st, NOW(), {$expSql}, {$graceSql})
-                 ON DUPLICATE KEY UPDATE plan_id = VALUES(plan_id), billing_cycle = VALUES(billing_cycle), status = VALUES(status), starts_at = NOW(), expires_at = {$expSql}, grace_until = {$graceSql}"
-            )->execute([':sid' => $sid, ':pid' => $pid, ':cyc' => $cycle, ':st' => $status]);
+                "INSERT INTO sms_society_subscriptions (society_id, plan_id, billing_cycle, status, starts_at, expires_at, grace_until, starts_at_ms, expires_at_ms, grace_until_ms)
+                 VALUES (:sid, :pid, :cyc, :st, :sa, :exp, :gr, :sams, :expms, :grms)
+                 ON DUPLICATE KEY UPDATE plan_id = VALUES(plan_id), billing_cycle = VALUES(billing_cycle), status = VALUES(status), starts_at = VALUES(starts_at), expires_at = VALUES(expires_at), grace_until = VALUES(grace_until), starts_at_ms = VALUES(starts_at_ms), expires_at_ms = VALUES(expires_at_ms), grace_until_ms = VALUES(grace_until_ms)"
+            )->execute([
+                ':sid' => $sid, ':pid' => $pid, ':cyc' => $cycle, ':st' => $status,
+                ':sa' => $subWin['starts_at'], ':exp' => $subWin['expires_at'], ':gr' => $subWin['grace_until'],
+                ':sams' => $subWin['starts_at_ms'], ':expms' => $subWin['expires_at_ms'], ':grms' => $subWin['grace_until_ms'],
+            ]);
 
             $conn->prepare("UPDATE sms_societies SET status = :ss WHERE id = :sid")->execute([':ss' => $socStatus, ':sid' => $sid]);
 
@@ -394,8 +411,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $sid = (int)($data['society_id'] ?? 0);
             $days = max(1, min(90, (int)($data['days'] ?? 14)));
             if ($sid <= 0) jsonError('Valid society ID required.', 400);
-            $conn->prepare("UPDATE sms_society_subscriptions SET expires_at = DATE_ADD(GREATEST(COALESCE(expires_at, NOW()), NOW()), INTERVAL :d1 DAY), grace_until = DATE_ADD(GREATEST(COALESCE(expires_at, NOW()), NOW()), INTERVAL :d2 DAY), status = 'Trial' WHERE society_id = :sid")
-                ->execute([':d1' => $days, ':d2' => $days + 7, ':sid' => $sid]);
+            require_once __DIR__ . '/../includes/saas_guard.php';
+            $curSubStmt = $conn->prepare("SELECT expires_at, expires_at_ms FROM sms_society_subscriptions WHERE society_id = :sid LIMIT 1");
+            $curSubStmt->execute([':sid' => $sid]);
+            $curSub = $curSubStmt->fetch();
+            $nowMs = epochMsNow();
+            $curExpMs = $curSub && !empty($curSub['expires_at_ms'])
+                ? (int)$curSub['expires_at_ms']
+                : ($curSub && !empty($curSub['expires_at']) ? (int)strtotime($curSub['expires_at']) * 1000 : $nowMs);
+            $baseMs = max($nowMs, $curExpMs);
+            $newExpMs = $baseMs + ($days * 86400 * 1000);
+            $newGraceMs = $newExpMs + (7 * 86400 * 1000);
+            $conn->prepare("UPDATE sms_society_subscriptions SET expires_at = :exp, grace_until = :gr, expires_at_ms = :expms, grace_until_ms = :grms, status = 'Trial' WHERE society_id = :sid")
+                ->execute([
+                    ':exp' => date('Y-m-d H:i:s', intdiv($newExpMs, 1000)),
+                    ':gr' => date('Y-m-d H:i:s', intdiv($newGraceMs, 1000)),
+                    ':expms' => $newExpMs,
+                    ':grms' => $newGraceMs,
+                    ':sid' => $sid,
+                ]);
             $conn->prepare("UPDATE sms_societies SET status = 'Trial', trial_ends_at = DATE_ADD(GREATEST(COALESCE(trial_ends_at, NOW()), NOW()), INTERVAL :d DAY) WHERE id = :sid")
                 ->execute([':d' => $days, ':sid' => $sid]);
             logAudit($conn, $sid, $actorId, 'platform_trial_extended', 'society', $sid, "Extended trial by {$days} days for society #{$sid}");

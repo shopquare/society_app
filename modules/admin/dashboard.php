@@ -538,10 +538,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             statusEl.textContent = st;
 
             const expiryEl = document.getElementById('plan-card-expiry');
-            if (cur.expires_at) {
+            const expMs = cur.in_grace && cur.grace_until_ms ? Number(cur.grace_until_ms) : (cur.expires_at_ms ? Number(cur.expires_at_ms) : null);
+            if (expMs || cur.expires_at) {
                 const label = cur.in_grace ? 'Grace ends' : 'Valid until';
                 const dt = cur.in_grace && cur.grace_until ? cur.grace_until : cur.expires_at;
-                const parsed = new Date(String(dt).replace(' ', 'T') + '+05:30');
+                const parsed = expMs ? new Date(expMs) : new Date(String(dt).replace(' ', 'T') + '+05:30');
                 const formatted = isNaN(parsed.getTime())
                     ? formatDisplayDateTime(dt)
                     : parsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });

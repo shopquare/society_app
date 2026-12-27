@@ -112,7 +112,7 @@ function ensureDatabaseMigrated(PDO $conn): bool {
         return true;
     }
 
-    $schemaVersion = '2026_12_27_v2_r11';
+    $schemaVersion = '2026_12_27_v2_r12';
     try {
         if (!shouldSeedDemoData()) {
             $vStmt = $conn->prepare("SELECT version_key FROM sms_schema_versions WHERE version_key = :v LIMIT 1");
@@ -595,6 +595,27 @@ function ensureSchemaUpgrades(PDO $conn): void {
             ALTER TABLE sms_advertisements MODIFY COLUMN ad_type ENUM('Google_AdSense', 'Custom_Banner', 'Resident_Paid', 'Company_Sponsored') NOT NULL DEFAULT 'Company_Sponsored';
             ALTER TABLE sms_advertisements MODIFY COLUMN status ENUM('Draft', 'Pending_Approval', 'Active', 'Paused', 'Expired', 'Rejected') DEFAULT 'Active';
         ");
+        try {
+            $subMsCols = [
+                'starts_at_ms' => 'BIGINT NULL DEFAULT NULL AFTER starts_at',
+                'expires_at_ms' => 'BIGINT NULL DEFAULT NULL AFTER expires_at',
+                'grace_until_ms' => 'BIGINT NULL DEFAULT NULL AFTER grace_until',
+            ];
+            foreach ($subMsCols as $col => $def) {
+                if (!$conn->query("SHOW COLUMNS FROM sms_society_subscriptions LIKE '{$col}'")->fetch()) {
+                    $conn->exec("ALTER TABLE sms_society_subscriptions ADD COLUMN {$col} {$def}");
+                }
+            }
+            $conn->exec(
+                "UPDATE sms_society_subscriptions
+                 SET starts_at_ms = COALESCE(starts_at_ms, IF(starts_at IS NOT NULL, FLOOR(UNIX_TIMESTAMP(starts_at) * 1000), NULL)),
+                     expires_at_ms = COALESCE(expires_at_ms, IF(expires_at IS NOT NULL, FLOOR(UNIX_TIMESTAMP(expires_at) * 1000), NULL)),
+                     grace_until_ms = COALESCE(grace_until_ms, IF(grace_until IS NOT NULL, FLOOR(UNIX_TIMESTAMP(grace_until) * 1000), NULL))
+                 WHERE starts_at_ms IS NULL OR expires_at_ms IS NULL OR grace_until_ms IS NULL"
+            );
+        } catch (Throwable $subMsEx) {
+            error_log('sms_society_subscriptions epoch ms migration notice: ' . $subMsEx->getMessage());
+        }
 
         // 5. Demo/package seeding disabled by default unless APP_SEED_DEMO=true
         if (shouldSeedDemoData()) {

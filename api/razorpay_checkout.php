@@ -191,23 +191,31 @@ try {
             $conn->prepare("UPDATE sms_saas_invoices SET status = 'Paid', paid_at = NOW(), payment_ref = :ref WHERE id = :id")
                 ->execute([':ref' => $paymentId, ':id' => $saasInvId]);
             $days = (($sInv['billing_period'] ?? 'Annual') === 'Monthly') ? 30 : 365;
-            $graceDays = $days + 7;
+            require_once __DIR__ . '/../includes/saas_guard.php';
+            $subWin = computeSubscriptionWindowMs($days);
             $conn->prepare(
-                "INSERT INTO sms_society_subscriptions (society_id, plan_id, billing_cycle, status, starts_at, expires_at, grace_until)
-                 VALUES (:sid, :pid, :bc, 'Active', NOW(), DATE_ADD(NOW(), INTERVAL :d1 DAY), DATE_ADD(NOW(), INTERVAL :d2 DAY))
+                "INSERT INTO sms_society_subscriptions (society_id, plan_id, billing_cycle, status, starts_at, expires_at, grace_until, starts_at_ms, expires_at_ms, grace_until_ms)
+                 VALUES (:sid, :pid, :bc, 'Active', :sa, :exp, :gr, :sams, :expms, :grms)
                  ON DUPLICATE KEY UPDATE
                  plan_id = VALUES(plan_id),
                  billing_cycle = VALUES(billing_cycle),
                  status = 'Active',
-                 starts_at = NOW(),
+                 starts_at = VALUES(starts_at),
                  expires_at = VALUES(expires_at),
-                 grace_until = VALUES(grace_until)"
+                 grace_until = VALUES(grace_until),
+                 starts_at_ms = VALUES(starts_at_ms),
+                 expires_at_ms = VALUES(expires_at_ms),
+                 grace_until_ms = VALUES(grace_until_ms)"
             )->execute([
                 ':sid' => $societyId,
                 ':pid' => (int)$sInv['plan_id'],
                 ':bc' => ($sInv['billing_period'] === 'Monthly' ? 'Monthly' : 'Annual'),
-                ':d1' => $days,
-                ':d2' => $graceDays,
+                ':sa' => $subWin['starts_at'],
+                ':exp' => $subWin['expires_at'],
+                ':gr' => $subWin['grace_until'],
+                ':sams' => $subWin['starts_at_ms'],
+                ':expms' => $subWin['expires_at_ms'],
+                ':grms' => $subWin['grace_until_ms'],
             ]);
             $conn->prepare("UPDATE sms_societies SET status = 'Active' WHERE id = :sid")
                 ->execute([':sid' => $societyId]);
