@@ -194,8 +194,14 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             <div id="api-keys-list" class="space-y-2 text-xs">Loading API keys...</div>
         </div>
         <?php else: ?>
+        <?php
+        $apiPlanNames = function_exists('getPlanNamesSupportingFeature') ? getPlanNamesSupportingFeature($conn, 'api_access') : [];
+        $apiPlansLabel = !empty($apiPlanNames)
+            ? implode('</strong> and <strong>', array_map(fn($n) => htmlspecialchars($n, ENT_QUOTES, 'UTF-8'), $apiPlanNames))
+            : 'upgraded';
+        ?>
         <div class="mt-6 p-5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-            <strong class="font-bold">🔒 External REST API Access</strong> — Available on <strong>Premium Complex</strong> and <strong>Enterprise Township</strong> plans. Upgrade your plan to generate API keys.
+            <strong class="font-bold">🔒 External REST API Access</strong> — Available on <strong><?php echo $apiPlansLabel; ?></strong> plans. Upgrade your plan to generate API keys.
         </div>
         <?php endif; ?>
 

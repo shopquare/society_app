@@ -153,9 +153,13 @@ function dispatchNotification(PDO $conn, array $payload): array {
 
             foreach ($channels as $chan) {
                 if ($chan === 'whatsapp' && $societyId !== null && !hasSocietyFeature($conn, (int)$societyId, 'whatsapp_alerts')) {
+                    $waPlans = function_exists('getPlanNamesSupportingFeature') ? getPlanNamesSupportingFeature($conn, 'whatsapp_alerts') : [];
+                    $waReason = !empty($waPlans)
+                        ? "WhatsApp alerts require {$waPlans[0]} plan or higher"
+                        : 'WhatsApp alerts require an upgraded plan';
                     $insDeliv->execute([
                         ':nid' => $notifId, ':sid' => $societyId, ':uid' => $uid, ':chan' => $chan,
-                        ':prio' => $priority, ':st' => 'Skipped', ':att' => 0, ':resp' => 'WhatsApp alerts require Standard Society plan or higher',
+                        ':prio' => $priority, ':st' => 'Skipped', ':att' => 0, ':resp' => $waReason,
                         ':sched' => null, ':sent' => null
                     ]);
                     continue;

@@ -130,7 +130,9 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 btn.disabled = false;
                 btn.innerText = `Pay ₹${price.toFixed(0)} & Launch Workspace →`;
             } else {
-                note.textContent = 'Razorpay keys not configured in server .env. Select Free Community or configure RAZORPAY_KEY_ID.';
+                const freePlan = (signupPlans || []).find(p => parseFloat(p.monthly_price) <= 0);
+                const freePlanLabel = freePlan ? freePlan.plan_name : 'the Free plan';
+                note.textContent = `Razorpay keys not configured in server .env. Select ${freePlanLabel} or configure RAZORPAY_KEY_ID.`;
                 note.className = 'text-xs text-rose-700 font-medium';
                 btn.disabled = true;
                 btn.innerText = 'Razorpay Payment Required for Paid Plans';
