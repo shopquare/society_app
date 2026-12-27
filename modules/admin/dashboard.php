@@ -604,7 +604,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 invBox.classList.remove('hidden');
                 const payAction = data.platform_razorpay_enabled && data.can_manage_plan
                     ? `<button type="button" onclick="payPendingSaasInvoice(${Number(top.id)})" class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition-colors">Pay Now (₹${Number(top.amount).toLocaleString('en-IN')})</button>`
-                    : `<span class="text-xs font-semibold text-amber-800">Due ${escapeHtml(top.due_date || '')}</span>`;
+                    : `<span class="text-xs font-semibold text-amber-800">${top.created_at ? 'Issued ' + escapeHtml(formatDisplayDateTime(top.created_at)) : 'Awaiting Payment'}</span>`;
                 invBox.innerHTML = `
                     <div class="text-xs text-amber-900">
                         <span class="font-bold">Pending SaaS Invoice ${escapeHtml(top.invoice_number)}:</span>

@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         unset($p);
 
         $invStmt = $conn->prepare(
-            "SELECT si.id, si.invoice_number, si.plan_id, si.billing_period, si.amount, si.due_date, si.status, p.plan_name
+            "SELECT si.id, si.invoice_number, si.plan_id, si.billing_period, si.amount, si.created_at, si.status, p.plan_name
              FROM sms_saas_invoices si
              INNER JOIN sms_subscription_plans p ON p.id = si.plan_id
              WHERE si.society_id = :sid AND si.status IN ('Pending', 'Overdue')
@@ -101,11 +101,10 @@ if ($action === 'initiate_upgrade') {
         }
 
         $invNo = 'SAAS-' . date('Ymd') . '-' . $societyId . '-' . strtoupper(bin2hex(random_bytes(3)));
-        $dueDate = date('Y-m-d', strtotime('+7 days'));
 
         $ins = $conn->prepare(
-            "INSERT INTO sms_saas_invoices (society_id, plan_id, invoice_number, billing_period, amount, due_date, status)
-             VALUES (:sid, :pid, :inv, :bp, :amt, :due, 'Pending')"
+            "INSERT INTO sms_saas_invoices (society_id, plan_id, invoice_number, billing_period, amount, status)
+             VALUES (:sid, :pid, :inv, :bp, :amt, 'Pending')"
         );
         $ins->execute([
             ':sid' => $societyId,
@@ -113,7 +112,6 @@ if ($action === 'initiate_upgrade') {
             ':inv' => $invNo,
             ':bp' => $billingCycle,
             ':amt' => $amount,
-            ':due' => $dueDate,
         ]);
         $saasInvId = (int)$conn->lastInsertId();
 
