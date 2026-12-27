@@ -191,6 +191,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 </div>
                 <div class="flex flex-wrap items-center gap-2 pt-4 mt-4 border-t border-slate-100">
                     <button type="button" onclick="runPlatformMigration()" class="px-3.5 py-2 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-lg cursor-pointer">Run DB Migrations</button>
+                    <button type="button" id="btn-db-backup" onclick="downloadDatabaseBackup()" class="px-3.5 py-2 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg cursor-pointer">Download Full DB Backup (.sql)</button>
                     <a href="<?php echo $base; ?>/api/health.php" target="_blank" class="px-3.5 py-2 text-xs font-semibold border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50">View /api/health.php</a>
                 </div>
             </div>
@@ -656,6 +657,42 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 if (rPhone) rPhone.value = d.adsense.platform_ad_contact_phone || '';
                 if (rEmail) rEmail.value = d.adsense.platform_ad_contact_email || '';
                 if (rUpi) rUpi.value = d.adsense.platform_ad_upi_id || '';
+            }
+        }
+
+        async function downloadDatabaseBackup() {
+            const btn = document.getElementById('btn-db-backup');
+            const orig = btn ? btn.textContent : '';
+            if (btn) { btn.disabled = true; btn.textContent = 'Generating SQL Backup...'; }
+            try {
+                const res = await fetch(appPath('/api/platform_db_backup.php'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ csrf_token: csrfToken })
+                });
+                const ct = res.headers.get('content-type') || '';
+                if (!res.ok || ct.includes('application/json')) {
+                    const err = await res.json().catch(() => ({}));
+                    showToast(err.message || 'Database backup failed.', 'error');
+                    return;
+                }
+                const disp = res.headers.get('content-disposition') || '';
+                const match = disp.match(/filename="?([^"]+)"?/i);
+                const filename = match ? match[1] : `securegate_db_backup_${Date.now()}.sql`;
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 2000);
+                showToast(`Downloaded ${filename}`, 'success');
+            } catch (e) {
+                showToast('Network error downloading database backup.', 'error');
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = orig; }
             }
         }
 
