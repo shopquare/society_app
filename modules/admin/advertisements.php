@@ -52,6 +52,9 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
                 <p class="text-sm text-slate-500 mt-1">Manage external company campaigns, brand sponsorships, and resident app promotional placements.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
+                <button type="button" onclick="openResidentAdSettingsModal()" class="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-xl border border-slate-200 shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
+                    <span>⚙️</span> Resident Ad Settings
+                </button>
                 <button type="button" onclick="openPackagesModal()" class="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-xl border border-slate-200 shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
                     <span>📦</span> Ad Packages
                 </button>
@@ -470,25 +473,112 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
         </div>
     </div>
 
-    <!-- Ad Packages Modal -->
-    <div id="packages-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+    <!-- Ad Packages Modal (Dynamic Create / Edit / Toggle / Delete) -->
+    <div id="packages-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto flex flex-col max-h-full sg-modal-panel">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="text-xl">📦</span>
-                    <h3 class="text-base font-bold font-serif">Advertising Packages & Pricing</h3>
+                    <h3 class="text-base font-bold font-serif">Advertising Packages &amp; Pricing</h3>
                 </div>
                 <button type="button" onclick="closePackagesModal()" class="text-slate-400 hover:text-white p-1 rounded transition cursor-pointer">✕</button>
             </div>
-            <div class="p-6">
-                <p class="text-xs text-slate-500 mb-4">Set society advertising packages for external brands and resident commercial promotions.</p>
-                <div id="packages-list-container" class="space-y-3 max-h-80 overflow-y-auto">
-                    <!-- Loaded dynamically -->
+            <div class="p-6 space-y-5 overflow-y-auto">
+                <form id="pkg-form" onsubmit="saveAdPackage(event)" class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 text-xs">
+                    <input type="hidden" id="pkg-id" value="0">
+                    <div class="flex items-center justify-between">
+                        <span id="pkg-form-title" class="font-bold text-slate-900">Create New Promotion Package</span>
+                        <button type="button" id="pkg-cancel-edit" onclick="resetPackageForm()" class="hidden text-slate-500 hover:text-slate-800 font-semibold cursor-pointer">Cancel Edit</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div class="sm:col-span-2">
+                            <label class="block font-semibold text-slate-700 mb-1">Package Name *</label>
+                            <input type="text" id="pkg-name" required placeholder="e.g. Weekend Spotlight" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Duration (Days) *</label>
+                            <input type="number" id="pkg-days" required min="1" value="7" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Price (₹) *</label>
+                            <input type="number" id="pkg-price" required min="0" step="1" value="499" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block font-semibold text-slate-700 mb-1">Description</label>
+                            <input type="text" id="pkg-desc" placeholder="e.g. Featured banner on dashboard &amp; offers" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg">
+                        </div>
+                    </div>
+                    <?php if ($isPlatformAdmin): ?>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Package Scope</label>
+                        <select id="pkg-society-id" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg">
+                            <option value="global">🌐 Global (All Free Plans &amp; Default Paid Plans)</option>
+                        </select>
+                    </div>
+                    <?php endif; ?>
+                    <div class="flex justify-end">
+                        <button type="submit" id="btn-save-pkg" class="px-4 py-2 bg-brand-900 hover:bg-brand-800 text-white font-bold rounded-lg cursor-pointer">Save Package</button>
+                    </div>
+                </form>
+
+                <div>
+                    <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Configured Packages</h4>
+                    <div id="packages-list-container" class="space-y-2.5 max-h-72 overflow-y-auto">
+                        <!-- Loaded dynamically -->
+                    </div>
                 </div>
             </div>
-            <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+            <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
                 <button type="button" onclick="closePackagesModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-lg transition cursor-pointer">Close</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Resident "Advertise With Us" Settings Modal -->
+    <div id="res-ad-settings-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto sg-modal-panel">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">⚙️</span>
+                    <h3 class="text-base font-bold font-serif">Resident "Advertise With Us" Settings</h3>
+                </div>
+                <button type="button" onclick="closeResidentAdSettingsModal()" class="text-slate-400 hover:text-white p-1 rounded transition cursor-pointer">✕</button>
+            </div>
+            <form onsubmit="saveResidentAdSettings(event)" class="p-6 space-y-4 text-xs">
+                <label class="flex items-start gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer">
+                    <input type="checkbox" id="ras-allow" checked class="mt-0.5 w-4 h-4">
+                    <div>
+                        <span class="font-bold text-slate-900 block">Allow Residents to Submit Ads ("Advertise With Us")</span>
+                        <span class="text-[11px] text-slate-500 block mt-0.5">When OFF, residents see the contact card below instead of the ad submission form.</span>
+                    </div>
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Contact Name</label>
+                        <input type="text" id="ras-cname" placeholder="<?php echo $isPlatformAdmin ? 'Nexaquare Team' : 'Society Office / Admin'; ?>" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Phone / WhatsApp</label>
+                        <input type="tel" id="ras-cphone" placeholder="+91 9876543210" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Contact Email</label>
+                        <input type="email" id="ras-cemail" placeholder="<?php echo $isPlatformAdmin ? 'developer@nexaquare.com' : 'admin@society.com'; ?>" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Payment UPI ID (when ON)</label>
+                        <input type="text" id="ras-upi" placeholder="society@upi" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                    </div>
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeResidentAdSettingsModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg cursor-pointer">Cancel</button>
+                    <button type="submit" id="btn-save-ras" class="px-5 py-2 bg-brand-900 hover:bg-brand-800 text-white font-bold rounded-lg cursor-pointer">Save Settings</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -518,6 +608,7 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
         let companyAds = [];
         let adPackages = [];
         let allSocieties = [];
+        let residentAdSettings = { allow_resident_ads: 1, ad_contact_name: '', ad_contact_phone: '', ad_contact_email: '', ad_upi_id: '' };
         let societiesPopulated = false;
         let debounceTimer = null;
 
@@ -580,6 +671,15 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
             if (prevVal && Array.from(formSel.options).some(o => o.value === prevVal)) {
                 formSel.value = prevVal;
             }
+            const pkgSocSel = document.getElementById('pkg-society-id');
+            if (pkgSocSel) {
+                const prevPkgSoc = pkgSocSel.value;
+                pkgSocSel.innerHTML = `<option value="global">🌐 Global (All Free Plans &amp; Default Paid Plans)</option>` +
+                    allSocieties.map(s => `<option value="${Number(s.id)}">🏢 ${escapeHtml(s.society_name)}</option>`).join('');
+                if (prevPkgSoc && Array.from(pkgSocSel.options).some(o => o.value === prevPkgSoc)) {
+                    pkgSocSel.value = prevPkgSoc;
+                }
+            }
         }
 
         async function loadAdsList() {
@@ -601,6 +701,9 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
                     const payload = data.data || data;
                     companyAds = payload.ads || [];
                     adPackages = payload.packages || [];
+                    if (payload.resident_ad_settings) {
+                        residentAdSettings = payload.resident_ad_settings;
+                    }
                     if (payload.societies) {
                         populateSocietyDropdowns(payload.societies);
                     }
@@ -1010,24 +1113,171 @@ $isPlatformAdmin = function_exists('isPlatformSuperAdmin') && isPlatformSuperAdm
         }
 
         function openPackagesModal() {
+            resetPackageForm();
+            renderPackagesList();
+            document.getElementById('packages-modal').classList.remove('hidden');
+        }
+
+        function renderPackagesList() {
             const container = document.getElementById('packages-list-container');
+            if (!container) return;
             if (adPackages.length === 0) {
-                container.innerHTML = '<div class="text-center text-slate-400 py-4 text-xs">No advertising packages defined.</div>';
-            } else {
-                container.innerHTML = adPackages.map(pkg => `
-                    <div class="flex items-center justify-between p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
-                        <div>
-                            <span class="font-bold text-slate-900 text-xs block">${escapeHtml(pkg.package_name)}</span>
-                            <span class="text-slate-500 text-[11px] block mt-0.5">${escapeHtml(pkg.description || '')} • <strong>${pkg.duration_days} Days</strong></span>
+                container.innerHTML = '<div class="text-center text-slate-400 py-4 text-xs">No advertising packages defined yet. Create one above.</div>';
+                return;
+            }
+            container.innerHTML = adPackages.map(pkg => {
+                const isGlobal = pkg.society_id === null || pkg.society_id === '';
+                const canEdit = IS_PLATFORM_ADMIN || !isGlobal;
+                const active = Number(pkg.is_active) === 1;
+                const scopeBadge = isGlobal
+                    ? '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 text-[9px] font-bold">🌐 Global</span>'
+                    : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[9px] font-bold">🏢 ${escapeHtml(pkg.society_name || 'Society')}</span>`;
+                return `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 bg-slate-50 border border-slate-200 rounded-xl ${active ? '' : 'opacity-65'}">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="font-bold text-slate-900 text-xs">${escapeHtml(pkg.package_name)}</span>
+                                ${scopeBadge}
+                                <span class="text-[10px] font-bold ${active ? 'text-emerald-700' : 'text-slate-500'}">${active ? '● Active' : '○ Inactive'}</span>
+                            </div>
+                            <span class="text-slate-500 text-[11px] block mt-0.5">${escapeHtml(pkg.description || 'No description')} • <strong>${Number(pkg.duration_days)} Days</strong></span>
                         </div>
-                        <div class="text-right">
-                            <span class="text-brand-900 font-black text-sm block">₹${Number(pkg.price).toLocaleString()}</span>
-                            <span class="text-[10px] text-emerald-600 font-bold">Active</span>
+                        <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                            <span class="text-brand-900 font-black text-sm mr-1">₹${Number(pkg.price).toLocaleString()}</span>
+                            ${canEdit ? `
+                                <button type="button" onclick="editAdPackage(${Number(pkg.id)})" class="px-2 py-1 bg-white border border-slate-200 hover:bg-blue-50 text-blue-700 rounded text-[11px] font-bold cursor-pointer">Edit</button>
+                                <button type="button" onclick="toggleAdPackage(${Number(pkg.id)}, ${active ? 0 : 1})" class="px-2 py-1 bg-white border border-slate-200 hover:bg-amber-50 text-amber-700 rounded text-[11px] font-bold cursor-pointer">${active ? 'Pause' : 'Enable'}</button>
+                                <button type="button" onclick="deleteAdPackage(${Number(pkg.id)})" class="px-2 py-1 bg-white border border-slate-200 hover:bg-rose-50 text-rose-700 rounded text-[11px] font-bold cursor-pointer">Delete</button>
+                            ` : '<span class="text-[10px] text-slate-400">Default</span>'}
                         </div>
                     </div>
-                `).join('');
+                `;
+            }).join('');
+        }
+
+        function resetPackageForm() {
+            document.getElementById('pkg-id').value = '0';
+            document.getElementById('pkg-name').value = '';
+            document.getElementById('pkg-days').value = '7';
+            document.getElementById('pkg-price').value = '499';
+            document.getElementById('pkg-desc').value = '';
+            document.getElementById('pkg-form-title').textContent = 'Create New Promotion Package';
+            document.getElementById('pkg-cancel-edit').classList.add('hidden');
+            const socSel = document.getElementById('pkg-society-id');
+            if (socSel) socSel.value = 'global';
+        }
+
+        function editAdPackage(pkgId) {
+            const pkg = adPackages.find(p => Number(p.id) === Number(pkgId));
+            if (!pkg) return;
+            document.getElementById('pkg-id').value = pkg.id;
+            document.getElementById('pkg-name').value = pkg.package_name || '';
+            document.getElementById('pkg-days').value = pkg.duration_days || 7;
+            document.getElementById('pkg-price').value = pkg.price ?? 0;
+            document.getElementById('pkg-desc').value = pkg.description || '';
+            document.getElementById('pkg-form-title').textContent = `Edit Package #${pkg.id}`;
+            document.getElementById('pkg-cancel-edit').classList.remove('hidden');
+            const socSel = document.getElementById('pkg-society-id');
+            if (socSel) socSel.value = (pkg.society_id !== null && pkg.society_id !== '') ? String(pkg.society_id) : 'global';
+        }
+
+        async function saveAdPackage(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-save-pkg');
+            btn.disabled = true;
+            try {
+                const body = {
+                    action: 'save_package',
+                    package_id: Number(document.getElementById('pkg-id').value || 0),
+                    package_name: document.getElementById('pkg-name').value.trim(),
+                    duration_days: Number(document.getElementById('pkg-days').value || 7),
+                    price: Number(document.getElementById('pkg-price').value || 0),
+                    description: document.getElementById('pkg-desc').value.trim(),
+                    csrf_token: '<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>'
+                };
+                const socSel = document.getElementById('pkg-society-id');
+                if (socSel) body.society_id = socSel.value;
+                const res = await fetch(appPath('/api/admin_manage_company_ads.php'), {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                const j = await res.json();
+                showToast(j.message || 'Done', res.ok ? 'success' : 'error');
+                if (res.ok) {
+                    resetPackageForm();
+                    await loadAdsList();
+                    renderPackagesList();
+                }
+            } catch (_) {
+                showToast('Network error saving package.', 'error');
+            } finally {
+                btn.disabled = false;
             }
-            document.getElementById('packages-modal').classList.remove('hidden');
+        }
+
+        async function toggleAdPackage(pkgId, isActive) {
+            const res = await fetch(appPath('/api/admin_manage_company_ads.php'), {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'toggle_package', package_id: pkgId, is_active: isActive, csrf_token: '<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>' })
+            });
+            const j = await res.json();
+            showToast(j.message || 'Updated', res.ok ? 'success' : 'error');
+            if (res.ok) { await loadAdsList(); renderPackagesList(); }
+        }
+
+        async function deleteAdPackage(pkgId) {
+            const ok = await showConfirmDialog({ title: 'Delete Package', message: 'Delete this promotion package?', confirmText: 'Delete', danger: true });
+            if (!ok) return;
+            const res = await fetch(appPath('/api/admin_manage_company_ads.php'), {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'delete_package', package_id: pkgId, csrf_token: '<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>' })
+            });
+            const j = await res.json();
+            showToast(j.message || 'Deleted', res.ok ? 'success' : 'error');
+            if (res.ok) { await loadAdsList(); renderPackagesList(); }
+        }
+
+        function openResidentAdSettingsModal() {
+            document.getElementById('ras-allow').checked = Boolean(Number(residentAdSettings.allow_resident_ads ?? 1));
+            document.getElementById('ras-cname').value = residentAdSettings.ad_contact_name || '';
+            document.getElementById('ras-cphone').value = residentAdSettings.ad_contact_phone || '';
+            document.getElementById('ras-cemail').value = residentAdSettings.ad_contact_email || '';
+            document.getElementById('ras-upi').value = residentAdSettings.ad_upi_id || '';
+            document.getElementById('res-ad-settings-modal').classList.remove('hidden');
+        }
+
+        function closeResidentAdSettingsModal() {
+            document.getElementById('res-ad-settings-modal').classList.add('hidden');
+        }
+
+        async function saveResidentAdSettings(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-save-ras');
+            btn.disabled = true;
+            try {
+                const res = await fetch(appPath('/api/admin_manage_company_ads.php'), {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'save_resident_ad_settings',
+                        allow_resident_ads: document.getElementById('ras-allow').checked ? 1 : 0,
+                        ad_contact_name: document.getElementById('ras-cname').value.trim(),
+                        ad_contact_phone: document.getElementById('ras-cphone').value.trim(),
+                        ad_contact_email: document.getElementById('ras-cemail').value.trim(),
+                        ad_upi_id: document.getElementById('ras-upi').value.trim(),
+                        csrf_token: '<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>'
+                    })
+                });
+                const j = await res.json();
+                showToast(j.message || 'Saved', res.ok ? 'success' : 'error');
+                if (res.ok) {
+                    closeResidentAdSettingsModal();
+                    loadAdsList();
+                }
+            } catch (_) {
+                showToast('Network error saving settings.', 'error');
+            } finally {
+                btn.disabled = false;
+            }
         }
 
         function closePackagesModal() {

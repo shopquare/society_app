@@ -112,7 +112,7 @@ function ensureDatabaseMigrated(PDO $conn): bool {
         return true;
     }
 
-    $schemaVersion = '2026_12_26_v2_r10';
+    $schemaVersion = '2026_12_27_v2_r11';
     try {
         if (!shouldSeedDemoData()) {
             $vStmt = $conn->prepare("SELECT version_key FROM sms_schema_versions WHERE version_key = :v LIMIT 1");
@@ -399,6 +399,15 @@ function ensureSchemaUpgrades(PDO $conn): void {
                 admob_enabled TINYINT(1) NOT NULL DEFAULT 0,
                 admob_banner_unit_id VARCHAR(120) NULL,
                 allow_resident_ads TINYINT(1) DEFAULT 1,
+                ad_contact_name VARCHAR(120) NULL,
+                ad_contact_phone VARCHAR(30) NULL,
+                ad_contact_email VARCHAR(150) NULL,
+                ad_upi_id VARCHAR(120) NULL,
+                platform_allow_resident_ads TINYINT(1) NOT NULL DEFAULT 1,
+                platform_ad_contact_name VARCHAR(120) NULL,
+                platform_ad_contact_phone VARCHAR(30) NULL,
+                platform_ad_contact_email VARCHAR(150) NULL,
+                platform_ad_upi_id VARCHAR(120) NULL,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 UNIQUE KEY uq_ad_settings_society (society_id),
                 FOREIGN KEY (society_id) REFERENCES sms_societies(id) ON DELETE CASCADE
@@ -406,12 +415,14 @@ function ensureSchemaUpgrades(PDO $conn): void {
 
             CREATE TABLE IF NOT EXISTS sms_advertisement_packages (
                 id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                society_id INT NULL DEFAULT NULL,
                 package_name VARCHAR(100) NOT NULL,
                 duration_days INT NOT NULL,
                 price DECIMAL(10, 2) NOT NULL,
                 description VARCHAR(255) NULL,
                 is_active TINYINT(1) DEFAULT 1,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_ad_pkg_soc (society_id, is_active)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
             CREATE TABLE IF NOT EXISTS sms_advertisements (
@@ -557,6 +568,25 @@ function ensureSchemaUpgrades(PDO $conn): void {
             }
             if (!$conn->query("SHOW COLUMNS FROM sms_ad_settings LIKE 'admob_banner_unit_id'")->fetch()) {
                 $conn->exec("ALTER TABLE sms_ad_settings ADD COLUMN admob_banner_unit_id VARCHAR(120) NULL AFTER admob_enabled");
+            }
+            $adSettingCols = [
+                'ad_contact_name' => "VARCHAR(120) NULL AFTER allow_resident_ads",
+                'ad_contact_phone' => "VARCHAR(30) NULL AFTER ad_contact_name",
+                'ad_contact_email' => "VARCHAR(150) NULL AFTER ad_contact_phone",
+                'ad_upi_id' => "VARCHAR(120) NULL AFTER ad_contact_email",
+                'platform_allow_resident_ads' => "TINYINT(1) NOT NULL DEFAULT 1 AFTER ad_upi_id",
+                'platform_ad_contact_name' => "VARCHAR(120) NULL AFTER platform_allow_resident_ads",
+                'platform_ad_contact_phone' => "VARCHAR(30) NULL AFTER platform_ad_contact_name",
+                'platform_ad_contact_email' => "VARCHAR(150) NULL AFTER platform_ad_contact_phone",
+                'platform_ad_upi_id' => "VARCHAR(120) NULL AFTER platform_ad_contact_email",
+            ];
+            foreach ($adSettingCols as $col => $def) {
+                if (!$conn->query("SHOW COLUMNS FROM sms_ad_settings LIKE '{$col}'")->fetch()) {
+                    $conn->exec("ALTER TABLE sms_ad_settings ADD COLUMN {$col} {$def}");
+                }
+            }
+            if (!$conn->query("SHOW COLUMNS FROM sms_advertisement_packages LIKE 'society_id'")->fetch()) {
+                $conn->exec("ALTER TABLE sms_advertisement_packages ADD COLUMN society_id INT NULL DEFAULT NULL AFTER id, ADD INDEX idx_ad_pkg_soc (society_id, is_active)");
             }
         } catch (Throwable $admobColEx) {
             error_log('sms_ad_settings admob columns migration notice: ' . $admobColEx->getMessage());

@@ -1779,27 +1779,26 @@ try {
                 <button type="button" onclick="closeAdvertiseModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer">✕</button>
             </div>
 
-            <form id="ad-submit-form" onsubmit="event.preventDefault(); submitResidentAd();" class="space-y-4 text-xs">
+            <div id="ad-loading-state" class="py-10 text-center text-xs text-slate-500">Loading promotion packages...</div>
+
+            <div id="ad-disabled-contact-card" class="hidden space-y-4 text-xs">
+                <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1.5">
+                    <div class="font-bold text-sm" id="ad-contact-heading">Contact Admin for Advertising</div>
+                    <p class="text-slate-700 leading-relaxed" id="ad-contact-subtext">Direct online campaign submission is currently paused. Reach out directly using the contact details below to promote your business.</p>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block" id="ad-contact-role-label">Contact Person</span>
+                        <span class="text-sm font-bold text-slate-900" id="ad-contact-name-val">Administrator</span>
+                    </div>
+                    <div id="ad-contact-actions" class="flex flex-wrap gap-2"></div>
+                </div>
+            </div>
+
+            <form id="ad-submit-form" onsubmit="event.preventDefault(); submitResidentAd();" class="hidden space-y-4 text-xs">
                 <div>
                     <label class="block font-bold text-slate-700 mb-1.5">Select Promotion Package</label>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <label class="p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:border-brand-900 flex items-start gap-2">
-                            <input type="radio" name="ad_package" value="1" checked class="mt-1">
-                            <div>
-                                <div class="font-bold text-slate-900">Weekly Spotlight (7 Days)</div>
-                                <div class="text-brand-900 font-black text-sm">₹499</div>
-                                <div class="text-[10px] text-slate-500">Banner on resident dashboard</div>
-                            </div>
-                        </label>
-                        <label class="p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:border-brand-900 flex items-start gap-2">
-                            <input type="radio" name="ad_package" value="2" class="mt-1">
-                            <div>
-                                <div class="font-bold text-slate-900">Monthly Campaign (30 Days)</div>
-                                <div class="text-brand-900 font-black text-sm">₹1,499</div>
-                                <div class="text-[10px] text-slate-500">Featured banner on dashboard & marketplace</div>
-                            </div>
-                        </label>
-                    </div>
+                    <div id="ad-packages-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
                 </div>
 
                 <div>
@@ -1817,17 +1816,17 @@ try {
                     <input type="file" id="ad_banner_file" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-200 file:text-slate-800 hover:file:bg-slate-300 cursor-pointer">
                 </div>
 
-                <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900">
+                <div id="ad-manual-payment-box" class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900">
                     <div class="font-bold mb-1">Manual Payment Instructions</div>
                     <div class="text-[11px] space-y-1">
-                        <div>Pay via UPI to: <strong class="font-mono text-slate-900">securegate@upi</strong> (or pay at society office).</div>
+                        <div>Pay via UPI to: <strong id="ad_upi_display" class="font-mono text-slate-900">securegate@upi</strong></div>
                         <div>Enter the UPI Transaction ID or Cheque reference below for verification:</div>
                     </div>
                     <input type="text" id="ad_payment_ref" required placeholder="Enter UPI Ref ID (e.g. 432189765421)" class="w-full mt-2 px-3 py-1.5 text-xs bg-white border border-amber-300 rounded-lg">
                 </div>
 
                 <button type="submit" id="ad_submit_btn" class="w-full py-2.5 bg-brand-900 hover:bg-brand-800 text-white font-bold text-xs rounded-xl shadow transition cursor-pointer">
-                    Submit Campaign for Admin Verification
+                    Submit Campaign for Verification
                 </button>
             </form>
         </div>
@@ -3065,10 +3064,106 @@ try {
         }
 
         // --- RESIDENT PAID ADVERTISEMENT ("ADVERTISE WITH US") ---
-        function openAdvertiseModal() {
+        let residentAdPackagesCache = [];
+
+        async function openAdvertiseModal() {
             const m = document.getElementById('advertise-modal');
-            if (m) m.classList.remove('hidden');
+            const loadEl = document.getElementById('ad-loading-state');
+            const contactEl = document.getElementById('ad-disabled-contact-card');
+            const formEl = document.getElementById('ad-submit-form');
+            if (!m) return;
+            m.classList.remove('hidden');
+            if (loadEl) loadEl.classList.remove('hidden');
+            if (contactEl) contactEl.classList.add('hidden');
+            if (formEl) formEl.classList.add('hidden');
+
+            try {
+                const res = await fetch(appPath('/api/resident_submit_ad.php'), { credentials: 'same-origin' });
+                const j = await res.json();
+                const cfg = (j && j.status === 'success') ? (j.data || j) : null;
+                if (loadEl) loadEl.classList.add('hidden');
+
+                if (!cfg || !cfg.allow_resident_ads || !(cfg.packages || []).length) {
+                    renderAdvertiseContactCard(cfg || {});
+                    return;
+                }
+
+                residentAdPackagesCache = cfg.packages || [];
+                const grid = document.getElementById('ad-packages-grid');
+                if (grid) {
+                    grid.innerHTML = residentAdPackagesCache.map((pkg, idx) => {
+                        const priceNum = Number(pkg.price || 0);
+                        const priceText = priceNum > 0 ? `₹${priceNum.toLocaleString()}` : 'Free';
+                        return `
+                            <label class="p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:border-brand-900 flex items-start gap-2">
+                                <input type="radio" name="ad_package" value="${Number(pkg.id)}" ${idx === 0 ? 'checked' : ''} onchange="syncAdPaymentBox()" class="mt-1">
+                                <div class="min-w-0">
+                                    <div class="font-bold text-slate-900">${escapeHtml(pkg.package_name)} (${Number(pkg.duration_days)} Days)</div>
+                                    <div class="text-brand-900 font-black text-sm">${escapeHtml(priceText)}</div>
+                                    ${pkg.description ? `<div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(pkg.description)}</div>` : ''}
+                                </div>
+                            </label>
+                        `;
+                    }).join('');
+                }
+                const upiEl = document.getElementById('ad_upi_display');
+                if (upiEl) upiEl.textContent = (cfg.contact && cfg.contact.upi_id) ? cfg.contact.upi_id : 'securegate@upi';
+                syncAdPaymentBox();
+                if (formEl) formEl.classList.remove('hidden');
+            } catch (_) {
+                if (loadEl) loadEl.classList.add('hidden');
+                renderAdvertiseContactCard({});
+            }
         }
+
+        function syncAdPaymentBox() {
+            const sel = document.querySelector('input[name="ad_package"]:checked');
+            const pkg = residentAdPackagesCache.find(p => Number(p.id) === Number(sel?.value || 0));
+            const isPaid = !pkg || Number(pkg.price || 0) > 0;
+            const box = document.getElementById('ad-manual-payment-box');
+            const refInput = document.getElementById('ad_payment_ref');
+            if (box) box.classList.toggle('hidden', !isPaid);
+            if (refInput) refInput.required = isPaid;
+        }
+
+        function renderAdvertiseContactCard(cfg) {
+            const card = document.getElementById('ad-disabled-contact-card');
+            if (!card) return;
+            const isFree = cfg.plan_tier === 'free';
+            const roleLbl = cfg.contact_role_label || (isFree ? 'Platform Developer' : 'Society Admin');
+            const contact = cfg.contact || {};
+            const name = contact.name || roleLbl;
+            const phone = String(contact.phone || '').replace(/[^0-9+\- ]/g, '').trim();
+            const digits = phone.replace(/\D/g, '');
+            const waDigits = digits.length === 10 ? ('91' + digits) : digits;
+            const email = String(contact.email || '').trim();
+
+            document.getElementById('ad-contact-heading').textContent = isFree
+                ? 'Contact Platform Developer for Advertising'
+                : 'Contact Society Admin for Advertising';
+            document.getElementById('ad-contact-subtext').textContent = isFree
+                ? 'Self-service resident advertising is managed by the Nexaquare Platform Developer for Free Plan societies. Reach out directly:'
+                : 'Self-service advertising is currently turned off by your society. Contact your Society Admin directly to book a promotion:';
+            document.getElementById('ad-contact-role-label').textContent = roleLbl;
+            document.getElementById('ad-contact-name-val').textContent = name;
+
+            const btns = [];
+            if (phone) {
+                btns.push(`<a href="tel:${escapeHtml(phone.replace(/\s+/g, ''))}" class="px-3.5 py-2 bg-brand-900 hover:bg-brand-800 text-white font-bold rounded-lg inline-flex items-center gap-1.5"><span>📞</span> Call ${escapeHtml(phone)}</a>`);
+            }
+            if (waDigits.length >= 10) {
+                const msg = encodeURIComponent('Hi, I would like to advertise my business on SecureGate.');
+                btns.push(`<a href="https://wa.me/${escapeHtml(waDigits)}?text=${msg}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold rounded-lg inline-flex items-center gap-1.5"><span>💬</span> WhatsApp</a>`);
+            }
+            if (email) {
+                btns.push(`<a href="mailto:${escapeHtml(email)}?subject=${encodeURIComponent('Advertising Inquiry - SecureGate')}" class="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-bold rounded-lg inline-flex items-center gap-1.5"><span>✉️</span> ${escapeHtml(email)}</a>`);
+            }
+            document.getElementById('ad-contact-actions').innerHTML = btns.length
+                ? btns.join('')
+                : '<span class="text-slate-500">No phone or email configured yet. Please contact support at developer@nexaquare.com.</span>';
+            card.classList.remove('hidden');
+        }
+
         function closeAdvertiseModal() {
             const m = document.getElementById('advertise-modal');
             if (m) m.classList.add('hidden');
@@ -3090,7 +3185,7 @@ try {
 
             const packageRadio = document.querySelector('input[name="ad_package"]:checked');
             const payload = {
-                package_id: packageRadio ? parseInt(packageRadio.value, 10) : 1,
+                package_id: packageRadio ? parseInt(packageRadio.value, 10) : 0,
                 title: document.getElementById('ad_title').value.trim(),
                 target_url: document.getElementById('ad_url').value.trim(),
                 payment_method: 'UPI',

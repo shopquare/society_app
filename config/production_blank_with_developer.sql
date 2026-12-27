@@ -30,6 +30,15 @@ CREATE TABLE IF NOT EXISTS `sms_ad_settings` (
   `admob_enabled` tinyint(1) NOT NULL DEFAULT 0,
   `admob_banner_unit_id` varchar(120) DEFAULT NULL,
   `allow_resident_ads` tinyint(1) DEFAULT 1,
+  `ad_contact_name` varchar(120) DEFAULT NULL,
+  `ad_contact_phone` varchar(30) DEFAULT NULL,
+  `ad_contact_email` varchar(150) DEFAULT NULL,
+  `ad_upi_id` varchar(120) DEFAULT NULL,
+  `platform_allow_resident_ads` tinyint(1) NOT NULL DEFAULT 1,
+  `platform_ad_contact_name` varchar(120) DEFAULT NULL,
+  `platform_ad_contact_phone` varchar(30) DEFAULT NULL,
+  `platform_ad_contact_email` varchar(150) DEFAULT NULL,
+  `platform_ad_upi_id` varchar(120) DEFAULT NULL,
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_ad_settings_society` (`society_id`),
@@ -92,13 +101,15 @@ CREATE TABLE IF NOT EXISTS `sms_advertisement_analytics` (
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE IF NOT EXISTS `sms_advertisement_packages` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `society_id` int(11) DEFAULT NULL,
   `package_name` varchar(100) NOT NULL,
   `duration_days` int(11) NOT NULL,
   `price` decimal(10,2) NOT NULL,
   `description` varchar(255) DEFAULT NULL,
   `is_active` tinyint(1) DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_ad_pkg_soc` (`society_id`,`is_active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

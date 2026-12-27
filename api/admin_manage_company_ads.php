@@ -146,9 +146,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         }
         $metrics['revenue'] = (float)($revStmt->fetchColumn() ?: 0.0);
 
-        // 3. Packages
-        $pkgStmt = $conn->query("SELECT * FROM sms_advertisement_packages WHERE is_active = 1 ORDER BY price ASC");
+        // 3. Packages (Platform sees Global + Society packages; Society Admin sees Global + own Society packages)
+        if ($isPlatform) {
+            $pkgStmt = $conn->query(
+                "SELECT p.*, s.society_name
+                 FROM sms_advertisement_packages p
+                 LEFT JOIN sms_societies s ON s.id = p.society_id
+                 ORDER BY (p.society_id IS NULL) DESC, p.price ASC, p.id ASC"
+            );
+        } else {
+            $pkgStmt = $conn->prepare(
+                "SELECT p.*, s.society_name
+                 FROM sms_advertisement_packages p
+                 LEFT JOIN sms_societies s ON s.id = p.society_id
+                 WHERE p.society_id IS NULL OR p.society_id = :sid
+                 ORDER BY (p.society_id IS NULL) ASC, p.price ASC, p.id ASC"
+            );
+            $pkgStmt->execute([':sid' => $societyId]);
+        }
         $packages = $pkgStmt->fetchAll();
+
+        // 4. Resident "Advertise With Us" toggle & contact settings
+        if ($isPlatform) {
+            $resAdStmt = $conn->query("SELECT COALESCE(platform_allow_resident_ads, 1) AS allow_resident_ads, platform_ad_contact_name AS ad_contact_name, platform_ad_contact_phone AS ad_contact_phone, platform_ad_contact_email AS ad_contact_email, platform_ad_upi_id AS ad_upi_id FROM sms_ad_settings ORDER BY id ASC LIMIT 1");
+            $residentAdSettings = $resAdStmt->fetch() ?: [
+                'allow_resident_ads' => 1, 'ad_contact_name' => '', 'ad_contact_phone' => '', 'ad_contact_email' => '', 'ad_upi_id' => ''
+            ];
+        } else {
+            $resAdStmt = $conn->prepare("SELECT COALESCE(allow_resident_ads, 1) AS allow_resident_ads, ad_contact_name, ad_contact_phone, ad_contact_email, ad_upi_id FROM sms_ad_settings WHERE society_id = :sid LIMIT 1");
+            $resAdStmt->execute([':sid' => $societyId]);
+            $residentAdSettings = $resAdStmt->fetch() ?: [
+                'allow_resident_ads' => 1, 'ad_contact_name' => '', 'ad_contact_phone' => '', 'ad_contact_email' => '', 'ad_upi_id' => ''
+            ];
+        }
 
         $societies = [];
         if ($isPlatform) {
@@ -169,6 +199,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             'ads' => $ads,
             'metrics' => $metrics,
             'packages' => $packages,
+            'resident_ad_settings' => $residentAdSettings,
             'is_platform' => $isPlatform,
             'societies' => $societies
         ]);
@@ -542,30 +573,119 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         jsonSuccess(['message' => 'Advertisement removed successfully.']);
     } elseif ($action === 'save_package') {
-        if (!function_exists('isPlatformSuperAdmin') || !isPlatformSuperAdmin()) {
-            jsonError('Only Platform Super Administrators can modify advertising packages.', 403);
-        }
         $pkgId = (int)($postData['package_id'] ?? 0);
-        $name = trim((string)($postData['package_name'] ?? ''));
+        $name = mb_substr(trim((string)($postData['package_name'] ?? '')), 0, 100);
         $days = (int)($postData['duration_days'] ?? 7);
         $price = (float)($postData['price'] ?? 0.0);
-        $desc = trim((string)($postData['description'] ?? ''));
+        $desc = mb_substr(trim((string)($postData['description'] ?? '')), 0, 255);
+        $isActive = isset($postData['is_active']) ? (!empty($postData['is_active']) ? 1 : 0) : 1;
 
         if ($name === '' || $days <= 0 || $price < 0) {
             jsonError('Please provide valid package name, positive duration days, and price.', 400);
         }
 
+        // Global packages (society_id IS NULL) are strictly Developer-only; Society Admins manage only their own society_id
+        $targetPkgSocId = null;
+        if ($isPlatform) {
+            $reqSoc = trim((string)($postData['society_id'] ?? 'global'));
+            if ($reqSoc !== '' && $reqSoc !== 'global' && ctype_digit($reqSoc) && (int)$reqSoc > 0) {
+                $targetPkgSocId = (int)$reqSoc;
+            }
+        } else {
+            $targetPkgSocId = $societyId;
+        }
+
         if ($pkgId > 0) {
-            $stmt = $conn->prepare("UPDATE sms_advertisement_packages SET package_name = :name, duration_days = :days, price = :price, description = :desc WHERE id = :id");
-            $stmt->execute([':name' => $name, ':days' => $days, ':price' => $price, ':desc' => $desc, ':id' => $pkgId]);
+            $chk = $conn->prepare("SELECT id, society_id FROM sms_advertisement_packages WHERE id = :id LIMIT 1");
+            $chk->execute([':id' => $pkgId]);
+            $existing = $chk->fetch();
+            if (!$existing) {
+                jsonError('Package not found.', 404);
+            }
+            if (!isPlatformSuperAdmin() && ((int)($existing['society_id'] ?? 0) !== $societyId || $existing['society_id'] === null)) {
+                jsonError('Only Platform Super Administrators can modify global advertising packages.', 403);
+            }
+            $stmt = $conn->prepare("UPDATE sms_advertisement_packages SET society_id = :sid, package_name = :name, duration_days = :days, price = :price, description = :desc, is_active = :act WHERE id = :id");
+            $stmt->execute([':sid' => $targetPkgSocId, ':name' => $name, ':days' => $days, ':price' => $price, ':desc' => $desc, ':act' => $isActive, ':id' => $pkgId]);
             $msg = 'Advertising package updated successfully.';
         } else {
-            $stmt = $conn->prepare("INSERT INTO sms_advertisement_packages (package_name, duration_days, price, description, is_active) VALUES (:name, :days, :price, :desc, 1)");
-            $stmt->execute([':name' => $name, ':days' => $days, ':price' => $price, ':desc' => $desc]);
+            if (!isPlatformSuperAdmin() && $targetPkgSocId === null) {
+                jsonError('Only Platform Super Administrators can create global advertising packages.', 403);
+            }
+            $stmt = $conn->prepare("INSERT INTO sms_advertisement_packages (society_id, package_name, duration_days, price, description, is_active) VALUES (:sid, :name, :days, :price, :desc, :act)");
+            $stmt->execute([':sid' => $targetPkgSocId, ':name' => $name, ':days' => $days, ':price' => $price, ':desc' => $desc, ':act' => $isActive]);
             $msg = 'New advertising package created successfully.';
         }
 
+        if (function_exists('logAudit')) {
+            logAudit($conn, (int)($targetPkgSocId ?? $societyId), (int)$_SESSION['user_id'], 'SAVE_AD_PACKAGE', 'advertisement_package', $pkgId ?: (int)$conn->lastInsertId(), "Saved ad package '{$name}'");
+        }
         jsonSuccess(['message' => $msg]);
+    } elseif ($action === 'toggle_package') {
+        $pkgId = (int)($postData['package_id'] ?? 0);
+        $isActive = !empty($postData['is_active']) ? 1 : 0;
+        if ($pkgId <= 0) jsonError('Invalid package ID.', 400);
+        $chk = $conn->prepare("SELECT id, society_id FROM sms_advertisement_packages WHERE id = :id LIMIT 1");
+        $chk->execute([':id' => $pkgId]);
+        $existing = $chk->fetch();
+        if (!$existing) jsonError('Package not found.', 404);
+        if (!$isPlatform && ((int)($existing['society_id'] ?? 0) !== $societyId || $existing['society_id'] === null)) {
+            jsonError('Forbidden: You can only manage your own society packages.', 403);
+        }
+        $conn->prepare("UPDATE sms_advertisement_packages SET is_active = :act WHERE id = :id")->execute([':act' => $isActive, ':id' => $pkgId]);
+        jsonSuccess(['message' => $isActive ? 'Package activated.' : 'Package deactivated.']);
+    } elseif ($action === 'delete_package') {
+        $pkgId = (int)($postData['package_id'] ?? 0);
+        if ($pkgId <= 0) jsonError('Invalid package ID.', 400);
+        $chk = $conn->prepare("SELECT id, society_id FROM sms_advertisement_packages WHERE id = :id LIMIT 1");
+        $chk->execute([':id' => $pkgId]);
+        $existing = $chk->fetch();
+        if (!$existing) jsonError('Package not found.', 404);
+        if (!$isPlatform && ((int)($existing['society_id'] ?? 0) !== $societyId || $existing['society_id'] === null)) {
+            jsonError('Forbidden: You can only delete your own society packages.', 403);
+        }
+        $conn->prepare("DELETE FROM sms_advertisement_packages WHERE id = :id")->execute([':id' => $pkgId]);
+        jsonSuccess(['message' => 'Advertising package deleted.']);
+    } elseif ($action === 'save_resident_ad_settings') {
+        $allowResAds = !empty($postData['allow_resident_ads']) ? 1 : 0;
+        $cName = mb_substr(trim((string)($postData['ad_contact_name'] ?? '')), 0, 120);
+        $cPhone = mb_substr(trim((string)($postData['ad_contact_phone'] ?? '')), 0, 30);
+        $cEmail = mb_substr(trim((string)($postData['ad_contact_email'] ?? '')), 0, 150);
+        $upiId = mb_substr(trim((string)($postData['ad_upi_id'] ?? '')), 0, 120);
+        if ($cEmail !== '' && !filter_var($cEmail, FILTER_VALIDATE_EMAIL)) {
+            jsonError('Please enter a valid contact email address.', 400);
+        }
+        if ($isPlatform) {
+            $primarySid = (int)($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1);
+            $conn->prepare(
+                "INSERT INTO sms_ad_settings (society_id, ads_enabled, allow_resident_ads, platform_allow_resident_ads, platform_ad_contact_name, platform_ad_contact_phone, platform_ad_contact_email, platform_ad_upi_id)
+                 VALUES (:sid, 0, 1, :en, :cn, :cp, :ce, :upi)
+                 ON DUPLICATE KEY UPDATE
+                 platform_allow_resident_ads = VALUES(platform_allow_resident_ads),
+                 platform_ad_contact_name = VALUES(platform_ad_contact_name),
+                 platform_ad_contact_phone = VALUES(platform_ad_contact_phone),
+                 platform_ad_contact_email = VALUES(platform_ad_contact_email),
+                 platform_ad_upi_id = VALUES(platform_ad_upi_id)"
+            )->execute([':sid' => $primarySid, ':en' => $allowResAds, ':cn' => $cName ?: null, ':cp' => $cPhone ?: null, ':ce' => $cEmail ?: null, ':upi' => $upiId ?: null]);
+            if (function_exists('logAudit')) {
+                logAudit($conn, $societyId, (int)$_SESSION['user_id'], 'PLATFORM_RES_AD_SETTINGS', 'ad_settings', $primarySid, "Updated platform Advertise With Us (enabled={$allowResAds})");
+            }
+        } else {
+            $conn->prepare(
+                "INSERT INTO sms_ad_settings (society_id, ads_enabled, allow_resident_ads, ad_contact_name, ad_contact_phone, ad_contact_email, ad_upi_id)
+                 VALUES (:sid, 1, :en, :cn, :cp, :ce, :upi)
+                 ON DUPLICATE KEY UPDATE
+                 allow_resident_ads = VALUES(allow_resident_ads),
+                 ad_contact_name = VALUES(ad_contact_name),
+                 ad_contact_phone = VALUES(ad_contact_phone),
+                 ad_contact_email = VALUES(ad_contact_email),
+                 ad_upi_id = VALUES(ad_upi_id)"
+            )->execute([':sid' => $societyId, ':en' => $allowResAds, ':cn' => $cName ?: null, ':cp' => $cPhone ?: null, ':ce' => $cEmail ?: null, ':upi' => $upiId ?: null]);
+            if (function_exists('logAudit')) {
+                logAudit($conn, $societyId, (int)$_SESSION['user_id'], 'SOCIETY_RES_AD_SETTINGS', 'ad_settings', $societyId, "Updated society Advertise With Us (enabled={$allowResAds})");
+            }
+        }
+        jsonSuccess(['message' => 'Advertise With Us & contact settings saved successfully.']);
     } else {
         jsonError('Unsupported or invalid action requested.', 400);
     }

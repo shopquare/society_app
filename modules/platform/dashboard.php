@@ -323,6 +323,41 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             </form>
             <p class="text-[11px] text-slate-400 mt-2">Note: Debug APK builds automatically display Google's official test banner ID so you never risk invalid-traffic flags while testing.</p>
         </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 font-serif">Free-Plan "Advertise With Us" &amp; Developer Contact</h2>
+                    <p class="text-xs text-slate-500">Controls resident self-service ad submissions on <strong>Free Plan</strong> societies. When OFF, Free-Plan residents see your Developer contact details (not the Society Admin's).</p>
+                </div>
+                <span class="px-2.5 py-1 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-bold">Free Plan Control</span>
+            </div>
+            <form onsubmit="event.preventDefault(); savePlatformResidentAds();" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end text-xs">
+                <label class="inline-flex items-center gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg font-bold text-slate-800 cursor-pointer lg:col-span-2">
+                    <input type="checkbox" id="plat-res-ads-en" class="w-4 h-4">
+                    <span>Allow Free-Plan Resident Ad Submissions</span>
+                </label>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Developer Contact Name</label>
+                    <input type="text" id="plat-res-cname" placeholder="Nexaquare Team" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Phone / WhatsApp</label>
+                    <input type="tel" id="plat-res-cphone" placeholder="+91 9876543210" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Contact Email</label>
+                    <input type="email" id="plat-res-cemail" placeholder="developer@nexaquare.com" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">UPI ID (when ON)</label>
+                    <input type="text" id="plat-res-upi" placeholder="nexaquare@upi" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
+                </div>
+                <div class="sm:col-span-2 lg:col-span-6 flex justify-end">
+                    <button type="submit" class="py-2.5 px-5 bg-brand-900 hover:bg-brand-800 text-white font-bold rounded-lg cursor-pointer">Save Free-Plan Ad Contact Settings</button>
+                </div>
+            </form>
+        </div>
     </main>
 
     <!-- Support Ticket Reply Modal -->
@@ -603,6 +638,16 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 const admUnit = document.getElementById('plat-admob-unit');
                 if (admEn) admEn.checked = Boolean(Number(d.adsense.admob_enabled));
                 if (admUnit) admUnit.value = d.adsense.admob_banner_unit_id || '';
+                const resAdEn = document.getElementById('plat-res-ads-en');
+                if (resAdEn) resAdEn.checked = Boolean(Number(d.adsense.platform_allow_resident_ads ?? 1));
+                const rName = document.getElementById('plat-res-cname');
+                const rPhone = document.getElementById('plat-res-cphone');
+                const rEmail = document.getElementById('plat-res-cemail');
+                const rUpi = document.getElementById('plat-res-upi');
+                if (rName) rName.value = d.adsense.platform_ad_contact_name || '';
+                if (rPhone) rPhone.value = d.adsense.platform_ad_contact_phone || '';
+                if (rEmail) rEmail.value = d.adsense.platform_ad_contact_email || '';
+                if (rUpi) rUpi.value = d.adsense.platform_ad_upi_id || '';
             }
         }
 
@@ -827,6 +872,22 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     csrf_token: csrfToken, action: 'save_platform_admob',
                     admob_enabled: document.getElementById('plat-admob-en').checked ? 1 : 0,
                     admob_banner_unit_id: document.getElementById('plat-admob-unit').value.trim()
+                })
+            });
+            const r = await res.json();
+            showToast(r.message || 'Saved', res.ok ? 'success' : 'error');
+        }
+
+        async function savePlatformResidentAds() {
+            const res = await fetch(appPath('/api/platform_admin.php'), {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    csrf_token: csrfToken, action: 'save_platform_resident_ads',
+                    allow_resident_ads: document.getElementById('plat-res-ads-en').checked ? 1 : 0,
+                    contact_name: document.getElementById('plat-res-cname').value.trim(),
+                    contact_phone: document.getElementById('plat-res-cphone').value.trim(),
+                    contact_email: document.getElementById('plat-res-cemail').value.trim(),
+                    upi_id: document.getElementById('plat-res-upi').value.trim()
                 })
             });
             const r = await res.json();

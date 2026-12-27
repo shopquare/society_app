@@ -172,12 +172,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             ];
         }
 
-        $adsenseRow = $conn->query("SELECT ads_enabled AS adsense_enabled, adsense_publisher_id, adsense_slot_id, COALESCE(admob_enabled, 0) AS admob_enabled, admob_banner_unit_id FROM sms_ad_settings ORDER BY id ASC LIMIT 1")->fetch() ?: [
+        $adsenseRow = $conn->query("SELECT ads_enabled AS adsense_enabled, adsense_publisher_id, adsense_slot_id, COALESCE(admob_enabled, 0) AS admob_enabled, admob_banner_unit_id, COALESCE(platform_allow_resident_ads, 1) AS platform_allow_resident_ads, platform_ad_contact_name, platform_ad_contact_phone, platform_ad_contact_email, platform_ad_upi_id FROM sms_ad_settings ORDER BY id ASC LIMIT 1")->fetch() ?: [
             'adsense_enabled' => 0,
             'adsense_publisher_id' => '',
             'adsense_slot_id' => '',
             'admob_enabled' => 0,
-            'admob_banner_unit_id' => ''
+            'admob_banner_unit_id' => '',
+            'platform_allow_resident_ads' => 1,
+            'platform_ad_contact_name' => '',
+            'platform_ad_contact_phone' => '',
+            'platform_ad_contact_email' => '',
+            'platform_ad_upi_id' => ''
         ];
 
         jsonSuccess([
@@ -429,6 +434,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             )->execute([':sid' => $primarySid, ':en' => $enabled, ':uid' => $unitId ?: null]);
             logAudit($conn, $primarySid, $actorId, 'platform_admob_updated', 'ad_settings', $primarySid, "Updated platform Android AdMob (enabled={$enabled})");
             jsonSuccess(['message' => 'Platform Android AdMob settings saved (applies to Free Plan resident app users only).']);
+        } elseif ($action === 'save_platform_resident_ads') {
+            $allowResAds = !empty($data['allow_resident_ads']) ? 1 : 0;
+            $cName = mb_substr(trim((string)($data['contact_name'] ?? '')), 0, 120);
+            $cPhone = mb_substr(trim((string)($data['contact_phone'] ?? '')), 0, 30);
+            $cEmail = mb_substr(trim((string)($data['contact_email'] ?? '')), 0, 150);
+            $upiId = mb_substr(trim((string)($data['upi_id'] ?? '')), 0, 120);
+            if ($cEmail !== '' && !filter_var($cEmail, FILTER_VALIDATE_EMAIL)) {
+                jsonError('Please enter a valid contact email address.', 400);
+            }
+            $primarySid = (int)($conn->query("SELECT id FROM sms_societies ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1);
+            $conn->prepare(
+                "INSERT INTO sms_ad_settings (society_id, ads_enabled, allow_resident_ads, platform_allow_resident_ads, platform_ad_contact_name, platform_ad_contact_phone, platform_ad_contact_email, platform_ad_upi_id)
+                 VALUES (:sid, 0, 1, :en, :cn, :cp, :ce, :upi)
+                 ON DUPLICATE KEY UPDATE
+                 platform_allow_resident_ads = VALUES(platform_allow_resident_ads),
+                 platform_ad_contact_name = VALUES(platform_ad_contact_name),
+                 platform_ad_contact_phone = VALUES(platform_ad_contact_phone),
+                 platform_ad_contact_email = VALUES(platform_ad_contact_email),
+                 platform_ad_upi_id = VALUES(platform_ad_upi_id)"
+            )->execute([
+                ':sid' => $primarySid,
+                ':en' => $allowResAds,
+                ':cn' => $cName ?: null,
+                ':cp' => $cPhone ?: null,
+                ':ce' => $cEmail ?: null,
+                ':upi' => $upiId ?: null,
+            ]);
+            logAudit($conn, $primarySid, $actorId, 'platform_resident_ads_updated', 'ad_settings', $primarySid, "Updated Free-Plan Advertise With Us (enabled={$allowResAds})");
+            jsonSuccess(['message' => 'Free-Plan "Advertise With Us" & Developer contact settings saved.']);
         } elseif ($action === 'toggle_user_status') {
             $uid = (int)($data['user_id'] ?? 0);
             $newSt = trim((string)($data['status'] ?? 'active'));
