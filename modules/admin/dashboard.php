@@ -787,6 +787,12 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     }
                 };
 
+                const prefill = (adminSubState && adminSubState.user_prefill) ? {
+                    name: adminSubState.user_prefill.name || '',
+                    email: adminSubState.user_prefill.email || '',
+                    contact: adminSubState.user_prefill.contact || ''
+                } : {};
+
                 if (window.SecureGateNative && typeof window.SecureGateNative.startRazorpayCheckout === 'function') {
                     window.__onNativeRazorpaySuccess = onPaymentSuccess;
                     window.__onNativeRazorpayError = (msg) => showToast(msg || 'Payment cancelled.', 'error');
@@ -796,7 +802,8 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                         amount: orderData.amount_paise,
                         currency: orderData.currency || 'INR',
                         name: 'SecureGate SaaS',
-                        description: description
+                        description: description,
+                        prefill: prefill
                     }));
                     return;
                 }
@@ -813,6 +820,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     name: 'SecureGate SaaS',
                     description: description,
                     order_id: orderData.order_id,
+                    prefill: prefill,
                     handler: onPaymentSuccess
                 });
                 rzp.on('payment.failed', (resp) => {

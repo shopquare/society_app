@@ -6,6 +6,7 @@ require_once __DIR__ . '/../includes/api_bootstrap.php';
 require_once __DIR__ . '/../includes/saas_guard.php';
 require_once __DIR__ . '/../includes/razorpay_helper.php';
 require_once __DIR__ . '/../includes/audit_logger.php';
+require_once __DIR__ . '/../includes/channels/EmailProvider.php';
 
 initApi(['GET', 'POST']);
 requireApiAuth([1, 2]);
@@ -58,6 +59,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
         $rzpCreds = getPlatformRazorpayCredentials();
 
+        $uStmt = $conn->prepare(
+            "SELECT u.email, TRIM(CONCAT(COALESCE(p.first_name, ''), ' ', COALESCE(p.last_name, ''))) AS full_name, COALESCE(p.phone_number, '') AS phone_number
+             FROM sms_users u
+             LEFT JOIN sms_user_profiles p ON p.user_id = u.id
+             WHERE u.id = :uid
+             LIMIT 1"
+        );
+        $uStmt->execute([':uid' => $actorId]);
+        $uRow = $uStmt->fetch() ?: [];
+
         jsonSuccess([
             'current_plan' => $ctx,
             'usage' => [
@@ -70,6 +81,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             'pending_invoices' => $pendingInvoices,
             'platform_razorpay_enabled' => (bool)($rzpCreds['configured'] ?? false),
             'can_manage_plan' => hasPermission('admins.manage'),
+            'user_prefill' => [
+                'name' => trim((string)($uRow['full_name'] ?? '')) ?: 'Society Admin',
+                'email' => (string)($uRow['email'] ?? ''),
+                'contact' => (string)($uRow['phone_number'] ?? ''),
+            ],
         ]);
     } catch (Throwable $e) {
         logAndFail($e, 'Unable to load society plan details.');
@@ -131,6 +147,37 @@ if ($action === 'initiate_upgrade') {
                     ':subj' => "Plan Upgrade Request: {$plan['plan_name']} ({$billingCycle})",
                     ':desc' => "Admin requested upgrade to {$plan['plan_name']} ({$billingCycle}) for Rs. " . number_format($amount, 2) . ". Pending Invoice: {$invNo}.",
                 ]);
+            } catch (Throwable $_) {}
+
+            // Notify both requesting Society Admin and Platform Developers by email
+            try {
+                $socNameStmt = $conn->prepare("SELECT society_name FROM sms_societies WHERE id = :sid LIMIT 1");
+                $socNameStmt->execute([':sid' => $societyId]);
+                $socName = (string)($socNameStmt->fetchColumn() ?: "Society #{$societyId}");
+
+                $invPayload = [
+                    'invoice_number' => $invNo,
+                    'society_name' => $socName,
+                    'billing_period' => "{$plan['plan_name']} ({$billingCycle})",
+                    'amount' => $amount,
+                    'status' => 'Pending Upgrade Request',
+                    'payment_ref' => 'Awaiting Payment',
+                    'paid_at' => date('d M Y, h:i A'),
+                ];
+                $uMailStmt = $conn->prepare(
+                    "SELECT u.email, TRIM(CONCAT(COALESCE(p.first_name, ''), ' ', COALESCE(p.last_name, ''))) AS full_name
+                     FROM sms_users u
+                     LEFT JOIN sms_user_profiles p ON p.user_id = u.id
+                     WHERE u.id = :uid OR (COALESCE(u.is_platform_admin, 0) = 1 AND u.status = 'active')"
+                );
+                $uMailStmt->execute([':uid' => $actorId]);
+                $sentEmails = [];
+                foreach ($uMailStmt->fetchAll() as $rec) {
+                    $em = strtolower(trim((string)($rec['email'] ?? '')));
+                    if ($em === '' || isset($sentEmails[$em])) continue;
+                    $sentEmails[$em] = true;
+                    sendSaasInvoiceEmail($invPayload, $em, $rec['full_name'] ?: 'Admin');
+                }
             } catch (Throwable $_) {}
         }
 

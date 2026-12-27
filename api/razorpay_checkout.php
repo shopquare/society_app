@@ -220,24 +220,49 @@ try {
             $conn->prepare("UPDATE sms_societies SET status = 'Active' WHERE id = :sid")
                 ->execute([':sid' => $societyId]);
             $conn->commit();
-            $admStmt = $conn->prepare(
-                "SELECT s.society_name, u.email, TRIM(CONCAT(COALESCE(p.first_name, ''), ' ', COALESCE(p.last_name, ''))) AS full_name
+            $socPlanStmt = $conn->prepare(
+                "SELECT s.society_name, p.plan_name
                  FROM sms_societies s
-                 INNER JOIN sms_users u ON u.society_id = s.id AND u.role_id = 1 AND COALESCE(u.is_platform_admin, 0) = 0
-                 LEFT JOIN sms_user_profiles p ON u.id = p.user_id
-                 WHERE s.id = :sid ORDER BY u.id ASC LIMIT 1"
+                 LEFT JOIN sms_subscription_plans p ON p.id = :pid
+                 WHERE s.id = :sid LIMIT 1"
             );
-            $admStmt->execute([':sid' => $societyId]);
-            if ($adm = $admStmt->fetch()) {
-                sendSaasInvoiceEmail([
-                    'invoice_number' => $sInv['invoice_number'],
-                    'society_name' => $adm['society_name'],
-                    'billing_period' => $sInv['billing_period'],
-                    'amount' => $sInv['amount'],
-                    'status' => 'Paid',
-                    'payment_ref' => $paymentId,
-                    'paid_at' => date('d M Y, h:i A'),
-                ], $adm['email'], $adm['full_name'] ?: 'Society Admin');
+            $socPlanStmt->execute([':sid' => $societyId, ':pid' => (int)$sInv['plan_id']]);
+            $spRow = $socPlanStmt->fetch() ?: [];
+            $socName = (string)($spRow['society_name'] ?? "Society #{$societyId}");
+            $planName = (string)($spRow['plan_name'] ?? 'Subscription');
+
+            $emailPayload = [
+                'invoice_number' => $sInv['invoice_number'],
+                'society_name' => $socName,
+                'billing_period' => "{$planName} ({$sInv['billing_period']})",
+                'amount' => $sInv['amount'],
+                'status' => 'Paid',
+                'payment_ref' => $paymentId,
+                'paid_at' => date('d M Y, h:i A'),
+            ];
+
+            // Notify paying admin, primary Society Super Admin, and all active Platform Developers
+            $recStmt = $conn->prepare(
+                "SELECT u.email, TRIM(CONCAT(COALESCE(p.first_name, ''), ' ', COALESCE(p.last_name, ''))) AS full_name,
+                        COALESCE(u.is_platform_admin, 0) AS is_dev
+                 FROM sms_users u
+                 LEFT JOIN sms_user_profiles p ON u.id = p.user_id
+                 WHERE u.status = 'active'
+                   AND (
+                       u.id = :uid
+                       OR (u.society_id = :sid AND u.role_id = 1 AND COALESCE(u.is_platform_admin, 0) = 0)
+                       OR COALESCE(u.is_platform_admin, 0) = 1
+                   )
+                 ORDER BY u.id ASC"
+            );
+            $recStmt->execute([':uid' => $userId, ':sid' => $societyId]);
+            $sentEmails = [];
+            foreach ($recStmt->fetchAll() as $rec) {
+                $em = strtolower(trim((string)($rec['email'] ?? '')));
+                if ($em === '' || isset($sentEmails[$em])) continue;
+                $sentEmails[$em] = true;
+                $recName = trim((string)($rec['full_name'] ?? '')) ?: (!empty($rec['is_dev']) ? 'Platform Developer' : 'Society Admin');
+                sendSaasInvoiceEmail($emailPayload, $em, $recName);
             }
             jsonSuccess(['message' => 'SaaS subscription payment verified! Plan is now Active.', 'payment_ref' => $paymentId]);
         }
