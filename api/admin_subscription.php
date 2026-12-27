@@ -66,6 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 'gates' => $gatesUsed,
             ],
             'plans' => $plans,
+            'feature_catalog' => getSubscriptionFeatureCatalog(),
             'pending_invoices' => $pendingInvoices,
             'platform_razorpay_enabled' => (bool)($rzpCreds['configured'] ?? false),
             'can_manage_plan' => hasPermission('admins.manage'),

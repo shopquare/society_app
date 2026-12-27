@@ -381,6 +381,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 foreach ($allowedFlags as $fk) {
                     $cleanFlags[$fk] = !empty($features[$fk]);
                 }
+                if (isset($features['display_features']) && is_array($features['display_features'])) {
+                    $cleanDisplay = [];
+                    foreach ($features['display_features'] as $line) {
+                        $txt = trim(strip_tags((string)$line));
+                        if ($txt !== '') {
+                            $cleanDisplay[] = mb_substr($txt, 0, 100);
+                        }
+                        if (count($cleanDisplay) >= 20) break;
+                    }
+                    if (!empty($cleanDisplay)) {
+                        $cleanFlags['display_features'] = $cleanDisplay;
+                    }
+                }
                 $featuresJson = json_encode($cleanFlags);
                 $conn->prepare("UPDATE sms_subscription_plans SET plan_name=:pn, monthly_price=:mo, annual_price=:an, max_flats=:mf, max_guards=:mg, max_gates=:mt, features_json=:fj, is_active=:ia WHERE id=:id")
                     ->execute([':pn' => $name, ':mo' => $mo, ':an' => $ann, ':mf' => $flats, ':mg' => $guards, ':mt' => $gates, ':fj' => $featuresJson, ':ia' => $isActive, ':id' => $id]);
@@ -407,6 +420,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $cleanFlags = [];
             foreach ($allowedFlags as $fk) {
                 $cleanFlags[$fk] = !empty($features[$fk]);
+            }
+            if (isset($features['display_features']) && is_array($features['display_features'])) {
+                $cleanDisplay = [];
+                foreach ($features['display_features'] as $line) {
+                    $txt = trim(strip_tags((string)$line));
+                    if ($txt !== '') {
+                        $cleanDisplay[] = mb_substr($txt, 0, 100);
+                    }
+                    if (count($cleanDisplay) >= 20) break;
+                }
+                if (!empty($cleanDisplay)) {
+                    $cleanFlags['display_features'] = $cleanDisplay;
+                }
             }
             $conn->prepare(
                 "INSERT INTO sms_subscription_plans (plan_slug, plan_name, monthly_price, annual_price, max_flats, max_guards, max_gates, features_json, is_active)

@@ -578,7 +578,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             }).join('');
 
             const feats = cur.features || {};
-            const activeFeats = Object.keys(feats).filter(k => !!feats[k]);
+            const activeFeats = Object.keys(feats).filter(k => k !== 'display_features' && feats[k] === true);
             document.getElementById('plan-card-features').innerHTML = activeFeats.map(k =>
                 `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/80">${escapeHtml(formatPlanFeatureLabel(k))}</span>`
             ).join('');
@@ -644,17 +644,8 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
         }
 
         function formatPlanFeatureLabel(key) {
-            const labels = {
-                multi_gate: 'Multi-Gate Control',
-                community_suite: 'Community Hub & Polls',
-                financial_v2: 'Billing & Online Dues',
-                service_directory: 'Service Directory',
-                document_vault: 'Document Vault',
-                whatsapp_alerts: 'WhatsApp Alerts',
-                api_access: 'REST API Access',
-                company_ads: 'Ad-Free / Company Ads'
-            };
-            if (labels[key]) return labels[key];
+            const catalog = (adminSubState && adminSubState.feature_catalog) ? adminSubState.feature_catalog : {};
+            if (catalog[key]) return catalog[key];
             return String(key).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
         }
 
@@ -669,10 +660,20 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 const isCurrent = (Number(p.id) === currentPlanId) || (p.plan_slug && p.plan_slug === currentSlug);
                 const price = upgradeBillingCycle === 'Annual' ? Number(p.annual_price || 0) : Number(p.monthly_price || 0);
                 const suffix = upgradeBillingCycle === 'Annual' ? '/year' : '/month';
-                const flatsText = Number(p.max_flats) > 0 ? `Up to ${p.max_flats} Flats` : 'Unlimited Flats';
-                const guardsText = Number(p.max_guards) > 0 ? `Up to ${p.max_guards} Guards` : 'Unlimited Guards';
-                const gatesText = Number(p.max_gates) > 0 ? `Up to ${p.max_gates} Gates` : 'Unlimited Gates';
-                const enabledFeatureKeys = Object.keys(p.features || {}).filter(k => !!p.features[k]);
+                const fl = Number(p.max_flats);
+                const gd = Number(p.max_guards);
+                const gt = Number(p.max_gates);
+                const flatsText = fl > 0 ? `Up to ${fl} ${fl === 1 ? 'Flat' : 'Flats'}` : 'Unlimited Flats';
+                const guardsText = gd > 0 ? `Up to ${gd} ${gd === 1 ? 'Guard' : 'Guards'}` : 'Unlimited Guards';
+                const gatesText = gt > 0 ? `Up to ${gt} ${gt === 1 ? 'Gate' : 'Gates'}` : 'Unlimited Gates';
+                const customBullets = Array.isArray(p.features?.display_features) && p.features.display_features.length > 0
+                    ? p.features.display_features
+                    : null;
+                const featureBullets = customBullets
+                    ? customBullets
+                    : Object.keys(p.features || {})
+                        .filter(k => k !== 'display_features' && p.features[k] === true)
+                        .map(k => formatPlanFeatureLabel(k));
 
                 let ctaHtml = '';
                 if (isCurrent) {
@@ -699,7 +700,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                                 <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${escapeHtml(flatsText)}</li>
                                 <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${escapeHtml(guardsText)}</li>
                                 <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${escapeHtml(gatesText)}</li>
-                                ${enabledFeatureKeys.map(k => `<li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${escapeHtml(formatPlanFeatureLabel(k))}</li>`).join('')}
+                                ${featureBullets.map(label => `<li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${escapeHtml(label)}</li>`).join('')}
                             </ul>
                         </div>
                         <div>${ctaHtml}</div>

@@ -96,6 +96,22 @@ function getSocietySubscriptionContext(PDO $conn, int $societyId): array {
 }
 
 /**
+ * Canonical feature key -> display label catalog for subscription plans.
+ */
+function getSubscriptionFeatureCatalog(): array {
+    return [
+        'multi_gate' => 'Multi-Gate Control',
+        'community_suite' => 'Community Hub & Polls',
+        'financial_v2' => 'Billing & Online Dues',
+        'service_directory' => 'Service Directory',
+        'document_vault' => 'Document Vault',
+        'whatsapp_alerts' => 'WhatsApp Alerts',
+        'api_access' => 'REST API Access',
+        'company_ads' => 'Ad-Free / Company Ads',
+    ];
+}
+
+/**
  * Checks if a society's resident portal & login access has been manually blocked by Platform Admin (or suspended).
  */
 function isSocietyResidentAccessBlocked(PDO $conn, int $societyId): bool {

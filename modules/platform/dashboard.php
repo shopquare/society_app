@@ -481,6 +481,10 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                         <label class="inline-flex items-center gap-1.5"><input type="checkbox" id="pm-f-company_ads"> Company Ads</label>
                     </div>
                 </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Custom Plan Card Feature Lines <span class="font-normal text-slate-400">(optional, one per line)</span></label>
+                    <textarea id="pm-display-features" rows="3" placeholder="Leave blank to auto-list enabled features, or enter custom lines e.g.:&#10;24/7 Visitor &amp; Delivery Gate Pass&#10;Online UPI Maintenance Dues" class="w-full px-3 py-2 border border-slate-300 rounded-lg"></textarea>
+                </div>
                 <label class="inline-flex items-center gap-2 font-semibold text-slate-700"><input type="checkbox" id="pm-active" checked> Plan Active (visible in registration)</label>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" onclick="closePlanModal()" class="px-4 py-2 rounded-lg border border-slate-300 font-semibold cursor-pointer">Cancel</button>
@@ -969,6 +973,10 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 const el = document.getElementById(`pm-f-${k}`);
                 if (el) el.checked = !!flags[k];
             });
+            const dispEl = document.getElementById('pm-display-features');
+            if (dispEl) {
+                dispEl.value = Array.isArray(flags.display_features) ? flags.display_features.join('\n') : '';
+            }
             document.getElementById('plan-modal').classList.remove('hidden');
         }
 
@@ -982,6 +990,10 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             planFeatureKeys.forEach(k => {
                 features[k] = !!document.getElementById(`pm-f-${k}`)?.checked;
             });
+            const dispRaw = (document.getElementById('pm-display-features')?.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            if (dispRaw.length > 0) {
+                features.display_features = dispRaw;
+            }
             const payload = {
                 csrf_token: csrfToken,
                 action: id ? 'save_plan' : 'create_plan',
