@@ -794,8 +794,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                 } : {};
 
                 if (window.SecureGateNative && typeof window.SecureGateNative.startRazorpayCheckout === 'function') {
-                    window.__onNativeRazorpaySuccess = onPaymentSuccess;
-                    window.__onNativeRazorpayError = (msg) => showToast(msg || 'Payment cancelled.', 'error');
+                    window.handleNativeRazorpaySuccess = onPaymentSuccess;
+                    window.handleNativeRazorpayError = (err) => {
+                        const msg = (typeof err === 'string') ? err : (err?.description || 'Payment cancelled.');
+                        showToast(msg, 'error');
+                    };
                     window.SecureGateNative.startRazorpayCheckout(JSON.stringify({
                         key: orderData.key_id,
                         order_id: orderData.order_id,
