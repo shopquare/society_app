@@ -538,10 +538,11 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             statusEl.textContent = st;
 
             const expiryEl = document.getElementById('plan-card-expiry');
-            const expMs = cur.in_grace && cur.grace_until_ms ? Number(cur.grace_until_ms) : (cur.expires_at_ms ? Number(cur.expires_at_ms) : null);
+            const inGrace = cur.status === 'Grace_Period' || Boolean(cur.in_grace);
+            const expMs = inGrace && cur.grace_until_ms ? Number(cur.grace_until_ms) : (cur.expires_at_ms ? Number(cur.expires_at_ms) : null);
             if (expMs || cur.expires_at) {
-                const label = cur.in_grace ? 'Grace ends' : 'Valid until';
-                const dt = cur.in_grace && cur.grace_until ? cur.grace_until : cur.expires_at;
+                const label = inGrace ? 'Grace ends' : 'Valid until';
+                const dt = inGrace && cur.grace_until ? cur.grace_until : cur.expires_at;
                 const parsed = expMs ? new Date(expMs) : new Date(String(dt).replace(' ', 'T') + '+05:30');
                 const formatted = isNaN(parsed.getTime())
                     ? formatDisplayDateTime(dt)

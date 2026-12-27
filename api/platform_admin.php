@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $societies = $conn->query(
             "SELECT s.*,
                     COALESCE(sub.status, 'Active') AS subscription_status,
-                    sub.expires_at, sub.grace_until, sub.billing_cycle,
+                    sub.expires_at, sub.grace_until, sub.starts_at_ms, sub.expires_at_ms, sub.grace_until_ms, sub.billing_cycle,
                     p.id AS plan_id, p.plan_name, p.monthly_price, p.max_flats, p.max_guards, p.max_gates,
                     (SELECT COUNT(*) FROM sms_users u WHERE u.society_id = s.id) AS total_users,
                     (SELECT COUNT(*) FROM sms_units un WHERE un.society_id = s.id) AS total_flats,
@@ -33,6 +33,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
              LEFT JOIN sms_subscription_plans p ON sub.plan_id = p.id
              ORDER BY s.id ASC"
         )->fetchAll();
+        require_once __DIR__ . '/../includes/saas_guard.php';
+        $nowMs = epochMsNow();
+        foreach ($societies as &$socRow) {
+            $expMs = isset($socRow['expires_at_ms']) && $socRow['expires_at_ms'] !== null ? (int)$socRow['expires_at_ms'] : null;
+            $graceMs = isset($socRow['grace_until_ms']) && $socRow['grace_until_ms'] !== null ? (int)$socRow['grace_until_ms'] : null;
+            if (($socRow['subscription_status'] ?? '') !== 'Expired' && $expMs !== null && $expMs < $nowMs) {
+                $socRow['subscription_status'] = ($graceMs !== null && $nowMs <= $graceMs) ? 'Grace_Period' : 'Expired';
+            }
+        }
+        unset($socRow);
 
         $plans = $conn->query("SELECT * FROM sms_subscription_plans ORDER BY monthly_price ASC")->fetchAll();
 
