@@ -131,7 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $socStatus = 'Active';
-        $subDays = $isPaidPlan ? (($billingCycle === 'Annual') ? 365 : 30) : 3650;
+        $subDays = $isPaidPlan ? (($billingCycle === 'Annual') ? 365 : 30) : 180;
         $subWin = computeSubscriptionWindowMs($subDays);
 
         $conn->prepare(

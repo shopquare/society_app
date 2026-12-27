@@ -45,13 +45,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             if (($socRow['subscription_status'] ?? '') !== 'Expired' && $expMs !== null && $expMs < $nowMs) {
                 $socRow['subscription_status'] = ($graceMs !== null && $nowMs <= $graceMs) ? 'Grace_Period' : 'Expired';
             }
-            $isPaid = ((float)($socRow['monthly_price'] ?? 0) > 0) || ((float)($socRow['annual_price'] ?? 0) > 0);
             $daysLeft = ($expMs !== null) ? (int)ceil(($expMs - $nowMs) / (86400 * 1000)) : null;
             $socRow['days_left'] = $daysLeft;
             if (($socRow['subscription_status'] ?? '') === 'Expired' || ($expMs !== null && $expMs <= $nowMs)) {
                 $socRow['sub_health'] = 'expired';
                 $subSummary['expired']++;
-            } elseif ($isPaid && $expMs !== null && ($expMs - $nowMs) <= $sevenDaysMs) {
+            } elseif ($expMs !== null && ($expMs - $nowMs) <= $sevenDaysMs) {
                 $socRow['sub_health'] = 'expiring_soon';
                 $subSummary['expiring_soon']++;
             } else {
@@ -268,7 +267,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             require_once __DIR__ . '/../includes/saas_guard.php';
             $nowMs = epochMsNow();
-            $days = ($cycle === 'Annual') ? 365 : 30;
+            $isFreePlan = ((float)($pRow['monthly_price'] ?? 0) <= 0 && (float)($pRow['annual_price'] ?? 0) <= 0);
+            $days = $isFreePlan ? 180 : (($cycle === 'Annual') ? 365 : 30);
             if ($status === 'Expired') {
                 $expMs = $nowMs - 86400000;
                 $subWin = [

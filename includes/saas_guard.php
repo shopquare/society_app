@@ -143,8 +143,7 @@ function processSaasSubscriptionReminders(PDO $conn, bool $respectThrottle = tru
              FROM sms_society_subscriptions sub
              INNER JOIN sms_societies s ON s.id = sub.society_id
              INNER JOIN sms_subscription_plans p ON p.id = sub.plan_id
-             WHERE (p.monthly_price > 0 OR p.annual_price > 0)
-               AND s.status <> 'Suspended'"
+             WHERE s.status <> 'Suspended'"
         )->fetchAll();
 
         $admStmt = $conn->prepare(
