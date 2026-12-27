@@ -28,6 +28,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
     <script src="<?php echo $base; ?>/assets/js/tailwind-config.js"></script>
     <link rel="stylesheet" href="<?php echo $base; ?>/assets/css/style.css">
     <script src="<?php echo $base; ?>/assets/js/app.js"></script>
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased font-sans flex flex-col min-h-screen">
 
@@ -37,6 +38,36 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
     ?>
 
     <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- Society Plan & Usage Card -->
+        <section id="admin-plan-card" class="mb-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2.5 mb-2">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-navy/10 text-brand-navy text-xs font-extrabold tracking-wide uppercase">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                            <span id="plan-card-name">Loading Plan...</span>
+                        </span>
+                        <span id="plan-card-status" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">Checking</span>
+                        <span id="plan-card-expiry" class="text-xs text-slate-500 font-medium"></span>
+                    </div>
+                    <div id="plan-card-quotas" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+                        <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100 animate-pulse h-14"></div>
+                        <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100 animate-pulse h-14"></div>
+                        <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100 animate-pulse h-14"></div>
+                    </div>
+                    <div id="plan-card-features" class="flex flex-wrap gap-1.5 mt-3"></div>
+                </div>
+                <div class="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5 shrink-0">
+                    <button id="btn-open-upgrade-plan" type="button" onclick="openUpgradePlanModal()" class="hidden inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-navy hover:bg-slate-900 text-white text-sm font-bold shadow-sm transition-colors">
+                        <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                        Upgrade Plan
+                    </button>
+                    <p id="plan-card-cycle-note" class="text-[11px] text-slate-400 font-medium text-left lg:text-right"></p>
+                </div>
+            </div>
+            <div id="plan-pending-invoices" class="hidden border-t border-amber-200 bg-amber-50/80 px-5 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"></div>
+        </section>
 
         <!-- Executive Community Overview KPIs -->
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
@@ -202,11 +233,37 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 
     </main>
 
+    <!-- Upgrade Plan Modal -->
+    <div id="upgrade-plan-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl my-8 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Society Subscription Plans</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Choose a plan that fits your society's flats, guards, gates, and feature needs.</p>
+                </div>
+                <button type="button" onclick="closeUpgradePlanModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors" aria-label="Close">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-5 max-h-[78vh] overflow-y-auto">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+                        <button type="button" id="cycle-btn-Annual" onclick="setUpgradeBillingCycle('Annual')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-brand-navy shadow-sm transition-all">Annual Billing</button>
+                        <button type="button" id="cycle-btn-Monthly" onclick="setUpgradeBillingCycle('Monthly')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all">Monthly Billing</button>
+                    </div>
+                    <p id="upgrade-payment-mode-note" class="text-xs text-slate-500 font-medium"></p>
+                </div>
+                <div id="upgrade-plans-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+            </div>
+        </div>
+    </div>
+
     <script>
         const csrfToken = document.getElementById('csrf_token').value;
         let pendingCount = 0;
 
         document.addEventListener('DOMContentLoaded', () => {
+            loadAdminSubscription();
             fetchPendingUsers();
             fetchAdminStats();
             fetchAuditLogs();
@@ -447,6 +504,315 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                         <p class="text-xs text-slate-500 mt-1">${isSearch ? 'Try clearing or adjusting your search query.' : 'There are no pending registrations to review.'}</p>
                     </td>
                 </tr>`;
+        }
+
+        let adminSubState = null;
+        let upgradeBillingCycle = 'Annual';
+
+        async function loadAdminSubscription() {
+            try {
+                const res = await fetch(appPath('/api/admin_subscription.php'));
+                const data = await res.json();
+                if (res.ok && data.status === 'success') {
+                    adminSubState = data;
+                    renderAdminPlanCard(data);
+                }
+            } catch (e) {
+                console.error('Plan details load error', e);
+            }
+        }
+
+        function renderAdminPlanCard(data) {
+            const cur = data.current_plan || {};
+            const usage = data.usage || {};
+            const limits = cur.limits || {};
+
+            document.getElementById('plan-card-name').textContent = cur.plan_name || 'Free Plan';
+
+            const statusEl = document.getElementById('plan-card-status');
+            const st = String(cur.status || 'Active');
+            let stClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+            if (st === 'Grace' || st === 'Trial') stClass = 'bg-amber-50 text-amber-800 border-amber-200';
+            else if (st === 'Suspended' || st === 'Expired') stClass = 'bg-rose-50 text-rose-700 border-rose-200';
+            statusEl.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${stClass}`;
+            statusEl.textContent = st;
+
+            const expiryEl = document.getElementById('plan-card-expiry');
+            if (cur.expires_at) {
+                const label = cur.in_grace ? 'Grace ends' : 'Valid until';
+                const dt = cur.in_grace && cur.grace_until ? cur.grace_until : cur.expires_at;
+                expiryEl.textContent = `${label}: ${formatDisplayDateTime(dt)}`;
+            } else {
+                expiryEl.textContent = 'No expiry limit';
+            }
+
+            const cycleNote = document.getElementById('plan-card-cycle-note');
+            cycleNote.textContent = cur.billing_cycle ? `${cur.billing_cycle} billing cycle` : '';
+
+            const quotaRows = [
+                { label: 'Flats / Units', used: Number(usage.flats || 0), max: Number(limits.max_flats || 0) },
+                { label: 'Active Guards', used: Number(usage.guards || 0), max: Number(limits.max_guards || 0) },
+                { label: 'Active Gates', used: Number(usage.gates || 0), max: Number(limits.max_gates || 0) }
+            ];
+            document.getElementById('plan-card-quotas').innerHTML = quotaRows.map(q => {
+                const unlimited = q.max <= 0;
+                const pct = unlimited ? 0 : Math.min(100, Math.round((q.used / q.max) * 100));
+                const barColor = pct >= 90 ? 'bg-rose-500' : (pct >= 75 ? 'bg-amber-500' : 'bg-emerald-500');
+                return `
+                    <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+                        <div class="flex items-center justify-between text-xs mb-1.5">
+                            <span class="font-semibold text-slate-600">${escapeHtml(q.label)}</span>
+                            <span class="font-bold text-slate-900">${q.used} / ${unlimited ? 'Unlimited' : q.max}</span>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                            <div class="h-full ${unlimited ? 'bg-brand-navy/40 w-1/4' : barColor}" style="${unlimited ? '' : `width: ${pct}%`}"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const featureLabels = {
+                gate_pass: 'Gate Pass',
+                visitor_qr: 'Visitor QR',
+                accounting: 'Accounting',
+                online_payments: 'Online Payments',
+                complaints: 'Helpdesk',
+                notices: 'Notices',
+                polls: 'Polls',
+                documents: 'Documents',
+                amenities: 'Amenities',
+                fcm_push: 'Push Alerts',
+                whatsapp_alerts: 'WhatsApp Alerts'
+            };
+            const feats = cur.features || {};
+            const activeFeats = Object.keys(featureLabels).filter(k => !!feats[k]);
+            document.getElementById('plan-card-features').innerHTML = activeFeats.map(k =>
+                `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/80">${escapeHtml(featureLabels[k])}</span>`
+            ).join('');
+
+            const upgradeBtn = document.getElementById('btn-open-upgrade-plan');
+            if (data.can_manage_plan && Array.isArray(data.plans) && data.plans.length > 0) {
+                upgradeBtn.classList.remove('hidden');
+            } else {
+                upgradeBtn.classList.add('hidden');
+            }
+
+            const invBox = document.getElementById('plan-pending-invoices');
+            const invs = Array.isArray(data.pending_invoices) ? data.pending_invoices : [];
+            if (invs.length > 0) {
+                const top = invs[0];
+                invBox.classList.remove('hidden');
+                const payAction = data.platform_razorpay_enabled && data.can_manage_plan
+                    ? `<button type="button" onclick="payPendingSaasInvoice(${Number(top.id)})" class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition-colors">Pay Now (₹${Number(top.amount).toLocaleString('en-IN')})</button>`
+                    : `<span class="text-xs font-semibold text-amber-800">Due ${escapeHtml(top.due_date || '')}</span>`;
+                invBox.innerHTML = `
+                    <div class="text-xs text-amber-900">
+                        <span class="font-bold">Pending SaaS Invoice ${escapeHtml(top.invoice_number)}:</span>
+                        <span>${escapeHtml(top.plan_name)} (${escapeHtml(top.billing_period)}) — ₹${Number(top.amount).toLocaleString('en-IN')} (${escapeHtml(top.status)})</span>
+                    </div>
+                    <div class="shrink-0">${payAction}</div>
+                `;
+            } else {
+                invBox.classList.add('hidden');
+                invBox.innerHTML = '';
+            }
+        }
+
+        function openUpgradePlanModal() {
+            if (!adminSubState) return;
+            const modal = document.getElementById('upgrade-plan-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            const note = document.getElementById('upgrade-payment-mode-note');
+            note.textContent = adminSubState.platform_razorpay_enabled
+                ? 'Instant online payment via Razorpay'
+                : 'Upgrade request will be sent to Platform Billing';
+            renderUpgradePlans();
+        }
+
+        function closeUpgradePlanModal() {
+            const modal = document.getElementById('upgrade-plan-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function setUpgradeBillingCycle(cycle) {
+            upgradeBillingCycle = (cycle === 'Monthly') ? 'Monthly' : 'Annual';
+            const annualBtn = document.getElementById('cycle-btn-Annual');
+            const monthlyBtn = document.getElementById('cycle-btn-Monthly');
+            if (upgradeBillingCycle === 'Annual') {
+                annualBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-brand-navy shadow-sm transition-all';
+                monthlyBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all';
+            } else {
+                monthlyBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-brand-navy shadow-sm transition-all';
+                annualBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all';
+            }
+            renderUpgradePlans();
+        }
+
+        function renderUpgradePlans() {
+            if (!adminSubState) return;
+            const grid = document.getElementById('upgrade-plans-grid');
+            const currentSlug = adminSubState.current_plan?.plan_slug || '';
+            const currentPlanId = Number(adminSubState.current_plan?.plan_id || 0);
+            const plans = adminSubState.plans || [];
+
+            grid.innerHTML = plans.map(p => {
+                const isCurrent = (Number(p.id) === currentPlanId) || (p.plan_slug && p.plan_slug === currentSlug);
+                const price = upgradeBillingCycle === 'Annual' ? Number(p.annual_price || 0) : Number(p.monthly_price || 0);
+                const suffix = upgradeBillingCycle === 'Annual' ? '/year' : '/month';
+                const flatsText = Number(p.max_flats) > 0 ? `Up to ${p.max_flats} Flats` : 'Unlimited Flats';
+                const guardsText = Number(p.max_guards) > 0 ? `Up to ${p.max_guards} Guards` : 'Unlimited Guards';
+                const gatesText = Number(p.max_gates) > 0 ? `Up to ${p.max_gates} Gates` : 'Unlimited Gates';
+
+                let ctaHtml = '';
+                if (isCurrent) {
+                    ctaHtml = `<span class="block w-full text-center px-4 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">Current Plan</span>`;
+                } else if (price <= 0) {
+                    ctaHtml = `<span class="block w-full text-center px-4 py-2.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold">Free Tier</span>`;
+                } else {
+                    const label = adminSubState.platform_razorpay_enabled ? 'Upgrade & Pay' : 'Request Upgrade';
+                    ctaHtml = `<button type="button" onclick="startPlanUpgrade(${Number(p.id)})" class="w-full px-4 py-2.5 rounded-xl bg-brand-navy hover:bg-slate-900 text-white text-xs font-bold shadow-sm transition-colors">${label}</button>`;
+                }
+
+                return `
+                    <div class="rounded-2xl border ${isCurrent ? 'border-brand-navy ring-2 ring-brand-navy/15 bg-slate-50/50' : 'border-slate-200 bg-white'} p-5 flex flex-col justify-between gap-4">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <h4 class="text-base font-extrabold text-slate-900">${escapeHtml(p.plan_name)}</h4>
+                                ${isCurrent ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-navy text-white uppercase">Active</span>' : ''}
+                            </div>
+                            <div class="mb-4">
+                                <span class="text-2xl font-extrabold text-slate-900">${price > 0 ? '₹' + price.toLocaleString('en-IN') : 'Free'}</span>
+                                ${price > 0 ? `<span class="text-xs text-slate-500 font-medium">${suffix}</span>` : ''}
+                            </div>
+                            <ul class="space-y-1.5 text-xs text-slate-600">
+                                <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${escapeHtml(flatsText)}</li>
+                                <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${escapeHtml(guardsText)}</li>
+                                <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${escapeHtml(gatesText)}</li>
+                                <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${p.features?.online_payments ? 'Online Razorpay Dues' : 'Manual Dues Tracking'}</li>
+                                <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> ${p.features?.fcm_push ? 'Real-Time Push Alerts' : 'Standard In-App Alerts'}</li>
+                            </ul>
+                        </div>
+                        <div>${ctaHtml}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function startPlanUpgrade(planId) {
+            try {
+                const res = await fetch(appPath('/api/admin_subscription.php'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'initiate_upgrade',
+                        plan_id: planId,
+                        billing_cycle: upgradeBillingCycle,
+                        csrf_token: csrfToken
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') {
+                    showToast(data.message || 'Could not initiate plan upgrade.', 'error');
+                    return;
+                }
+                if (data.use_razorpay && data.saas_invoice_id) {
+                    closeUpgradePlanModal();
+                    await openSaasRazorpayCheckout(data.saas_invoice_id, `${data.plan_name} (${data.billing_cycle})`);
+                } else {
+                    showToast(data.message || 'Upgrade request submitted.', 'success');
+                    closeUpgradePlanModal();
+                    loadAdminSubscription();
+                }
+            } catch (e) {
+                showToast('Network error initiating plan upgrade.', 'error');
+            }
+        }
+
+        async function payPendingSaasInvoice(saasInvoiceId) {
+            await openSaasRazorpayCheckout(saasInvoiceId, 'Society Subscription Invoice');
+        }
+
+        async function openSaasRazorpayCheckout(saasInvoiceId, description) {
+            try {
+                const orderRes = await fetch(appPath('/api/razorpay_checkout.php'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        scope: 'saas',
+                        action: 'create_order',
+                        saas_invoice_id: saasInvoiceId,
+                        csrf_token: csrfToken
+                    })
+                });
+                const orderData = await orderRes.json();
+                if (!orderRes.ok || orderData.status !== 'success') {
+                    showToast(orderData.message || 'Unable to create Razorpay order.', 'error');
+                    return;
+                }
+
+                const onPaymentSuccess = async (rzpResp) => {
+                    try {
+                        const vRes = await fetch(appPath('/api/razorpay_checkout.php'), {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                scope: 'saas',
+                                action: 'verify_payment',
+                                razorpay_payment_id: rzpResp.razorpay_payment_id,
+                                razorpay_order_id: rzpResp.razorpay_order_id,
+                                razorpay_signature: rzpResp.razorpay_signature,
+                                csrf_token: csrfToken
+                            })
+                        });
+                        const vData = await vRes.json();
+                        if (vRes.ok && vData.status === 'success') {
+                            showToast('Subscription upgraded and activated!', 'success');
+                            loadAdminSubscription();
+                        } else {
+                            showToast(vData.message || 'Payment verification failed.', 'error');
+                        }
+                    } catch (err) {
+                        showToast('Network error verifying payment.', 'error');
+                    }
+                };
+
+                if (window.SecureGateNative && typeof window.SecureGateNative.startRazorpayCheckout === 'function') {
+                    window.__onNativeRazorpaySuccess = onPaymentSuccess;
+                    window.__onNativeRazorpayError = (msg) => showToast(msg || 'Payment cancelled.', 'error');
+                    window.SecureGateNative.startRazorpayCheckout(JSON.stringify({
+                        key: orderData.key_id,
+                        order_id: orderData.order_id,
+                        amount: orderData.amount_paise,
+                        currency: orderData.currency || 'INR',
+                        name: 'SecureGate SaaS',
+                        description: description
+                    }));
+                    return;
+                }
+
+                if (typeof Razorpay === 'undefined') {
+                    showToast('Razorpay checkout script failed to load.', 'error');
+                    return;
+                }
+
+                const rzp = new Razorpay({
+                    key: orderData.key_id,
+                    amount: orderData.amount_paise,
+                    currency: orderData.currency || 'INR',
+                    name: 'SecureGate SaaS',
+                    description: description,
+                    order_id: orderData.order_id,
+                    handler: onPaymentSuccess
+                });
+                rzp.on('payment.failed', (resp) => {
+                    showToast(resp?.error?.description || 'Payment failed.', 'error');
+                });
+                rzp.open();
+            } catch (e) {
+                showToast('Network error opening Razorpay checkout.', 'error');
+            }
         }
     </script>
 </body>

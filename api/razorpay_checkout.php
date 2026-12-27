@@ -190,8 +190,25 @@ try {
             }
             $conn->prepare("UPDATE sms_saas_invoices SET status = 'Paid', paid_at = NOW(), payment_ref = :ref WHERE id = :id")
                 ->execute([':ref' => $paymentId, ':id' => $saasInvId]);
-            $conn->prepare("UPDATE sms_society_subscriptions SET status = 'Active' WHERE society_id = :sid AND plan_id = :pid")
-                ->execute([':sid' => $societyId, ':pid' => (int)$sInv['plan_id']]);
+            $days = (($sInv['billing_period'] ?? 'Annual') === 'Monthly') ? 30 : 365;
+            $graceDays = $days + 7;
+            $conn->prepare(
+                "INSERT INTO sms_society_subscriptions (society_id, plan_id, billing_cycle, status, starts_at, expires_at, grace_until)
+                 VALUES (:sid, :pid, :bc, 'Active', NOW(), DATE_ADD(NOW(), INTERVAL :d1 DAY), DATE_ADD(NOW(), INTERVAL :d2 DAY))
+                 ON DUPLICATE KEY UPDATE
+                 plan_id = VALUES(plan_id),
+                 billing_cycle = VALUES(billing_cycle),
+                 status = 'Active',
+                 starts_at = NOW(),
+                 expires_at = VALUES(expires_at),
+                 grace_until = VALUES(grace_until)"
+            )->execute([
+                ':sid' => $societyId,
+                ':pid' => (int)$sInv['plan_id'],
+                ':bc' => ($sInv['billing_period'] === 'Monthly' ? 'Monthly' : 'Annual'),
+                ':d1' => $days,
+                ':d2' => $graceDays,
+            ]);
             $conn->prepare("UPDATE sms_societies SET status = 'Active' WHERE id = :sid")
                 ->execute([':sid' => $societyId]);
             $conn->commit();
