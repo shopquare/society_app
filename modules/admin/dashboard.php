@@ -44,7 +44,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             <div class="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
                 <div class="flex-1 min-w-0">
                     <div class="flex flex-wrap items-center gap-2.5 mb-2">
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-navy/10 text-brand-navy text-xs font-extrabold tracking-wide uppercase">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-extrabold tracking-wide uppercase">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
                             <span id="plan-card-name">Loading Plan...</span>
                         </span>
@@ -59,7 +59,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     <div id="plan-card-features" class="flex flex-wrap gap-1.5 mt-3"></div>
                 </div>
                 <div class="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5 shrink-0">
-                    <button id="btn-open-upgrade-plan" type="button" onclick="openUpgradePlanModal()" class="hidden inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-navy hover:bg-slate-900 text-white text-sm font-bold shadow-sm transition-colors">
+                    <button id="btn-open-upgrade-plan" type="button" onclick="openUpgradePlanModal()" class="hidden inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-sm transition-colors">
                         <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
                         Upgrade Plan
                     </button>
@@ -248,7 +248,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             <div class="p-6 space-y-5 max-h-[78vh] overflow-y-auto">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
-                        <button type="button" id="cycle-btn-Annual" onclick="setUpgradeBillingCycle('Annual')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-brand-navy shadow-sm transition-all">Annual Billing</button>
+                        <button type="button" id="cycle-btn-Annual" onclick="setUpgradeBillingCycle('Annual')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition-all">Annual Billing</button>
                         <button type="button" id="cycle-btn-Monthly" onclick="setUpgradeBillingCycle('Monthly')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all">Monthly Billing</button>
                     </div>
                     <p id="upgrade-payment-mode-note" class="text-xs text-slate-500 font-medium"></p>
@@ -565,7 +565,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                             <span class="font-bold text-slate-900">${q.used} / ${unlimited ? 'Unlimited' : q.max}</span>
                         </div>
                         <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                            <div class="h-full ${unlimited ? 'bg-brand-navy/40 w-1/4' : barColor}" style="${unlimited ? '' : `width: ${pct}%`}"></div>
+                            <div class="h-full ${unlimited ? 'bg-indigo-500/50 w-1/4' : barColor}" style="${unlimited ? '' : `width: ${pct}%`}"></div>
                         </div>
                     </div>
                 `;
@@ -641,10 +641,10 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             const annualBtn = document.getElementById('cycle-btn-Annual');
             const monthlyBtn = document.getElementById('cycle-btn-Monthly');
             if (upgradeBillingCycle === 'Annual') {
-                annualBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-brand-navy shadow-sm transition-all';
+                annualBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition-all';
                 monthlyBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all';
             } else {
-                monthlyBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-brand-navy shadow-sm transition-all';
+                monthlyBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition-all';
                 annualBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all';
             }
             renderUpgradePlans();
@@ -672,15 +672,15 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                     ctaHtml = `<span class="block w-full text-center px-4 py-2.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold">Free Tier</span>`;
                 } else {
                     const label = adminSubState.platform_razorpay_enabled ? 'Upgrade & Pay' : 'Request Upgrade';
-                    ctaHtml = `<button type="button" onclick="startPlanUpgrade(${Number(p.id)})" class="w-full px-4 py-2.5 rounded-xl bg-brand-navy hover:bg-slate-900 text-white text-xs font-bold shadow-sm transition-colors">${label}</button>`;
+                    ctaHtml = `<button type="button" onclick="startPlanUpgrade(${Number(p.id)})" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-colors">${label}</button>`;
                 }
 
                 return `
-                    <div class="rounded-2xl border ${isCurrent ? 'border-brand-navy ring-2 ring-brand-navy/15 bg-slate-50/50' : 'border-slate-200 bg-white'} p-5 flex flex-col justify-between gap-4">
+                    <div class="rounded-2xl border ${isCurrent ? 'border-indigo-600 ring-2 ring-indigo-600/15 bg-slate-50/50' : 'border-slate-200 bg-white'} p-5 flex flex-col justify-between gap-4">
                         <div>
                             <div class="flex items-center justify-between gap-2 mb-2">
                                 <h4 class="text-base font-extrabold text-slate-900">${escapeHtml(p.plan_name)}</h4>
-                                ${isCurrent ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-navy text-white uppercase">Active</span>' : ''}
+                                ${isCurrent ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-white uppercase">Active</span>' : ''}
                             </div>
                             <div class="mb-4">
                                 <span class="text-2xl font-extrabold text-slate-900">${price > 0 ? '₹' + price.toLocaleString('en-IN') : 'Free'}</span>
