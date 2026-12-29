@@ -34,6 +34,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,13 +44,16 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -75,6 +79,7 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     private var showingErrorPage: Boolean = false
     private val adMobEnabledState = mutableStateOf(false)
     private val adMobUnitIdState = mutableStateOf("")
+    private val showSplashState = mutableStateOf(true)
     private var adMobInitialized: Boolean = false
     private val adMobUnitRegex = Regex("^ca-app-pub-\\d{16}/\\d{10}$")
     private val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
@@ -249,10 +254,16 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         setContent {
             val showAdMob by adMobEnabledState
             val activeAdUnitId by adMobUnitIdState
+            val showSplash by showSplashState
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(2500L)
+                showSplashState.value = false
+            }
             SocietyPortalView(
                 url = BuildConfig.BASE_URL,
                 showAdMob = showAdMob,
                 adMobUnitId = activeAdUnitId,
+                showSplash = showSplash,
                 onWebViewCreated = { wv ->
                     webView = wv
                     setupWebView(wv)
@@ -511,6 +522,7 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                showSplashState.value = false
                 if (url != null && url.startsWith("http", ignoreCase = true)) {
                     lastFailedUrl = url
                     showingErrorPage = false
@@ -1170,31 +1182,42 @@ fun SocietyPortalView(
     url: String,
     showAdMob: Boolean,
     adMobUnitId: String,
+    showSplash: Boolean,
     onWebViewCreated: (WebView) -> Unit
 ) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(androidx.compose.ui.graphics.Color(0xFF0F172A))
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        AndroidView(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            factory = { context ->
-                WebView(context).apply {
-                    layoutParams = android.view.ViewGroup.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                    onWebViewCreated(this)
+        Column(modifier = Modifier.fillMaxSize()) {
+            AndroidView(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                factory = { context ->
+                    WebView(context).apply {
+                        layoutParams = android.view.ViewGroup.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        onWebViewCreated(this)
+                    }
                 }
+            )
+            if (showAdMob && adMobUnitId.isNotBlank()) {
+                AdMobAdaptiveBanner(adUnitId = adMobUnitId)
             }
-        )
-        if (showAdMob && adMobUnitId.isNotBlank()) {
-            AdMobAdaptiveBanner(adUnitId = adMobUnitId)
+        }
+        if (showSplash) {
+            Image(
+                painter = painterResource(id = R.drawable.splash_screen_bg),
+                contentDescription = "SecureGate Splash",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }

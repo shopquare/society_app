@@ -47,7 +47,12 @@ if ($path === '/app-ads.txt') {
 if ($path === '/favicon.ico') {
     header('Content-Type: image/svg+xml; charset=utf-8');
     header('Cache-Control: public, max-age=86400');
-    echo '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1e1b4b"/><path d="M32 12l16 7v13c0 10.5-6.8 19.8-16 22-9.2-2.2-16-11.5-16-22V19l16-7z" fill="#6366f1"/></svg>';
+    $favFile = __DIR__ . '/assets/favicon.svg';
+    if (is_file($favFile)) {
+        readfile($favFile);
+    } else {
+        echo '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1e1b4b"/><path d="M32 12l16 7v13c0 10.5-6.8 19.8-16 22-9.2-2.2-16-11.5-16-22V19l16-7z" fill="#6366f1"/></svg>';
+    }
     exit;
 }
 
